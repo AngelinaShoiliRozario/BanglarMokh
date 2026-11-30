@@ -1,0 +1,98 @@
+import { hkdfSync } from 'node:crypto';
+import { z } from 'zod';
+
+const bool = (def: 'true' | 'false') =>
+  z
+    .enum(['true', 'false'])
+    .default(def)
+    .transform((v) => v === 'true');
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  /** sqlite:./data/app.db | sqlite::memory: | postgres://user:pass@host:5432/db */
+  DATABASE_URL: z.string().default('sqlite:./data/banglarmokh.db'),
+  /** One master secret (32+ characters). Separate keys for tokens, OTP and phone hashes are derived from it. */
+  APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters').optional(),
+  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  TRUST_PROXY: bool('false'),
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  UPLOAD_DIR: z.string().default('./data/uploads'),
+  SMS_PROVIDER: z.enum(['console']).default('console'),
+  DEV_OTP_ECHO: bool('false'),
+  RATE_LIMIT: bool('true'),
+  ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** Reports from accounts younger than this do not count toward auto-hide (stops fake accounts from hiding real posts). */
+  REPORT_MIN_ACCOUNT_AGE_HOURS: z.coerce.number().int().min(0).max(720).default(24),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+});
+
+export interface Config {
+  env: 'development' | 'test' | 'production';
+  isProd: boolean;
+  host: string;
+  port: number;
+  databaseUrl: string;
+  corsOrigins: string[];
+  trustProxy: boolean;
+  cookieSecure: boolean;
+  uploadDir: string;
+  smsProvider: 'console';
+  devOtpEcho: boolean;
+  rateLimit: boolean;
+  accessTtlSec: number;
+  refreshTtlSec: number;
+  reportMinAccountAgeSec: number;
+  logLevel: string;
+  keys: { jwt: Uint8Array; otp: Buffer; phone: Buffer };
+}
+
+const DEV_SECRET = 'dev-only-secret-never-use-in-production-0123456789abcdef';
+
+/** Keys are separated with HKDF so a leak of one purpose cannot be reused for another. */
+function derive(secret: string, label: string): Buffer {
+  return Buffer.from(hkdfSync('sha256', secret, 'banglarmokh/v1', label, 32));
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid environment:\n${lines}`);
+  }
+  const e = parsed.data;
+  const isProd = e.NODE_ENV === 'production';
+  const corsOrigins = e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
+
+  if (isProd) {
+    if (!e.APP_SECRET) throw new Error('APP_SECRET is required in production');
+    if (e.DEV_OTP_ECHO) throw new Error('DEV_OTP_ECHO must be false in production');
+    if (corsOrigins.includes('*')) throw new Error('CORS_ORIGINS must list exact origins, not *');
+  }
+  const secret = e.APP_SECRET ?? DEV_SECRET;
+  if (!e.APP_SECRET && e.NODE_ENV !== 'test') {
+    console.warn('[config] APP_SECRET is not set. Using an insecure development secret.');
+  }
+
+  return {
+    env: e.NODE_ENV,
+    isProd,
+    host: e.HOST,
+    port: e.PORT,
+    databaseUrl: e.DATABASE_URL,
+    corsOrigins,
+    trustProxy: e.TRUST_PROXY,
+    cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : isProd,
+    uploadDir: e.UPLOAD_DIR,
+    smsProvider: e.SMS_PROVIDER,
+    devOtpEcho: e.DEV_OTP_ECHO,
+    rateLimit: e.RATE_LIMIT,
+    accessTtlSec: e.ACCESS_TOKEN_TTL_SEC,
+    refreshTtlSec: e.REFRESH_TOKEN_TTL_DAYS * 86400,
+    reportMinAccountAgeSec: e.REPORT_MIN_ACCOUNT_AGE_HOURS * 3600,
+    logLevel: e.LOG_LEVEL,
+    keys: { jwt: derive(secret, 'jwt'), otp: derive(secret, 'otp'), phone: derive(secret, 'phone') },
+  };
+}

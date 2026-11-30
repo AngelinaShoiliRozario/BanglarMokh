@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config.js';
+import { ConsoleSms } from '../src/providers/sms.js';
+
+const prod = { NODE_ENV: 'production', APP_SECRET: 'a-long-random-secret-with-more-than-32-characters', CORS_ORIGINS: 'https://app.example.com' };
+
+describe('production safety checks', () => {
+  it('starts with good settings', () => {
+    const c = loadConfig(prod);
+    expect(c.isProd).toBe(true);
+    expect(c.cookieSecure).toBe(true); // the login cookie only travels over https
+    expect(c.devOtpEcho).toBe(false);
+    expect(c.rateLimit).toBe(true);
+  });
+
+  it('refuses to start with dangerous settings', () => {
+    expect(() => loadConfig({ ...prod, APP_SECRET: undefined })).toThrow(/APP_SECRET is required/);
+    expect(() => loadConfig({ ...prod, APP_SECRET: 'short' })).toThrow(/at least 32/);
+    expect(() => loadConfig({ ...prod, DEV_OTP_ECHO: 'true' })).toThrow(/DEV_OTP_ECHO/);
+    expect(() => loadConfig({ ...prod, CORS_ORIGINS: '*' })).toThrow(/CORS_ORIGINS/);
+    expect(() => loadConfig({ ...prod, CORS_ORIGINS: 'https://a.example,*' })).toThrow(/CORS_ORIGINS/);
+    expect(() => loadConfig({ ...prod, DATABASE_URL: 'mysql://x' }).databaseUrl).not.toThrow(); // checked when connecting
+    expect(() => loadConfig({ ...prod, PORT: '99999' })).toThrow(/PORT/);
+  });
+
+  it('gives different keys for tokens, codes and phone numbers', () => {
+    const c = loadConfig(prod);
+    const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+    expect(new Set([hex(c.keys.jwt), hex(c.keys.otp), hex(c.keys.phone)]).size).toBe(3);
+    const other = loadConfig({ ...prod, APP_SECRET: 'another-long-random-secret-with-over-32-characters' });
+    expect(hex(other.keys.jwt)).not.toBe(hex(c.keys.jwt));
+  });
+});
+
+describe('login codes in logs', () => {
+  it('prints the code in development but never in production, and always hides most of the number', async () => {
+    const lines: string[] = [];
+    await new ConsoleSms(false, (l) => lines.push(l)).send('+351912345678', 'Your code is 123456');
+    await new ConsoleSms(true, (l) => lines.push(l)).send('+351912345678', 'Your code is 654321');
+    expect(lines[0]).toContain('123456');
+    expect(lines[1]).not.toContain('654321');
+    for (const l of lines) expect(l).not.toContain('912345678');
+  });
+});

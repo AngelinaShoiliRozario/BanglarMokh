@@ -1,0 +1,118 @@
+import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
+import type { DB, PostsTable } from '../schema.js';
+
+export type PostRow = Selectable<PostsTable> & {
+  authorName: string;
+  authorAvatarUrl: string | null;
+  authorCity: string | null;
+  groupName: string | null;
+};
+
+/**
+ * WHO CAN SEE A POST (one rule, used by every query):
+ *  - the author always sees their own posts
+ *  - everyone else sees it only if it is visible, not deleted, nobody blocked the other,
+ *    and it is public, or friends-only and they are friends, or group-only and they are in the group.
+ */
+export function postVisibleTo(viewerId: string) {
+  return sql<boolean>`(
+    posts.status = 'visible' AND posts.deleted_at IS NULL AND (
+      posts.author_id = ${viewerId}
+      OR (
+        NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE (b.blocker_id = ${viewerId} AND b.blocked_id = posts.author_id)
+             OR (b.blocker_id = posts.author_id AND b.blocked_id = ${viewerId})
+        )
+        AND (
+          posts.audience = 'public'
+          OR (posts.audience = 'friends' AND posts.author_id IN (SELECT f.friend_id FROM friendships f WHERE f.user_id = ${viewerId}))
+          OR (posts.audience = 'group' AND posts.group_id IN (SELECT gm.group_id FROM group_members gm WHERE gm.user_id = ${viewerId}))
+        )
+      )
+    )
+  )`;
+}
+
+export function createPostsRepo(db: Kysely<DB>) {
+  const base = () =>
+    db
+      .selectFrom('posts')
+      .innerJoin('users as a', 'a.id', 'posts.authorId')
+      .leftJoin('groups as g', 'g.id', 'posts.groupId')
+      .selectAll('posts')
+      .select(['a.name as authorName', 'a.avatarUrl as authorAvatarUrl', 'a.city as authorCity', 'g.name as groupName']);
+
+  return {
+    insert: async (row: Insertable<PostsTable>) => {
+      await db.insertInto('posts').values(row).execute();
+    },
+
+    /** The post only if this viewer is allowed to see it. */
+    byIdVisible: (id: string, viewerId: string): Promise<PostRow | undefined> =>
+      base().where('posts.id', '=', id).where(postVisibleTo(viewerId)).executeTakeFirst(),
+
+    /** No visibility check. Only for owner actions that check ownership themselves. */
+    byIdRaw: (id: string) =>
+      db.selectFrom('posts').selectAll().where('id', '=', id).where('deletedAt', 'is', null).executeTakeFirst(),
+
+    /** Several posts by id, WITHOUT a visibility check (used for the small card of a shared post in chat). */
+    async byIdsBasic(ids: string[]): Promise<PostRow[]> {
+      if (ids.length === 0) return [];
+      return base().where('posts.id', 'in', ids).where('posts.deletedAt', 'is', null).execute();
+    },
+
+    async feed(viewerId: string, o: { cursor?: string; limit: number; kind?: string; topic?: string }): Promise<PostRow[]> {
+      let q = base().where(postVisibleTo(viewerId));
+      if (o.cursor) q = q.where('posts.id', '<', o.cursor);
+      if (o.kind) q = q.where('posts.kind', '=', o.kind);
+      if (o.topic) q = q.where('posts.topic', '=', o.topic);
+      return q.orderBy('posts.id', 'desc').limit(o.limit + 1).execute();
+    },
+
+    async byAuthor(authorId: string, viewerId: string, o: { cursor?: string; limit: number; mediaOnly?: boolean }): Promise<PostRow[]> {
+      let q = base().where('posts.authorId', '=', authorId).where(postVisibleTo(viewerId));
+      if (o.mediaOnly) q = q.where('posts.mediaType', '=', 'image');
+      if (o.cursor) q = q.where('posts.id', '<', o.cursor);
+      return q.orderBy('posts.id', 'desc').limit(o.limit + 1).execute();
+    },
+
+    async byGroup(groupId: string, viewerId: string, o: { cursor?: string; limit: number }): Promise<PostRow[]> {
+      let q = base().where('posts.groupId', '=', groupId).where(postVisibleTo(viewerId));
+      if (o.cursor) q = q.where('posts.id', '<', o.cursor);
+      return q.orderBy('posts.id', 'desc').limit(o.limit + 1).execute();
+    },
+
+    async softDelete(id: string, at: string): Promise<void> {
+      await db.updateTable('posts').set({ deletedAt: at, updatedAt: at }).where('id', '=', id).execute();
+    },
+
+    async setStatus(id: string, status: 'visible' | 'hidden' | 'removed', at: string): Promise<void> {
+      await db.updateTable('posts').set({ status, updatedAt: at }).where('id', '=', id).execute();
+    },
+
+    async adjustLikes(id: string, delta: 1 | -1): Promise<void> {
+      await db.updateTable('posts').set((eb) => ({ likeCount: eb('likeCount', '+', delta) })).where('id', '=', id).execute();
+    },
+    async adjustReplies(id: string, delta: 1 | -1): Promise<void> {
+      await db.updateTable('posts').set((eb) => ({ replyCount: eb('replyCount', '+', delta) })).where('id', '=', id).execute();
+    },
+    async incShares(id: string): Promise<void> {
+      await db.updateTable('posts').set((eb) => ({ shareCount: eb('shareCount', '+', 1) })).where('id', '=', id).execute();
+    },
+    async incViews(id: string): Promise<void> {
+      await db.updateTable('posts').set((eb) => ({ viewCount: eb('viewCount', '+', 1) })).where('id', '=', id).execute();
+    },
+
+    /** true only if the question had no accepted answer yet (so two answers can never both win). */
+    async markSolved(id: string, replyId: string, at: string): Promise<boolean> {
+      const res = await db
+        .updateTable('posts')
+        .set({ solvedReplyId: replyId, solvedAt: at, updatedAt: at })
+        .where('id', '=', id)
+        .where('solvedReplyId', 'is', null)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) > 0;
+    },
+  };
+}

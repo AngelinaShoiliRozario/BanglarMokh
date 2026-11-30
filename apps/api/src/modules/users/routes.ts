@@ -1,0 +1,168 @@
+import {
+  countersSchema,
+  feedQuerySchema,
+  idParamsSchema,
+  meSchema,
+  okSchema,
+  pageOf,
+  pageQuerySchema,
+  postSchema,
+  updateMeBodySchema,
+  userBriefSchema,
+  userProfileSchema,
+  userSearchQuerySchema,
+} from '@banglarmokh/contracts';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import type { UserPatch } from '../../db/sql/repos/users.js';
+import { forbidden, notFound, unprocessable } from '../../lib/errors.js';
+import { toPage } from '../../lib/pagination.js';
+import { limit } from '../../plugins/security.js';
+import { likeSafe, normalizeName } from '../../lib/text.js';
+import { nowIso } from '../../lib/time.js';
+import { createPostsService } from '../posts/service.js';
+import { assertOwnedMedia, blockUser, brief } from '../shared.js';
+import { buildMe, buildProfile } from './mappers.js';
+
+/** Names that could make someone look like staff are not allowed (scam protection). */
+const RESERVED = /(banglarmokh|moderator|admin(istrator)?|support|official|verified)/i;
+
+export const userRoutes: FastifyPluginAsyncZod = async (app) => {
+  const deps = app.deps;
+  const { db } = deps;
+  const posts = createPostsService(deps);
+  app.addHook('onRequest', app.authenticate);
+
+  /* ----- my account ----- */
+
+  app.get('/me', { schema: { response: { 200: meSchema } } }, async (req) => {
+    const me = await db.users.byId(req.userId);
+    return buildMe(db, me!);
+  });
+
+  app.patch('/me', { schema: { body: updateMeBodySchema, response: { 200: meSchema } } }, async (req) => {
+    const b = req.body;
+    if (b.name !== undefined && RESERVED.test(b.name)) throw unprocessable('reserved_name', 'Please choose another name');
+    await assertOwnedMedia(deps, req.userId, [
+      { url: b.avatarUrl, as: 'image' },
+      { url: b.coverUrl, as: 'image' },
+    ]);
+    const patch: UserPatch = {};
+    if (b.name !== undefined) patch.name = b.name;
+    if (b.nameBn !== undefined) patch.nameBn = b.nameBn || null;
+    if (b.bio !== undefined) patch.bio = b.bio;
+    if (b.city !== undefined) patch.city = b.city;
+    if (b.district !== undefined) patch.district = b.district;
+    if (b.area !== undefined) patch.area = b.area || null;
+    if (b.speaks !== undefined) patch.speaks = b.speaks || null;
+    if (b.avatarUrl !== undefined) patch.avatarUrl = b.avatarUrl;
+    if (b.coverUrl !== undefined) patch.coverUrl = b.coverUrl;
+    if (b.uiLang !== undefined) patch.uiLang = b.uiLang;
+    await db.users.update(req.userId, patch, nowIso());
+    return buildMe(db, (await db.users.byId(req.userId))!);
+  });
+
+  /** Delete my account (GDPR right to erasure): content hidden, profile wiped, files removed, logged out everywhere. */
+  app.delete('/me', { config: limit(deps, 3, '1 hour'), schema: { response: { 200: okSchema } } }, async (req, reply) => {
+    const now = nowIso();
+    const files = await db.uploads.urlsOf(req.userId);
+    await db.transaction(async (tx) => {
+      await tx.users.eraseContent(req.userId, now);
+      await tx.users.anonymize(req.userId, now);
+      await tx.auth.sessions.revokeAllForUser(req.userId, now);
+      await tx.uploads.removeAllOf(req.userId);
+    });
+    await Promise.all(files.map((f) => deps.storage.remove(f).catch(() => undefined)));
+    reply.clearCookie('bm_rt', { path: '/v1/auth' });
+    return { ok: true as const };
+  });
+
+  app.get('/me/counters', { schema: { response: { 200: countersSchema } } }, async (req) => {
+    const [notifications, chats, friendRequests] = await Promise.all([
+      db.notifications.unreadCount(req.userId),
+      db.chats.unreadConversationCount(req.userId),
+      db.friends.requests.pendingCount(req.userId),
+    ]);
+    return { notifications, chats, friendRequests };
+  });
+
+  app.get('/me/blocks', { schema: { response: { 200: z.object({ items: z.array(userBriefSchema) }) } } }, async (req) => {
+    const ids = await db.blocks.listBlocked(req.userId);
+    const rows = await db.users.byIds(ids);
+    return { items: rows.map(brief) };
+  });
+
+  /* ----- other people ----- */
+
+  app.get(
+    '/users/search',
+    { config: limit(deps, 60, '1 minute'), schema: { querystring: userSearchQuerySchema, response: { 200: z.object({ items: z.array(userBriefSchema) }) } } },
+    async (req) => {
+      const prefix = likeSafe(normalizeName(req.query.q));
+      if (prefix.length < 2) return { items: [] }; // "%%" or "__" must not match everybody
+      const hidden = await db.blocks.hiddenIds(req.userId);
+      const rows = await db.users.searchByNamePrefix(prefix, 20, [req.userId, ...hidden]);
+      return { items: rows.map(brief) };
+    },
+  );
+
+  /** Load a person the viewer is allowed to see. A person who blocked the viewer looks like "not found". */
+  async function visibleUser(viewerId: string, id: string) {
+    const u = await db.users.byId(id);
+    if (!u || u.status !== 'active') throw notFound('Person not found');
+    if (id !== viewerId && (await db.blocks.between(viewerId, id)) && !(await db.blocks.blockedBy(viewerId, id))) throw notFound('Person not found');
+    return u;
+  }
+
+  app.get('/users/:id', { schema: { params: idParamsSchema, response: { 200: userProfileSchema } } }, async (req) => {
+    const u = await visibleUser(req.userId, req.params.id);
+    return buildProfile(db, u, req.userId);
+  });
+
+  app.get(
+    '/users/:id/posts',
+    { schema: { params: idParamsSchema, querystring: feedQuerySchema, response: { 200: pageOf(postSchema) } } },
+    async (req) => {
+      await visibleUser(req.userId, req.params.id);
+      const rows = await db.posts.byAuthor(req.params.id, req.userId, { cursor: req.query.cursor, limit: req.query.limit });
+      const page = toPage(rows, req.query.limit);
+      return { items: await posts.hydrate(page.items, req.userId), nextCursor: page.nextCursor };
+    },
+  );
+
+  app.get(
+    '/users/:id/photos',
+    { schema: { params: idParamsSchema, querystring: pageQuerySchema, response: { 200: pageOf(postSchema) } } },
+    async (req) => {
+      await visibleUser(req.userId, req.params.id);
+      const rows = await db.posts.byAuthor(req.params.id, req.userId, { cursor: req.query.cursor, limit: req.query.limit, mediaOnly: true });
+      const page = toPage(rows, req.query.limit);
+      return { items: await posts.hydrate(page.items, req.userId), nextCursor: page.nextCursor };
+    },
+  );
+
+  app.post('/users/:id/block', { schema: { params: idParamsSchema, response: { 200: okSchema } } }, async (req) => {
+    if (req.params.id === req.userId) throw forbidden('You cannot block yourself');
+    const u = await db.users.byId(req.params.id);
+    if (!u) throw notFound('Person not found');
+    await blockUser(db, req.userId, req.params.id);
+    return { ok: true as const };
+  });
+
+  app.delete('/users/:id/block', { schema: { params: idParamsSchema, response: { 200: okSchema } } }, async (req) => {
+    await db.blocks.remove(req.userId, req.params.id);
+    return { ok: true as const };
+  });
+
+  app.post('/users/:id/follow', { schema: { params: idParamsSchema, response: { 200: okSchema } } }, async (req) => {
+    if (req.params.id === req.userId) throw forbidden('You cannot follow yourself');
+    await visibleUser(req.userId, req.params.id);
+    await db.reactions.add(req.userId, 'follow', req.params.id, nowIso());
+    return { ok: true as const };
+  });
+
+  app.delete('/users/:id/follow', { schema: { params: idParamsSchema, response: { 200: okSchema } } }, async (req) => {
+    await db.reactions.remove(req.userId, 'follow', req.params.id);
+    return { ok: true as const };
+  });
+};

@@ -1,0 +1,78 @@
+import type { Kysely } from 'kysely';
+import { sql } from 'kysely';
+import { connect, migrateToLatest } from './sql/connection.js';
+import type { DB } from './sql/schema.js';
+import { createAuthRepo } from './sql/repos/auth.js';
+import { createBlocksRepo } from './sql/repos/blocks.js';
+import { createChatsRepo } from './sql/repos/chats.js';
+import { createFriendsRepo } from './sql/repos/friends.js';
+import { createGroupsRepo } from './sql/repos/groups.js';
+import { createNotificationsRepo } from './sql/repos/notifications.js';
+import { createPostsRepo } from './sql/repos/posts.js';
+import { createReactionsRepo } from './sql/repos/reactions.js';
+import { createRepliesRepo } from './sql/repos/replies.js';
+import { createReportsRepo } from './sql/repos/reports.js';
+import { createStoriesRepo } from './sql/repos/stories.js';
+import { createUploadsRepo } from './sql/repos/uploads.js';
+import { createUsersRepo } from './sql/repos/users.js';
+
+export type { UserRow } from './sql/repos/users.js';
+export type { PostRow } from './sql/repos/posts.js';
+export type { ReplyRow } from './sql/repos/replies.js';
+export type { StoryRow } from './sql/repos/stories.js';
+export type { GroupRow } from './sql/repos/groups.js';
+export type { ConversationRow, ListRow, MemberRow, MessageRow, PreviewRow } from './sql/repos/chats.js';
+export type { NotificationRow } from './sql/repos/notifications.js';
+export type { ReactionKind } from './sql/repos/reactions.js';
+export { directKey } from './sql/repos/chats.js';
+
+/** All the data access the app needs. Services only ever talk to this. */
+export function createRepos(db: Kysely<DB>) {
+  return {
+    users: createUsersRepo(db),
+    auth: createAuthRepo(db),
+    uploads: createUploadsRepo(db),
+    posts: createPostsRepo(db),
+    replies: createRepliesRepo(db),
+    reactions: createReactionsRepo(db),
+    stories: createStoriesRepo(db),
+    friends: createFriendsRepo(db),
+    blocks: createBlocksRepo(db),
+    groups: createGroupsRepo(db),
+    chats: createChatsRepo(db),
+    notifications: createNotificationsRepo(db),
+    reports: createReportsRepo(db),
+  };
+}
+export type Repos = ReturnType<typeof createRepos>;
+
+export type Database = Repos & {
+  dialect: 'sqlite' | 'postgres';
+  /**
+   * Run several writes as ONE all-or-nothing step.
+   * Inside the callback use ONLY the `tx` repos you are given, never the outer ones.
+   */
+  transaction<T>(fn: (tx: Repos) => Promise<T>): Promise<T>;
+  /** Cheap health check for /readyz. */
+  ping(): Promise<void>;
+  migrate(): Promise<string[]>;
+  close(): Promise<void>;
+};
+
+/**
+ * Open the database named by DATABASE_URL.
+ * To move from SQLite to PostgreSQL you change the URL. That is the whole switch.
+ */
+export function createDatabase(databaseUrl: string): Database {
+  const conn = connect(databaseUrl);
+  return {
+    ...createRepos(conn.kysely),
+    dialect: conn.dialect,
+    transaction: <T>(fn: (tx: Repos) => Promise<T>) => conn.kysely.transaction().execute((trx) => fn(createRepos(trx))),
+    ping: async () => {
+      await sql`SELECT 1`.execute(conn.kysely);
+    },
+    migrate: () => migrateToLatest(conn.kysely, conn.dialect),
+    close: () => conn.close(),
+  };
+}

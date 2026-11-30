@@ -1,0 +1,206 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { FastifyInstance, RouteOptions } from 'fastify';
+import pg from 'pg';
+import { buildApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { createDatabase } from '../src/db/index.js';
+import type { SmsProvider } from '../src/providers/sms.js';
+import { LocalDiskStorage } from '../src/providers/storage.js';
+import type { Deps } from '../src/types.js';
+
+/**
+ * Set TEST_DATABASE_URL=postgres://... to run the SAME tests against PostgreSQL.
+ * Without it, tests use an in-memory SQLite database (fast, nothing to install).
+ */
+export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'sqlite::memory:';
+export const isPostgres = TEST_DB.startsWith('postgres');
+
+class FakeSms implements SmsProvider {
+  sent: Array<{ to: string; message: string }> = [];
+  async send(to: string, message: string): Promise<void> {
+    this.sent.push({ to, message });
+  }
+}
+
+export interface TestApp {
+  app: FastifyInstance;
+  deps: Deps;
+  sms: FakeSms;
+  routes: Array<{ method: string; url: string }>;
+  close(): Promise<void>;
+}
+
+/** Each test app gets its own empty PostgreSQL schema, so apps never touch each other's data. */
+async function pgAdmin(sql: string): Promise<void> {
+  const client = new pg.Client({ connectionString: TEST_DB });
+  await client.connect();
+  try {
+    await client.query(sql);
+  } finally {
+    await client.end();
+  }
+}
+
+export async function createTestApp(env: Record<string, string> = {}): Promise<TestApp> {
+  let databaseUrl = TEST_DB;
+  let schema: string | null = null;
+  if (isPostgres) {
+    schema = `bm_${Math.random().toString(16).slice(2, 12)}`;
+    await pgAdmin(`CREATE SCHEMA ${schema}`);
+    databaseUrl = `${TEST_DB}${TEST_DB.includes('?') ? '&' : '?'}options=-c%20search_path%3D${schema}`;
+  }
+  const uploadDir = mkdtempSync(join(tmpdir(), 'bm-uploads-'));
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    DATABASE_URL: databaseUrl,
+    APP_SECRET: 'test-secret-test-secret-test-secret-1234',
+    CORS_ORIGINS: 'http://localhost:5173',
+    UPLOAD_DIR: uploadDir,
+    DEV_OTP_ECHO: 'true',
+    RATE_LIMIT: 'false',
+    REPORT_MIN_ACCOUNT_AGE_HOURS: '0',
+    ...env,
+  });
+  const sms = new FakeSms();
+  const deps: Deps = { config, db: createDatabase(config.databaseUrl), sms, storage: new LocalDiskStorage(uploadDir) };
+  await deps.db.migrate();
+  const routes: TestApp['routes'] = [];
+  const app = await buildApp(deps, {
+    onRoute: (r: RouteOptions) => {
+      for (const m of [r.method].flat()) routes.push({ method: String(m), url: r.url });
+    },
+  });
+  await app.ready();
+  return {
+    app,
+    deps,
+    sms,
+    routes,
+    close: async () => {
+      await app.close();
+      await deps.db.close();
+      if (schema) await pgAdmin(`DROP SCHEMA ${schema} CASCADE`);
+      rmSync(uploadDir, { recursive: true, force: true });
+    },
+  };
+}
+
+/* ---------- people ---------- */
+
+let counter = 0;
+/** A fresh, valid Portuguese mobile number every time. */
+export function nextPtNumber(): string {
+  counter += 1;
+  return `91${String(1_000_000 + counter * 7).slice(-7)}`;
+}
+export function nextBdNumber(): string {
+  counter += 1;
+  return `017${String(10_000_000 + counter * 13).slice(-8)}`;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  token: string;
+  refreshCookie: string;
+  country: 'PT' | 'BD';
+  number: string;
+  /** Call the API as this person. */
+  call: (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, body?: unknown) => Promise<{ status: number; json: any; headers: Record<string, any> }>;
+}
+
+export function caller(app: FastifyInstance, token: string | null) {
+  return async (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, body?: unknown) => {
+    const res = await app.inject({
+      method,
+      url,
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+      ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+    });
+    let json: any = null;
+    try {
+      json = res.body ? JSON.parse(res.body) : null;
+    } catch {
+      json = res.body;
+    }
+    return { status: res.statusCode, json, headers: res.headers as Record<string, any> };
+  };
+}
+
+/** Sign up (or log in) through the real OTP flow. */
+export async function signUp(
+  t: TestApp,
+  opts: { name?: string; city?: string; district?: string | null; country?: 'PT' | 'BD'; number?: string } = {},
+): Promise<Person> {
+  const country = opts.country ?? 'PT';
+  const number = opts.number ?? (country === 'PT' ? nextPtNumber() : nextBdNumber());
+  const req = await t.app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { country, number } });
+  if (req.statusCode !== 200) throw new Error(`otp request failed: ${req.statusCode} ${req.body}`);
+  const { challengeId, devCode } = req.json();
+  const ver = await t.app.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { country, number, challengeId, code: devCode } });
+  if (ver.statusCode !== 200) throw new Error(`otp verify failed: ${ver.statusCode} ${ver.body}`);
+  const body = ver.json();
+  const cookie = ver.cookies.find((c) => c.name === 'bm_rt')?.value ?? '';
+  const call = caller(t.app, body.accessToken);
+  const name = opts.name ?? `Person ${counter}`;
+  if (opts.name !== null) {
+    const patch = await call('PATCH', '/v1/me', { name, city: opts.city ?? 'Lisbon', ...(opts.district === undefined ? { district: 'Sylhet' } : { district: opts.district }) });
+    if (patch.status !== 200) throw new Error(`profile setup failed: ${patch.status} ${JSON.stringify(patch.json)}`);
+  }
+  return { id: body.user.id, name, token: body.accessToken, refreshCookie: cookie, country, number, call };
+}
+
+/** Make two people friends through the real request + accept flow. */
+export async function befriend(a: Person, b: Person): Promise<void> {
+  const sent = await a.call('POST', '/v1/friends/requests', { userId: b.id });
+  if (sent.status !== 200) throw new Error(`friend request failed: ${sent.status} ${JSON.stringify(sent.json)}`);
+  if (sent.json.status === 'friends') return;
+  const accepted = await b.call('POST', `/v1/friends/requests/${sent.json.requestId}/accept`);
+  if (accepted.status !== 200) throw new Error(`accept failed: ${accepted.status} ${JSON.stringify(accepted.json)}`);
+}
+
+export const unique = () => Math.random().toString(36).slice(2, 8);
+
+/* ---------- files ---------- */
+
+import sharp from 'sharp';
+
+export async function makePng(width = 64, height = 48): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background: '#0a5c45' } }).png().toBuffer();
+}
+
+/** Upload a file through the real multipart route. */
+export async function upload(
+  t: TestApp,
+  person: Pick<Person, 'token'> | null,
+  kind: 'image' | 'video' | 'audio',
+  data: Buffer,
+  opts: { filename?: string; mime?: string } = {},
+) {
+  const boundary = `----bm${Math.random().toString(16).slice(2)}`;
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${opts.filename ?? 'file.bin'}"\r\nContent-Type: ${opts.mime ?? 'application/octet-stream'}\r\n\r\n`,
+  );
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  const res = await t.app.inject({
+    method: 'POST',
+    url: `/v1/uploads?kind=${kind}`,
+    payload: Buffer.concat([head, data, tail]),
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, ...(person ? { authorization: `Bearer ${person.token}` } : {}) },
+  });
+  let json: any = null;
+  try {
+    json = JSON.parse(res.body);
+  } catch {
+    json = res.body;
+  }
+  return { status: res.statusCode, json, headers: res.headers as Record<string, any> };
+}
+
+export async function uploadImage(t: TestApp, person: Pick<Person, 'token'>): Promise<string> {
+  const res = await upload(t, person, 'image', await makePng(), { filename: 'a.png', mime: 'image/png' });
+  if (res.status !== 201) throw new Error(`upload failed: ${res.status} ${JSON.stringify(res.json)}`);
+  return res.json.url as string;
+}
