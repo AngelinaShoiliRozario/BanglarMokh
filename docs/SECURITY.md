@@ -86,7 +86,9 @@ The API **will not start** in production if:
 
 - `npm audit` reports **0 known vulnerabilities** (checked on 2026-12-01). Run it again before each release, and turn on Dependabot or Renovate on GitHub.
 - `package-lock.json` is committed. In CI and on the server use `npm ci`, not `npm install`, so you get exactly the tested versions.
-- Two packages build native code when installed: `better-sqlite3` and `sharp`. Install only from the official npm registry.
+- **Install scripts are turned off** (`.npmrc` has `ignore-scripts=true`). A package can run any program on your computer while it is being installed (this is how several real npm attacks spread). With this line, a bad package cannot do that. The project needs none of these scripts: `better-sqlite3` and `sharp` come with ready-made files for Windows, macOS and Linux (x64 and arm64), so `npm install` never has to compile C++ code either. Commands you start yourself (`npm run dev`, `npm test`) still work as normal.
+- If your system is not on that list (for example an unusual Linux), build the SQLite engine yourself once: `npm rebuild better-sqlite3 --ignore-scripts=false` (needs a C++ compiler and Python).
+- Install only from the official npm registry. Check any new package before you add it (age, weekly downloads, who owns it, and whether it has install scripts).
 
 ## 7. Server example (nginx)
 

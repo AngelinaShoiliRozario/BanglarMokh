@@ -47,7 +47,7 @@ Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portu
 | `npm run seed` | demo data (refuses to run in production) |
 | `npm run db:copy -- --from sqlite:... --to postgres://...` | one-time copy of the data when you switch to PostgreSQL |
 
-**Tests:** 335 automatic tests (191 for the web app, 144 for the API). The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads and security rules.
+**Tests:** 337 automatic tests (191 for the web app, 146 for the API). The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads and security rules.
 
 ```bash
 # Run the SAME API tests on PostgreSQL (needs a PostgreSQL server):
@@ -128,7 +128,7 @@ These are real gaps, not details. Please do them before you invite people.
 - The Jobs and Services tabs are placeholders. The "Heritage" look of the design (H1 to H4) is not built.
 - Link previews (og:image) are not set, because they need your real public domain.
 - No OpenAPI page for the API yet.
-- `better-sqlite3` is a native module: install the build tools if `npm install` cannot build it on your system.
+- `better-sqlite3` and `sharp` are native modules. They come with ready-made files for Windows, macOS and Linux (x64 and arm64), and `.npmrc` turns npm install scripts off on purpose (safer), so you do **not** need C++ build tools. Only on an unusual system, run `npm rebuild better-sqlite3 --ignore-scripts=false` once (this one needs a compiler).
 
 ## Languages
 
