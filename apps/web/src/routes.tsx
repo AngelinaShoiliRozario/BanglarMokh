@@ -1,0 +1,90 @@
+import { lazy, Suspense, type ComponentType } from 'react';
+import { Navigate, Route, Routes } from 'react-router';
+import { MainLayout } from '@/components/layout/MainLayout';
+import { PublicOnly, RequireAuth, RequireProfile } from '@/components/layout/guards';
+import { Loading } from '@/components/ui/States';
+import { Login } from '@/screens/auth/Login';
+import { ProfileSetup } from '@/screens/auth/ProfileSetup';
+import { Verify } from '@/screens/auth/Verify';
+import { Welcome } from '@/screens/auth/Welcome';
+import { NotFound } from '@/screens/NotFound';
+
+/** Loads a screen only when it is first opened, so the first page stays small and fast. */
+function screen<K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) {
+  return lazy(() => loader().then((m) => ({ default: m[name] })));
+}
+
+const Feed = screen(() => import('@/screens/feed/Feed'), 'Feed');
+const Search = screen(() => import('@/screens/feed/Search'), 'Search');
+const CreatePost = screen(() => import('@/screens/post/CreatePost'), 'CreatePost');
+const PostDetail = screen(() => import('@/screens/post/PostDetail'), 'PostDetail');
+const VideoPlayer = screen(() => import('@/screens/post/VideoPlayer'), 'VideoPlayer');
+const Groups = screen(() => import('@/screens/groups/Groups'), 'Groups');
+const GroupPage = screen(() => import('@/screens/groups/GroupPage'), 'GroupPage');
+const Chats = screen(() => import('@/screens/chats/Chats'), 'Chats');
+const Chat = screen(() => import('@/screens/chats/Chat'), 'Chat');
+const NewGroup = screen(() => import('@/screens/chats/NewGroup'), 'NewGroup');
+const GroupInfo = screen(() => import('@/screens/chats/GroupInfo'), 'GroupInfo');
+const Friends = screen(() => import('@/screens/friends/Friends'), 'Friends');
+const Notifications = screen(() => import('@/screens/notifications/Notifications'), 'Notifications');
+const Profile = screen(() => import('@/screens/profile/Profile'), 'Profile');
+const EditProfile = screen(() => import('@/screens/profile/EditProfile'), 'EditProfile');
+const Settings = screen(() => import('@/screens/profile/Settings'), 'Settings');
+const Report = screen(() => import('@/screens/report/Report'), 'Report');
+const CreateStory = screen(() => import('@/screens/stories/CreateStory'), 'CreateStory');
+const StoryViewer = screen(() => import('@/screens/stories/StoryViewer'), 'StoryViewer');
+const IncomingCall = screen(() => import('@/screens/calls/IncomingCall'), 'IncomingCall');
+const VoiceCall = screen(() => import('@/screens/calls/VoiceCall'), 'VoiceCall');
+const VideoCall = screen(() => import('@/screens/calls/VideoCall'), 'VideoCall');
+const GroupCall = screen(() => import('@/screens/calls/GroupCall'), 'GroupCall');
+
+export function AppRoutes() {
+  return (
+    <Suspense fallback={<Loading className="bg-page" />}>
+      <Routes>
+        <Route element={<PublicOnly />}>
+          <Route path="/welcome" element={<Welcome />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/verify" element={<Verify />} />
+        </Route>
+
+        <Route element={<RequireAuth />}>
+          <Route path="/setup" element={<ProfileSetup />} />
+          <Route element={<RequireProfile />}>
+            <Route element={<MainLayout />}>
+              <Route index element={<Feed />} />
+              <Route path="/groups" element={<Groups />} />
+              <Route path="/chats" element={<Chats />} />
+              <Route path="/friends" element={<Friends />} />
+            </Route>
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/profile/edit" element={<EditProfile />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/u/:id" element={<Profile />} />
+            <Route path="/report" element={<Report />} />
+            <Route path="/groups/:id" element={<GroupPage />} />
+            <Route path="/search" element={<Search />} />
+            <Route path="/post/new" element={<CreatePost />} />
+            <Route path="/post/:id" element={<PostDetail />} />
+            <Route path="/video/:id" element={<VideoPlayer />} />
+            {/* "new" must be listed so it is never read as a chat id */}
+            <Route path="/chats/new" element={<NewGroup />} />
+            <Route path="/chats/:id" element={<Chat />} />
+            <Route path="/chats/:id/info" element={<GroupInfo />} />
+            <Route path="/story/new" element={<CreateStory />} />
+            <Route path="/stories/:userId" element={<StoryViewer />} />
+            {/* Calling is a preview for now (no camera, no microphone, nothing is sent). */}
+            <Route path="/call/incoming/:userId" element={<IncomingCall />} />
+            <Route path="/call/voice/:userId" element={<VoiceCall />} />
+            <Route path="/call/video/:userId" element={<VideoCall />} />
+            <Route path="/call/group/:chatId" element={<GroupCall />} />
+          </Route>
+        </Route>
+
+        <Route path="/home" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
+  );
+}

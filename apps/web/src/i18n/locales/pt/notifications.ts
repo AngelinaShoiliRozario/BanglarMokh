@@ -1,0 +1,38 @@
+import type { Widen } from '../../types';
+import type { notifications as en } from '../en/notifications';
+
+export const notifications: Widen<typeof en> = {
+  title: 'Notificações',
+  markAll: 'Marcar tudo como lido',
+  markAllDone: 'Todas as notificações foram marcadas como lidas.',
+  new: 'Novas',
+  earlier: 'Anteriores',
+  empty: 'Ainda não há notificações. Quando alguém lhe responder ou enviar um pedido de amizade, vai ver aqui.',
+  unread: 'Não lida',
+  more: 'Ver notificações anteriores',
+  confirm: 'Confirmar',
+  confirmLabel: 'Confirmar o pedido de amizade de {{name}}',
+  friends: 'Amigos',
+  answer: 'Atender',
+  answerLabel: 'Atender a chamada de {{name}}',
+  someone: 'Alguém',
+  text: {
+    friend_request: 'enviou-lhe um pedido de amizade.',
+    friend_request_mutual_one: 'enviou-lhe um pedido de amizade. {{count}} amigo em comum.',
+    friend_request_mutual_other: 'enviou-lhe um pedido de amizade. {{count}} amigos em comum.',
+    friend_accepted: 'aceitou o seu pedido de amizade.',
+    answer: 'respondeu à sua pergunta: “{{snippet}}”',
+    answerPlain: 'respondeu à sua pergunta.',
+    reply: 'respondeu à sua publicação: “{{snippet}}”',
+    replyPlain: 'respondeu à sua publicação.',
+    solutionPlain: 'marcou a sua resposta como a solução.',
+    solution_one: 'marcou a sua resposta como a solução. Já ajudou {{count}} pessoa.',
+    solution_other: 'marcou a sua resposta como a solução. Já ajudou {{count}} pessoas.',
+    group_added: 'adicionou-o ao grupo {{groupName}}.',
+    group_addedPlain: 'adicionou-o a um grupo.',
+    story_link: 'partilhou uma história com uma ligação.',
+    moderation: 'ocultou algo que escreveu depois de várias pessoas o denunciarem: “{{snippet}}”',
+    moderationPlain: 'ocultou algo que escreveu depois de várias pessoas o denunciarem.',
+    call: 'está a ligar-lhe por vídeo.',
+  },
+};

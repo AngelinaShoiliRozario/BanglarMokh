@@ -1,0 +1,46 @@
+import type { Widen } from '../../types';
+import type { groups as en } from '../en/groups';
+
+export const groups: Widen<typeof en> = {
+  title: 'গ্রুপ',
+  searchLabel: 'গ্রুপ খুঁজুন',
+  search: 'শহর বা বিষয় দিয়ে খুঁজুন',
+  filtersLabel: 'গ্রুপের ফিল্টার',
+  filters: { all: 'সব', mine: 'আপনার গ্রুপ', city: 'শহর', topic: 'বিষয়' },
+  moderators: 'প্রতিটি গ্রুপে মডারেটর আছেন, যাঁরা বাংলা ও পর্তুগিজ পড়তে পারেন।',
+  byCity: 'শহর অনুযায়ী',
+  byTopic: 'বিষয় অনুযায়ী',
+  join: 'যোগ দিন',
+  joined: 'যোগ দিয়েছেন',
+  joinLabel: '{{name}} গ্রুপে যোগ দিন',
+  leaveLabel: '{{name}} গ্রুপ ছেড়ে দিন',
+  empty: 'কোনো গ্রুপ পাওয়া যায়নি।',
+  emptyMine: 'আপনি এখনো কোনো গ্রুপে যোগ দেননি। পোস্ট দেখতে কোনো গ্রুপে "যোগ দিন" চাপুন।',
+  kind: { city: 'শহরের গ্রুপ', region: 'অঞ্চলের গ্রুপ', topic: 'বিষয়' },
+  names: {
+    lisbon: 'লিসবনে বাংলাদেশিরা',
+    porto: 'পোর্তো বাংলা কমিউনিটি',
+    algarve: 'আলগার্ভ বাংলা',
+    alentejo: 'আলেন্তেজোর খামারকর্মীরা',
+    papers: 'কাগজপত্র ও AIMA সহায়তা',
+    housing: 'রুম ও বাসস্থান',
+    health: 'স্বাস্থ্য ও SNS',
+    portuguese: 'পর্তুগিজ শেখা',
+  },
+  abouts: {
+    lisbon: 'লিসবন',
+    porto: 'পোর্তো',
+    algarve: 'ফারো, আলবুফেইরা',
+    alentejo: 'ওদেমিরা, বেজা',
+    papers: 'রেসিডেন্স, NIF, NISS',
+    housing: 'রুম, ফ্ল্যাট, ডিপোজিট',
+    health: 'ডাক্তার, স্বাস্থ্য নম্বর',
+    portuguese: 'ক্লাস, অনুশীলনের সঙ্গী',
+  },
+  page: {
+    writeHere: 'এই গ্রুপে লিখুন',
+    notMember: 'গ্রুপের পোস্ট দেখতে ও লিখতে আগে যোগ দিন।',
+    empty: 'এই গ্রুপে এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি আপনিই লিখুন।',
+    showMore: 'আরও পোস্ট দেখুন',
+  },
+};

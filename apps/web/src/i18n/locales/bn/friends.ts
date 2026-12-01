@@ -1,0 +1,32 @@
+import type { Widen } from '../../types';
+import type { friends as en } from '../en/friends';
+
+export const friends: Widen<typeof en> = {
+  title: 'বন্ধু',
+  searchPeople: 'মানুষ খুঁজুন',
+  tabsLabel: 'বন্ধুর তালিকার অংশ',
+  tabs: { requests: 'অনুরোধ', requestsCount: 'অনুরোধ · {{count}}', suggestions: 'প্রস্তাব', all: 'আপনার বন্ধু' },
+  requestsTitle: 'বন্ধুত্বের অনুরোধ',
+  noRequests: 'নতুন কোনো বন্ধুত্বের অনুরোধ নেই।',
+  confirm: 'গ্রহণ করুন',
+  confirmLabel: '{{name}}-এর বন্ধুত্বের অনুরোধ গ্রহণ করুন',
+  delete: 'মুছুন',
+  deleteLabel: '{{name}}-এর বন্ধুত্বের অনুরোধ মুছুন',
+  nowFriends: 'এখন আপনারা বন্ধু',
+  message: 'মেসেজ',
+  messageLabel: '{{name}}-কে মেসেজ করুন',
+  removed: 'অনুরোধ মুছে ফেলা হয়েছে',
+  meta: { mutual_one: '{{count}}জন সাধারণ বন্ধু', mutual_other: '{{count}}জন সাধারণ বন্ধু', from: '{{district}} থেকে' },
+  suggestionsFrom: '{{district}} থেকে, থাকেন {{city}}-এ',
+  suggestionsCity: '{{city}}-এ থাকেন যাঁরা',
+  suggestionsAny: 'যাঁদের আপনি চিনতে পারেন',
+  noSuggestions: 'এখন কোনো প্রস্তাব নেই। একটু পরে আবার দেখুন।',
+  add: 'বন্ধু করুন',
+  addLabel: '{{name}}-কে বন্ধু হিসেবে যোগ করুন',
+  requested: 'অনুরোধ পাঠানো হয়েছে',
+  requestedLabel: '{{name}}-কে অনুরোধ পাঠানো হয়েছে। বাতিল করতে ছুঁয়ে দিন।',
+  friendsNow: 'বন্ধু',
+  noFriends: 'এখানে এখনো আপনার কোনো বন্ধু নেই। চেনা মানুষ খুঁজতে প্রস্তাবগুলো দেখুন।',
+  videoLabel: '{{name}}-কে ভিডিও কল করুন',
+  active: { now: 'এখন অনলাইনে', ago: '{{time}} আগে অনলাইনে ছিলেন', yesterday: 'গতকাল অনলাইনে ছিলেন' },
+};

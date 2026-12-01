@@ -1,0 +1,32 @@
+import type { Widen } from '../../types';
+import type { friends as en } from '../en/friends';
+
+export const friends: Widen<typeof en> = {
+  title: 'Amigos',
+  searchPeople: 'Procurar pessoas',
+  tabsLabel: 'Secções de amigos',
+  tabs: { requests: 'Pedidos', requestsCount: 'Pedidos · {{count}}', suggestions: 'Sugestões', all: 'Os seus amigos' },
+  requestsTitle: 'Pedidos de amizade',
+  noRequests: 'Não há pedidos de amizade novos.',
+  confirm: 'Confirmar',
+  confirmLabel: 'Confirmar o pedido de amizade de {{name}}',
+  delete: 'Eliminar',
+  deleteLabel: 'Eliminar o pedido de amizade de {{name}}',
+  nowFriends: 'Agora são amigos',
+  message: 'Mensagem',
+  messageLabel: 'Enviar mensagem a {{name}}',
+  removed: 'Pedido removido',
+  meta: { mutual_one: '{{count}} amigo em comum', mutual_other: '{{count}} amigos em comum', from: 'De {{district}}' },
+  suggestionsFrom: 'De {{district}}, a viver em {{city}}',
+  suggestionsCity: 'Pessoas que vivem em {{city}}',
+  suggestionsAny: 'Pessoas que talvez conheça',
+  noSuggestions: 'Não há sugestões de momento. Volte a ver mais tarde.',
+  add: 'Adicionar amigo',
+  addLabel: 'Adicionar {{name}} como amigo',
+  requested: 'Pedido enviado',
+  requestedLabel: 'Pedido de amizade enviado a {{name}}. Toque para o cancelar.',
+  friendsNow: 'Amigos',
+  noFriends: 'Ainda não tem amigos aqui. Veja as sugestões para encontrar pessoas que conhece.',
+  videoLabel: 'Videochamada com {{name}}',
+  active: { now: 'Ativo agora', ago: 'Ativo há {{time}}', yesterday: 'Ativo ontem' },
+};

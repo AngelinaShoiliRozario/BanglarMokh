@@ -1,0 +1,46 @@
+import type { Widen } from '../../types';
+import type { groups as en } from '../en/groups';
+
+export const groups: Widen<typeof en> = {
+  title: 'Grupos',
+  searchLabel: 'Pesquisar grupos',
+  search: 'Pesquisar por cidade ou tema',
+  filtersLabel: 'Filtros de grupos',
+  filters: { all: 'Todos', mine: 'Os seus grupos', city: 'Cidades', topic: 'Temas' },
+  moderators: 'Todos os grupos têm moderadores que leem bengali e português.',
+  byCity: 'Por cidade',
+  byTopic: 'Por tema',
+  join: 'Entrar',
+  joined: 'Já entrou',
+  joinLabel: 'Entrar em {{name}}',
+  leaveLabel: 'Sair de {{name}}',
+  empty: 'Nenhum grupo encontrado.',
+  emptyMine: 'Ainda não entrou em nenhum grupo. Toque em Entrar para ver as publicações.',
+  kind: { city: 'Grupo da cidade', region: 'Grupo da região', topic: 'Tema' },
+  names: {
+    lisbon: 'Bangladeshis em Lisboa',
+    porto: 'Comunidade Bangla do Porto',
+    algarve: 'Bangla no Algarve',
+    alentejo: 'Trabalhadores agrícolas do Alentejo',
+    papers: 'Documentos e ajuda AIMA',
+    housing: 'Quartos e habitação',
+    health: 'Saúde e SNS',
+    portuguese: 'Aprender português',
+  },
+  abouts: {
+    lisbon: 'Lisboa',
+    porto: 'Porto',
+    algarve: 'Faro, Albufeira',
+    alentejo: 'Odemira, Beja',
+    papers: 'residência, NIF, NISS',
+    housing: 'quartos, apartamentos, cauções',
+    health: 'médicos, número de utente',
+    portuguese: 'aulas, parceiros de prática',
+  },
+  page: {
+    writeHere: 'Escrever neste grupo',
+    notMember: 'Entre neste grupo para ver as publicações e escrever.',
+    empty: 'Ainda não há publicações neste grupo. Seja a primeira pessoa a escrever.',
+    showMore: 'Ver mais publicações',
+  },
+};

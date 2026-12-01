@@ -1,0 +1,45 @@
+import type { Widen } from '../../types';
+import type { report as en } from '../en/report';
+
+export const report: Widen<typeof en> = {
+  title: {
+    post: 'Denunciar esta publicação',
+    reply: 'Denunciar esta resposta',
+    user: 'Denunciar esta pessoa',
+    story: 'Denunciar esta história',
+    message: 'Denunciar esta mensagem',
+    chat: 'Denunciar esta conversa',
+  },
+  what: {
+    reply: 'Está a denunciar uma resposta.',
+    story: 'Está a denunciar uma história.',
+    message: 'Está a denunciar uma mensagem.',
+    chat: 'Está a denunciar uma conversa.',
+  },
+  invalid: 'Esta ligação de denúncia não é válida. Abra a denúncia outra vez a partir da publicação, da pessoa ou da conversa.',
+  why: 'Porque está a denunciar? {{name}} não vai saber quem denunciou.',
+  whyAnon: 'Porque está a denunciar? A pessoa não vai saber quem denunciou.',
+  reasonsLabel: 'Motivo da denúncia',
+  reasons: {
+    job: 'Oferta falsa de trabalho ou visto',
+    fee: 'Pede dinheiro ou uma taxa',
+    scam: 'Outra burla ou fraude',
+    hate: 'Assédio ou ódio',
+    false: 'Informação falsa',
+    other: 'Outra coisa',
+  },
+  detailsLabel: 'Quer dizer mais alguma coisa? (opcional)',
+  detailsHint: 'Não escreva aqui números de telemóvel, passaporte ou banco.',
+  alsoBlock: 'Bloquear também {{name}}',
+  alsoBlockAnon: 'Bloquear também esta pessoa',
+  alsoBlockBody: 'Deixam de ser amigos e não trocam mensagens nem veem as publicações.',
+  note: 'A sua denúncia é privada. Quando várias pessoas denunciam a mesma coisa, ela fica oculta automaticamente. Os empregadores a sério nunca pedem uma taxa aos trabalhadores.',
+  send: 'Enviar denúncia',
+  thanks: 'Obrigado, {{name}}',
+  sent: 'A sua denúncia foi enviada.',
+  sentReason: 'Motivo: <b>{{reason}}</b>.',
+  blocked: '{{name}} foi bloqueado',
+  thePerson: 'Esta pessoa',
+  tip: 'Procura trabalho? As ofertas nas publicações não são verificadas. Nunca pague uma taxa para conseguir trabalho ou um visto.',
+  back: 'Voltar ao início',
+};

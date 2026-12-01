@@ -1,0 +1,219 @@
+@import '@fontsource/plus-jakarta-sans/latin-400.css';
+@import '@fontsource/plus-jakarta-sans/latin-500.css';
+@import '@fontsource/plus-jakarta-sans/latin-600.css';
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
+@import '@fontsource/hind-siliguri/bengali-400.css';
+@import '@fontsource/hind-siliguri/bengali-500.css';
+@import '@fontsource/hind-siliguri/bengali-600.css';
+@import '@fontsource/hind-siliguri/bengali-700.css';
+@import 'tailwindcss';
+
+/*
+ * Design tokens copied from the design file.
+ * Change a colour here and the whole app follows.
+ */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-brand: #0a5c45;
+  --color-brand-dark: #073f30;
+  --color-brand-deep: #0b3a2d;
+  --color-brand-tint: #e7f3ee;
+  --color-brand-tint-2: #f4faf7;
+  --color-brand-line: #cfe6da;
+  --color-brand-soft: #b9d9cb;
+  --color-brand-disabled: #9db8ad;
+
+  --color-page: #f2f4f3;
+  --color-chat: #eef2f0;
+  --color-day: #dde5e1;
+  --color-field: #f7f8f7;
+  --color-ink: #15201b;
+  --color-ink-2: #1f3d32;
+  --color-muted: #55615b;
+  --color-muted-2: #6a746f;
+  --color-line: #e3e7e5;
+  --color-line-2: #dce1de;
+  --color-line-3: #eef1ef;
+  --color-ring: #c9d0cc;
+  --color-placeholder: #b9c2be;
+
+  --color-danger: #d13c28;
+  --color-accent: #e04b35;
+  --color-accent-dark: #b5341f;
+  --color-heart: #f07a63;
+  --color-online: #1fa463;
+  --color-online-dark: #1a7f4e;
+  --color-online-soft: #7ee0a8;
+
+  --color-logo-green: #0e361f;
+  --color-logo-red: #c6021a;
+
+  --color-night: #0b141a;
+  --color-night-2: #22323c;
+  --color-night-3: #1b2830;
+
+  /* Avatar tones: background / text pairs, picked from a user id so a person always has the same colour. */
+  --color-tone-0-bg: #f8e9c6;
+  --color-tone-0-fg: #7a5200;
+  --color-tone-1-bg: #e9e1f3;
+  --color-tone-1-fg: #5b3a86;
+  --color-tone-2-bg: #fbe0da;
+  --color-tone-2-fg: #a3321f;
+  --color-tone-3-bg: #d5eef0;
+  --color-tone-3-fg: #1f5f66;
+  --color-tone-4-bg: #dce8f5;
+  --color-tone-4-fg: #24507a;
+  --color-tone-5-bg: #d8eee4;
+  --color-tone-5-fg: #0a5c45;
+
+  --radius-chip: 14px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+
+  --shadow-pop: 0 1px 3px rgba(21, 32, 27, 0.12);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: #dfe4e1;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: normal;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  /* Bangla letters need a little more room between lines. */
+  html[lang='bn'] body {
+    line-height: 1.55;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  /* On dark screens the focus ring must stay visible. */
+  .on-dark :focus-visible {
+    outline-color: #ffffff;
+  }
+  ::placeholder {
+    color: var(--color-muted-2);
+    opacity: 1;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .sr-only-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Small motion only, and none when the person asks for less motion. */
+@keyframes bm-pulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes bm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes bm-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes bm-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes bm-story-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.bm-pulse {
+  animation: bm-pulse 1.8s ease-out infinite;
+}
+.bm-spin {
+  animation: bm-spin 0.8s linear infinite;
+}
+.bm-sheet-in {
+  animation: bm-sheet-in 0.22s ease-out;
+}
+.bm-fade-in {
+  animation: bm-fade-in 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm-pulse,
+  .bm-spin,
+  .bm-sheet-in,
+  .bm-fade-in {
+    animation: none;
+  }
+}
