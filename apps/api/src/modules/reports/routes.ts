@@ -15,6 +15,8 @@ interface Resolved {
   hide?: () => Promise<void>;
   /** Tell the author their item was hidden. */
   hiddenNotice?: { targetType: string; targetId: string; snippet: string };
+  /** The name to show the reporter. Set when the author's own name should stay private (the owner of a company). */
+  displayName?: string;
 }
 
 export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -65,6 +67,30 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
         const peer = (await db.chats.members(c.id)).find((m) => m.userId !== me);
         return { authorId: peer?.userId ?? null };
       }
+      case 'job': {
+        const j = await db.jobs.byId(targetId, me);
+        if (!j || j.status !== 'active') throw notFound('Job not found');
+        const owner = await db.users.byId(j.ownerId);
+        // If the employer blocked you, their job stays invisible to you. If you blocked them, you may still report it.
+        if (!owner || owner.status !== 'active' || (await db.blocks.blockedBy(j.ownerId, me))) throw notFound('Job not found');
+        return {
+          authorId: j.ownerId,
+          displayName: j.companyName,
+          hide: () => db.jobs.setStatus(j.id, 'hidden', nowIso()),
+          hiddenNotice: { targetType: 'job', targetId: j.id, snippet: j.title.slice(0, 80) },
+        };
+      }
+      case 'service': {
+        const sv = await db.services.byId(targetId);
+        if (!sv || sv.status !== 'active') throw notFound('Service not found');
+        const owner = await db.users.byId(sv.ownerId);
+        if (!owner || owner.status !== 'active' || (await db.blocks.blockedBy(sv.ownerId, me))) throw notFound('Service not found');
+        return {
+          authorId: sv.ownerId,
+          hide: () => db.services.update(sv.id, { status: 'hidden' }, nowIso()),
+          hiddenNotice: { targetType: 'service', targetId: sv.id, snippet: sv.title.slice(0, 80) },
+        };
+      }
       default:
         throw unprocessable('bad_target', 'This cannot be reported');
     }
@@ -107,7 +133,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
         blocked = true;
       }
       const author = target.authorId ? await db.users.byId(target.authorId) : undefined;
-      return { ok: true as const, blocked, authorName: author?.name ?? null };
+      return { ok: true as const, blocked, authorName: target.displayName ?? author?.name ?? null };
     },
   );
 };

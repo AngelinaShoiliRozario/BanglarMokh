@@ -69,5 +69,9 @@ export const countersSchema = z.object({
   notifications: z.number().int(),
   chats: z.number().int(),
   friendRequests: z.number().int(),
+  /** Unread news about jobs (new applicants, answers, status changes). Drives the dot on the Jobs tab. */
+  jobs: z.number().int(),
+  /** Unread news about bookings. Drives the dot on the Services tab. */
+  services: z.number().int(),
 });
 export type Counters = z.infer<typeof countersSchema>;

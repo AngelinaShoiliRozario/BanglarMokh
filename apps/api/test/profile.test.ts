@@ -131,7 +131,7 @@ describe('counters', () => {
   it('counts unread notifications, chats and friend requests', async () => {
     const a = await signUp(t);
     const b = await signUp(t);
-    expect((await b.call('GET', '/v1/me/counters')).json).toEqual({ notifications: 0, chats: 0, friendRequests: 0 });
+    expect((await b.call('GET', '/v1/me/counters')).json).toEqual({ notifications: 0, chats: 0, friendRequests: 0, jobs: 0, services: 0 });
     await a.call('POST', '/v1/friends/requests', { userId: b.id });
     const c = (await b.call('GET', '/v1/me/counters')).json;
     expect(c.friendRequests).toBe(1);

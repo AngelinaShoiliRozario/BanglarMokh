@@ -10,6 +10,33 @@ export const topics = ['papers', 'housing', 'health', 'work', 'language', 'other
 export const reportReasons = ['job', 'fee', 'scam', 'hate', 'false', 'other'] as const;
 export const storyColors = ['green', 'coral', 'blue'] as const;
 
+/* ---------- Jobs and Services portals ---------- */
+/** Stable codes. The words people read ("Agriculture", "Kitchen") come from the translation files. */
+export const jobCategories = ['agriculture', 'restaurant', 'construction', 'delivery'] as const;
+export const serviceCategories = ['electrician', 'plumber', 'laundry', 'legal', 'shifting'] as const;
+export const accommodations = ['provided', 'shared', 'none'] as const;
+/** The steps an employer moves an application through. */
+export const applicationStatuses = ['new', 'shortlisted', 'interview', 'hired', 'rejected'] as const;
+export const bookingStatuses = ['requested', 'accepted', 'declined', 'completed', 'cancelled'] as const;
+export const bookingSlots = ['morning', 'afternoon', 'evening'] as const;
+
+/** How many things one person or company may keep open at the same time (stops spam listings). */
+export const marketplaceLimits = { activeJobsPerCompany: 25, activeServicesPerPerson: 10, openBookingsPerService: 1, questionsPerPersonPerJob: 5 } as const;
+
+/**
+ * Checks a Portuguese tax number (NIF / NIPC): 9 digits and the official check digit.
+ * It only catches typing mistakes. It does NOT prove that the number belongs to this person or company.
+ */
+export function isValidPtTaxId(value: string): boolean {
+  const digits = value.replace(/[\s.-]/g, '');
+  if (!/^\d{9}$/.test(digits)) return false;
+  if (!'12356789'.includes(digits[0]!)) return false;
+  let sum = 0;
+  for (let i = 0; i < 8; i += 1) sum += Number(digits[i]) * (9 - i);
+  const check = 11 - (sum % 11);
+  return Number(digits[8]) === (check >= 10 ? 0 : check);
+}
+
 
 /**
  * A media URL is accepted ONLY if it points to a file we stored ourselves.

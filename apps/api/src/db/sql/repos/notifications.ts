@@ -30,6 +30,17 @@ export function createNotificationsRepo(db: Kysely<DB>) {
     async markRead(id: string, userId: string, now: string): Promise<void> {
       await db.updateTable('notifications').set({ readAt: now }).where('id', '=', id).where('userId', '=', userId).where('readAt', 'is', null).execute();
     },
+    /** Unread news of only some kinds (for the dots on the Jobs and Services tabs). */
+    async unreadCountOfTypes(userId: string, types: string[]): Promise<number> {
+      const row = await db
+        .selectFrom('notifications')
+        .select((eb) => eb.fn.countAll().as('n'))
+        .where('userId', '=', userId)
+        .where('readAt', 'is', null)
+        .where('type', 'in', types)
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
     async unreadCount(userId: string): Promise<number> {
       const row = await db
         .selectFrom('notifications')

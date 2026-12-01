@@ -67,6 +67,8 @@ export const feedQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   kind: postKindSchema.optional(),
   topic: topicSchema.optional(),
+  /** "video" shows only posts that have a video (the Videos chip). */
+  media: z.enum(['video']).optional(),
 });
 
 /* ---------- replies (comments on posts, answers on questions) ---------- */

@@ -177,6 +177,8 @@ export interface ConversationsTable {
   adminsOnlyEdit: number;
   lastMessageId: string | null;
   lastMessageAt: string | null;
+  /** null = a normal chat between friends. 'marketplace' = started from a job or a service. */
+  context: string | null;
   createdAt: string;
 }
 
@@ -214,6 +216,104 @@ export interface NotificationsTable {
   createdAt: string;
 }
 
+/* ---------- Jobs and Services portals ---------- */
+
+/** An employer. One per person. `nipc` is private (only the owner sees it). `verifiedAt` is set by staff, never by the user. */
+export interface CompaniesTable {
+  id: string;
+  ownerId: string;
+  name: string;
+  nipc: string | null;
+  city: string;
+  about: string;
+  verifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobsTable {
+  id: string;
+  companyId: string;
+  title: string;
+  city: string;
+  location: string;
+  category: string;
+  salary: string;
+  accommodation: string; // provided | shared | none
+  perks: string; // JSON text: ["12-month contract", ...]
+  language: string;
+  status: string; // active | closed | hidden
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobApplicationsTable {
+  id: string;
+  jobId: string;
+  applicantId: string;
+  status: string; // new | shortlisted | interview | hired | rejected
+  note: string;
+  /** JSON text: a copy of the CV at the moment of applying. Later CV edits do not change it. */
+  cv: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobQuestionsTable {
+  id: string;
+  jobId: string;
+  authorId: string;
+  text: string;
+  answer: string | null;
+  answeredAt: string | null;
+  status: string; // visible | hidden
+  createdAt: string;
+}
+
+/** One row per (job, person who saw it). Only the count is ever shown, to the company. */
+export interface JobViewsTable {
+  jobId: string;
+  userId: string;
+  createdAt: string;
+}
+
+export interface ServicesTable {
+  id: string;
+  ownerId: string;
+  title: string;
+  category: string;
+  rate: string;
+  area: string;
+  bio: string;
+  status: string; // active | paused | hidden
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingsTable {
+  id: string;
+  serviceId: string;
+  customerId: string;
+  providerId: string;
+  day: string; // YYYY-MM-DD
+  slot: string; // morning | afternoon | evening
+  address: string;
+  status: string; // requested | accepted | declined | completed | cancelled
+  rating: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CvsTable {
+  userId: string;
+  fullName: string;
+  phone: string;
+  legalStatus: string;
+  city: string;
+  skills: string;
+  updatedAt: string;
+}
+
 export interface DB {
   users: UsersTable;
   otpChallenges: OtpChallengesTable;
@@ -233,4 +333,12 @@ export interface DB {
   conversationMembers: ConversationMembersTable;
   messages: MessagesTable;
   notifications: NotificationsTable;
+  companies: CompaniesTable;
+  jobs: JobsTable;
+  jobApplications: JobApplicationsTable;
+  jobQuestions: JobQuestionsTable;
+  jobViews: JobViewsTable;
+  services: ServicesTable;
+  bookings: BookingsTable;
+  cvs: CvsTable;
 }

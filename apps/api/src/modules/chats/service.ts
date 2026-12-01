@@ -68,6 +68,7 @@ export function createChatsService(deps: Deps) {
           : null,
       unreadCount: Number(r.unreadCount),
       muted: r.muted === 1,
+      context: r.context === 'marketplace' ? 'marketplace' : null,
       updatedAt: r.lastMessageAt ?? r.createdAt,
     };
   }
@@ -127,6 +128,45 @@ export function createChatsService(deps: Deps) {
         if (!conv) throw e;
       }
       conv = conv ?? (await db.chats.byDirectKey(key));
+    }
+    return conversationFor(userId, conv!.id);
+  }
+
+  /**
+   * Open a chat that starts from a job or a service (the person tapped "Message", or an employer answers someone who applied).
+   * The CALLER must first check that the listing is real and that the two people have a reason to talk.
+   * Strangers cannot cold-message each other: this is only reachable through those checked routes.
+   * These chats are marked `marketplace`, so the app can show "Never pay money to get a job".
+   */
+  async function openMarketplace(userId: string, otherId: string): Promise<Conversation> {
+    if (otherId === userId) throw unprocessable('self_chat', 'You cannot message yourself');
+    const other = await db.users.byId(otherId);
+    if (!other || other.status !== 'active' || (await db.blocks.between(userId, otherId))) throw notFound('Person not found');
+
+    const key = directKey(userId, otherId);
+    let conv = await db.chats.byDirectKey(key);
+    if (!conv) {
+      const id = newId();
+      const now = nowIso();
+      try {
+        await db.transaction(async (tx) => {
+          await tx.chats.insertConversation({
+            id, kind: 'direct', title: null, photoUrl: null, createdBy: userId, directKey: key, context: 'marketplace',
+            adminsOnlyEdit: 0, lastMessageId: null, lastMessageAt: null, createdAt: now,
+          });
+          await tx.chats.addMembers([
+            { conversationId: id, userId, role: 'member', joinedAt: now },
+            { conversationId: id, userId: otherId, role: 'member', joinedAt: now },
+          ]);
+        });
+      } catch (e) {
+        conv = await db.chats.byDirectKey(key); // both people opened it at the same moment
+        if (!conv) throw e;
+      }
+      conv = conv ?? (await db.chats.byDirectKey(key));
+    } else if (conv.context === null && !(await db.friends.areFriends(userId, otherId))) {
+      // They were friends once and have a plain chat. Mark it, so the safety warning shows and the chat works again.
+      await db.chats.setContext(conv.id, 'marketplace');
     }
     return conversationFor(userId, conv!.id);
   }
@@ -280,7 +320,10 @@ export function createChatsService(deps: Deps) {
       const peerUser = await db.users.byId(peer.userId);
       if (!peerUser || peerUser.status !== 'active') throw forbidden('This person is not available', 'not_available');
       if (await db.blocks.between(userId, peer.userId)) throw forbidden('You cannot message this person', 'blocked');
-      if (!(await db.friends.areFriends(userId, peer.userId))) throw forbidden('You are not friends any more', 'not_friends');
+      // Friends can always talk. Marketplace chats (opened from a job or service) are the one other way in.
+      if (c.context !== 'marketplace' && !(await db.friends.areFriends(userId, peer.userId))) {
+        throw forbidden('You are not friends any more', 'not_friends');
+      }
     }
 
     await assertOwnedMedia(deps, userId, [
@@ -323,5 +366,5 @@ export function createChatsService(deps: Deps) {
     await db.chats.setLastRead(id, userId, messageId);
   }
 
-  return { list, detail, openDirect, createGroup, update, addMembers, removeMember, makeAdmin, setMuted, messages, send, markRead };
+  return { list, detail, openDirect, openMarketplace, createGroup, update, addMembers, removeMember, makeAdmin, setMuted, messages, send, markRead };
 }

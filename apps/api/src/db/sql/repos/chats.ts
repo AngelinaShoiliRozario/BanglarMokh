@@ -42,6 +42,10 @@ export function createChatsRepo(db: Kysely<DB>) {
     byId: (id: string) => db.selectFrom('conversations').selectAll().where('id', '=', id).executeTakeFirst(),
     byDirectKey: (key: string) => db.selectFrom('conversations').selectAll().where('directKey', '=', key).executeTakeFirst(),
 
+    async setContext(id: string, context: 'marketplace' | null): Promise<void> {
+      await db.updateTable('conversations').set({ context }).where('id', '=', id).execute();
+    },
+
     async updateConversation(id: string, patch: { title?: string; photoUrl?: string | null; adminsOnlyEdit?: number }): Promise<void> {
       await db.updateTable('conversations').set(patch).where('id', '=', id).execute();
     },

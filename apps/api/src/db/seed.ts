@@ -136,6 +136,25 @@ async function main(): Promise<void> {
     for (const [who, text] of [['rafi', 'Welcome everyone. This group is for the 16 December program.'], ['nusrat', 'I can bring the flags and posters.'], ['farhana', 'I will arrange tea and snacks.'], ['tanvir', 'Sound system is on me.']] as const) {
       await P[who]!.call('POST', `/v1/chats/${team.id}/messages`, { type: 'text', text });
     }
+    // Jobs and services (all names, phone numbers and prices are invented)
+    await P.rahim!.call('POST', '/v1/companies', { name: 'Demo Fresh Farms Lda', city: 'Alentejo', about: 'A demo farm company for testing. Not a real business.' });
+    await P.imran!.call('POST', '/v1/companies', { name: 'Demo Sunset Kitchen', city: 'Algarve', about: 'A demo restaurant for testing. Not a real business.' });
+    const berry = await P.rahim!.call('POST', '/v1/jobs', { title: 'Berry picker', city: 'Alentejo', location: 'Near Odemira', category: 'agriculture', salary: '€1,000 / month', accommodation: 'shared', perks: ['Meals included', 'Transport to the field'], language: 'Basic Portuguese helps' });
+    await P.rahim!.call('POST', '/v1/jobs', { title: 'Greenhouse worker', city: 'Alentejo', location: 'Near Odemira', category: 'agriculture', salary: '€1,050 / month', accommodation: 'provided', perks: ['Work contract'], language: '' });
+    await P.imran!.call('POST', '/v1/jobs', { title: 'Kitchen assistant', city: 'Algarve', location: 'Albufeira', category: 'restaurant', salary: '€1,100 / month', accommodation: 'none', perks: ['Staff meal', 'Weekly day off'], language: 'Some English' });
+    await P.imran!.call('POST', '/v1/jobs', { title: 'Delivery rider', city: 'Algarve', location: 'Faro', category: 'delivery', salary: '€1,200 / month', accommodation: 'none', perks: ['Scooter provided'], language: 'Basic Portuguese' });
+
+    await P.arif!.call('PUT', '/v1/cv', { fullName: 'Arif Mia', phone: '+351 900 000 000', legalStatus: 'Residence permit', city: 'Setúbal', skills: 'Farm work, cooking, driving licence' });
+    await P.arif!.call('POST', `/v1/jobs/${berry.id}/apply`, { note: 'I can start next week.' });
+    const question = await P.nusrat!.call('POST', `/v1/jobs/${berry.id}/questions`, { text: 'Do I get a written contract?' });
+    await P.rahim!.call('POST', `/v1/jobs/${berry.id}/questions/${question.id}/answer`, { text: 'Yes. You sign a contract before the first day.' });
+
+    const electric = await P.tanvir!.call('POST', '/v1/services', { title: 'Home electrician', category: 'electrician', rate: '€20 / hour', area: 'Lisbon', bio: 'Sockets, lights and small repairs.' });
+    await P.rahim!.call('POST', '/v1/services', { title: 'Moving help with a van', category: 'shifting', rate: '€30 / hour', area: 'Lisbon and Amadora', bio: 'Van and two people.' });
+    await P.jannat!.call('POST', '/v1/services', { title: 'Laundry and ironing', category: 'laundry', rate: '€12 / bag', area: 'Lisbon', bio: 'Pick-up and delivery.' });
+    const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const booking = await P.nusrat!.call('POST', `/v1/services/${electric.id}/book`, { day, slot: 'afternoon', address: 'Rua Exemplo, Lisboa' });
+    await P.tanvir!.call('PATCH', `/v1/bookings/${booking.id}`, { status: 'accepted' });
     console.log('Demo data created.');
   }
 

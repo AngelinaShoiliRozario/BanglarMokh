@@ -100,6 +100,8 @@ export const conversationSchema = z.object({
     .nullable(),
   unreadCount: z.number().int(),
   muted: z.boolean(),
+  /** "marketplace" = a chat that started from a job or a service (the two people may not be friends). */
+  context: z.enum(['marketplace']).nullable(),
   updatedAt: isoDateSchema,
 });
 export type Conversation = z.infer<typeof conversationSchema>;
@@ -169,6 +171,13 @@ export const notificationTypeSchema = z.enum([
   'story_link',
   'moderation',
   'call',
+  // Jobs and Services portals
+  'job_application',
+  'application_status',
+  'job_question',
+  'job_answer',
+  'service_booking',
+  'booking_update',
 ]);
 export const notificationSchema = z.object({
   id: idSchema,
@@ -180,6 +189,12 @@ export const notificationSchema = z.object({
     groupName: z.string().optional(),
     count: z.number().int().optional(),
     mutual: z.number().int().optional(),
+    /** Job or service title. */
+    title: z.string().optional(),
+    /** Company name (job news is sent in the name of the company, not of its owner). */
+    company: z.string().optional(),
+    /** New application or booking status. */
+    status: z.string().optional(),
   }),
   read: z.boolean(),
   createdAt: isoDateSchema,
@@ -188,7 +203,7 @@ export type Notification = z.infer<typeof notificationSchema>;
 
 /* ---------- reports ---------- */
 
-export const reportTargetSchema = z.enum(['post', 'reply', 'user', 'story', 'message', 'chat']);
+export const reportTargetSchema = z.enum(['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service']);
 export const createReportBodySchema = z.object({
   targetType: reportTargetSchema,
   targetId: idSchema,

@@ -62,11 +62,12 @@ export function createPostsRepo(db: Kysely<DB>) {
       return base().where('posts.id', 'in', ids).where('posts.deletedAt', 'is', null).execute();
     },
 
-    async feed(viewerId: string, o: { cursor?: string; limit: number; kind?: string; topic?: string }): Promise<PostRow[]> {
+    async feed(viewerId: string, o: { cursor?: string; limit: number; kind?: string; topic?: string; media?: 'video' }): Promise<PostRow[]> {
       let q = base().where(postVisibleTo(viewerId));
       if (o.cursor) q = q.where('posts.id', '<', o.cursor);
       if (o.kind) q = q.where('posts.kind', '=', o.kind);
       if (o.topic) q = q.where('posts.topic', '=', o.topic);
+      if (o.media) q = q.where('posts.mediaType', '=', o.media);
       return q.orderBy('posts.id', 'desc').limit(o.limit + 1).execute();
     },
 
