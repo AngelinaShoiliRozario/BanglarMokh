@@ -139,6 +139,10 @@ async function main(): Promise<void> {
     console.log('Demo data created.');
   }
 
+  // The seed logged every person in through the real login flow. Forget those one-time codes now, otherwise the
+  // 60-second wait would block you when you log in as a demo person right after seeding.
+  await deps.db.auth.otp.purgeOlderThan(new Date(Date.now() + 60_000).toISOString());
+
   printPeople();
   await app.close();
   await deps.db.close();
