@@ -57,7 +57,9 @@ function derive(secret: string, label: string): Buffer {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = envSchema.safeParse(env);
+  // A line like "APP_SECRET=" in a .env file gives an EMPTY text, not "missing". Count it as missing, so the copied
+  // .env.example works on a computer and production still stops with "APP_SECRET is required".
+  const parsed = envSchema.safeParse({ ...env, APP_SECRET: env.APP_SECRET?.trim() ? env.APP_SECRET : undefined });
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment:\n${lines}`);

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { ConsoleSms } from '../src/providers/sms.js';
 
@@ -34,6 +35,43 @@ describe('production safety checks', () => {
     expect(new Set([hex(c.keys.jwt), hex(c.keys.otp), hex(c.keys.phone)]).size).toBe(3);
     const other = loadConfig({ ...prod, APP_SECRET: 'another-long-random-secret-with-over-32-characters' });
     expect(hex(other.keys.jwt)).not.toBe(hex(c.keys.jwt));
+  });
+});
+
+/** Reads a .env file the simple way: KEY=VALUE lines, "#" lines and empty lines are skipped. */
+function readEnvFile(path: URL): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (m) out[m[1]!] = m[2]!;
+  }
+  return out;
+}
+
+describe('first start on a new computer', () => {
+  it('an empty APP_SECRET line counts as "not set"', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(() => loadConfig({ NODE_ENV: 'development', APP_SECRET: '' })).not.toThrow();
+    expect(() => loadConfig({ NODE_ENV: 'development', APP_SECRET: '   ' })).not.toThrow();
+    expect(warn).toHaveBeenCalled(); // it says that the insecure development secret is used
+    warn.mockRestore();
+    // ... but a real server never accepts it:
+    expect(() => loadConfig({ ...prod, APP_SECRET: '' })).toThrow(/APP_SECRET is required/);
+    expect(() => loadConfig({ ...prod, APP_SECRET: '   ' })).toThrow(/APP_SECRET is required/);
+    expect(() => loadConfig({ ...prod, APP_SECRET: 'too short' })).toThrow(/at least 32/);
+  });
+
+  it('the copied .env.example starts in development, and the same file is refused in production', () => {
+    const example = readEnvFile(new URL('../.env.example', import.meta.url));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const dev = loadConfig(example);
+    warn.mockRestore();
+    expect(dev.isProd).toBe(false);
+    expect(dev.devOtpEcho).toBe(true); // the 5-minute start shows the login code on the screen
+    expect(dev.rateLimit).toBe(true);
+    // Someone who only changes NODE_ENV and forgets the rest must be stopped.
+    expect(() => loadConfig({ ...example, NODE_ENV: 'production' })).toThrow(/APP_SECRET is required/);
+    expect(() => loadConfig({ ...example, NODE_ENV: 'production', APP_SECRET: prod.APP_SECRET })).toThrow(/DEV_OTP_ECHO/);
   });
 });
 
