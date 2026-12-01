@@ -70,6 +70,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!e.APP_SECRET) throw new Error('APP_SECRET is required in production');
     if (e.DEV_OTP_ECHO) throw new Error('DEV_OTP_ECHO must be false in production');
     if (corsOrigins.includes('*')) throw new Error('CORS_ORIGINS must list exact origins, not *');
+    // The login cookie and the login codes must never travel over plain http (only this computer itself may use http).
+    const plainHttp = corsOrigins.filter((o) => !o.startsWith('https://') && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+    if (plainHttp.length > 0) throw new Error(`CORS_ORIGINS must use https:// in production (found ${plainHttp.join(', ')})`);
+    // Switching these off would remove the protection against guessing login codes and against stolen cookies.
+    if (!e.RATE_LIMIT) throw new Error('RATE_LIMIT must be true in production');
+    if (e.COOKIE_SECURE === 'false') throw new Error('COOKIE_SECURE must not be false in production');
   }
   const secret = e.APP_SECRET ?? DEV_SECRET;
   if (!e.APP_SECRET && e.NODE_ENV !== 'test') {

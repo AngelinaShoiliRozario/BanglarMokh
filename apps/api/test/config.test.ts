@@ -19,6 +19,11 @@ describe('production safety checks', () => {
     expect(() => loadConfig({ ...prod, DEV_OTP_ECHO: 'true' })).toThrow(/DEV_OTP_ECHO/);
     expect(() => loadConfig({ ...prod, CORS_ORIGINS: '*' })).toThrow(/CORS_ORIGINS/);
     expect(() => loadConfig({ ...prod, CORS_ORIGINS: 'https://a.example,*' })).toThrow(/CORS_ORIGINS/);
+    expect(() => loadConfig({ ...prod, RATE_LIMIT: 'false' })).toThrow(/RATE_LIMIT/); // would allow guessing login codes
+    expect(() => loadConfig({ ...prod, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
+    expect(() => loadConfig({ ...prod, CORS_ORIGINS: 'http://app.example.com' })).toThrow(/https/);
+    expect(() => loadConfig({ ...prod, CORS_ORIGINS: 'https://a.example,http://b.example' })).toThrow(/b\.example/);
+    expect(() => loadConfig({ ...prod, CORS_ORIGINS: 'http://localhost:5173' })).not.toThrow(); // this computer only
     expect(() => loadConfig({ ...prod, DATABASE_URL: 'mysql://x' }).databaseUrl).not.toThrow(); // checked when connecting
     expect(() => loadConfig({ ...prod, PORT: '99999' })).toThrow(/PORT/);
   });
