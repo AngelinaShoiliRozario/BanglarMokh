@@ -1,18 +1,14 @@
 import { z } from 'zod';
+import { cities, districts, langs, mediaUrlRegex, reportReasons, storyColors, topics } from './constants.js';
+
+export { cities, districts, langs, mediaUrlRegex, reportReasons, storyColors, topics };
 
 /** Every id in the system is a UUIDv7 string (made by the app, never by the database). */
 export const idSchema = z.uuid();
 export const isoDateSchema = z.string();
 
-export const langSchema = z.enum(['en', 'bn', 'pt']);
+export const langSchema = z.enum(langs);
 export type Lang = z.infer<typeof langSchema>;
-
-/** Fixed lists used by the profile and post forms. The UI translates the labels. */
-export const cities = ['Lisbon', 'Porto', 'Algarve', 'Alentejo', 'Setúbal', 'Other'] as const;
-export const districts = ['Sylhet', 'Dhaka', 'Chattogram', 'Noakhali', 'Cumilla', 'Other'] as const;
-export const topics = ['papers', 'housing', 'health', 'work', 'language', 'other'] as const;
-export const reportReasons = ['job', 'fee', 'scam', 'hate', 'false', 'other'] as const;
-export const storyColors = ['green', 'coral', 'blue'] as const;
 
 export const citySchema = z.enum(cities);
 export const districtSchema = z.enum(districts);
@@ -20,11 +16,7 @@ export const topicSchema = z.enum(topics);
 export const reportReasonSchema = z.enum(reportReasons);
 export const storyColorSchema = z.enum(storyColors);
 
-/**
- * A media URL is accepted ONLY if it points to a file we stored ourselves.
- * This blocks tracking pixels, javascript: URLs and hot-linked content.
- */
-export const mediaUrlRegex = /^\/uploads\/[a-f0-9]{32}\.(webp|jpg|png|mp4|webm|m4a|ogg)$/;
+/** Media URLs must match mediaUrlRegex (see constants.ts): only files we stored ourselves. */
 export const mediaUrlSchema = z.string().max(80).regex(mediaUrlRegex, 'Must be an uploaded file');
 
 export const pageQuerySchema = z.object({
