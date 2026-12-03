@@ -1,0 +1,38 @@
+Third-party notices for banglarmokh
+===================================
+
+banglarmokh uses the open-source work below. Thank you to the people who made it.
+This file is served with the website, so the credit travels with the app.
+
+
+1. Icons: Font Awesome Free 6.7.2
+---------------------------------
+Icons by Font Awesome - https://fontawesome.com
+Licence for the icons: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+  https://fontawesome.com/license/free
+
+We use about 70 of the icons as small inline SVG pictures. The shapes are copied as they are:
+we only choose which icons to show, and their colour and size. We do not use the Font Awesome
+font files or its JavaScript. The list of icons is in apps/web/scripts/build-icons.mjs.
+
+
+2. Font: Inter
+--------------
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Licence: SIL Open Font License, Version 1.1 - https://openfontlicense.org
+Bundled with the app (the Latin letters), from the package @fontsource/inter.
+
+
+3. Font: Hind Siliguri
+----------------------
+Copyright (c) 2015 Indian Type Foundry (info@indiantypefoundry.com)
+Licence: SIL Open Font License, Version 1.1 - https://openfontlicense.org
+Bundled with the app (the Bangla letters), from the package @fontsource/hind-siliguri.
+
+
+4. Other packages
+-----------------
+The web app and the API are built with many other open-source packages (React, Fastify, Tailwind CSS,
+TanStack Query, zod, Kysely, sharp and more). Each one keeps its own licence in node_modules.
+Run `npm ls` in the project to see the list.

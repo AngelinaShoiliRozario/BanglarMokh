@@ -23,10 +23,10 @@ export function ConfirmSheet({ open, onClose, title, body, confirm, danger = fal
   const { t } = useTranslation();
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      <h2 className="m-0 text-[18px] font-extrabold" aria-hidden="true">
+      <h2 className="m-0 pr-10 text-base font-bold text-slate-900" aria-hidden="true">
         {title}
       </h2>
-      <p className="m-0 mb-4 mt-2 text-[14px] leading-5 text-muted">{body}</p>
+      <p className="m-0 mb-4 mt-2 text-xs leading-relaxed text-slate-600">{body}</p>
       <div className="flex gap-2.5">
         <Button variant="soft" size="lg" className="flex-1" onClick={onClose}>
           {t('common.cancel')}

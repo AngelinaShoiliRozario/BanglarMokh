@@ -1,6 +1,4 @@
 import type { Notification } from '@banglarmokh/contracts';
-import type { TFunction } from 'i18next';
-import { Bell, CircleHelp, ExternalLink, Hash, MessageSquare, ShieldAlert, UserCheck, UserPlus, Video, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -8,6 +6,7 @@ import { brand } from '@/brand';
 import { Screen } from '@/components/layout/Screen';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { Fa } from '@/components/ui/Fa';
 import { BackButton } from '@/components/ui/IconButton';
 import { EmptyState, ErrorState, Loading } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
@@ -16,68 +15,8 @@ import { useMarkAllRead, useMarkRead, useNotifications } from '@/lib/api/hooks/n
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { relativeTime } from '@/lib/format';
+import { NOTIFICATION_LOOK, notificationHref, notificationText, notificationWho } from '@/lib/notification-info';
 import { paths } from '@/lib/paths';
-
-/** The small round badge on the corner of the picture: it shows what kind of news this is. */
-const BADGES: Record<Notification['type'], { icon: LucideIcon; color: string }> = {
-  friend_request: { icon: UserPlus, color: 'bg-brand' },
-  friend_accepted: { icon: UserCheck, color: 'bg-brand' },
-  answer: { icon: CircleHelp, color: 'bg-tone-4-fg' },
-  reply: { icon: MessageSquare, color: 'bg-tone-4-fg' },
-  solution: { icon: UserCheck, color: 'bg-brand' },
-  group_added: { icon: Hash, color: 'bg-accent-dark' },
-  story_link: { icon: ExternalLink, color: 'bg-tone-0-fg' },
-  moderation: { icon: ShieldAlert, color: 'bg-muted' },
-  call: { icon: Video, color: 'bg-online' },
-};
-
-/** The sentence after the person's name. Every sentence is written for the type of news, never built from user text. */
-function textFor(t: TFunction, n: Notification): string {
-  const snippet = n.data.snippet?.trim() ?? '';
-  switch (n.type) {
-    case 'friend_request':
-      return n.data.mutual ? t('notifications.text.friend_request_mutual', { count: n.data.mutual }) : t('notifications.text.friend_request');
-    case 'friend_accepted':
-      return t('notifications.text.friend_accepted');
-    case 'answer':
-      return snippet ? t('notifications.text.answer', { snippet }) : t('notifications.text.answerPlain');
-    case 'reply':
-      return snippet ? t('notifications.text.reply', { snippet }) : t('notifications.text.replyPlain');
-    case 'solution':
-      return n.data.count ? t('notifications.text.solution', { count: n.data.count }) : t('notifications.text.solutionPlain');
-    case 'group_added':
-      return n.data.groupName ? t('notifications.text.group_added', { groupName: n.data.groupName }) : t('notifications.text.group_addedPlain');
-    case 'story_link':
-      return t('notifications.text.story_link');
-    case 'moderation':
-      return snippet ? t('notifications.text.moderation', { snippet }) : t('notifications.text.moderationPlain');
-    case 'call':
-      return t('notifications.text.call');
-  }
-}
-
-/** Where tapping the news goes. `null` means there is nothing to open. */
-function hrefFor(n: Notification): string | null {
-  switch (n.type) {
-    case 'friend_request':
-      return '/friends';
-    case 'friend_accepted':
-      return n.actor ? paths.profile(n.actor.id) : null;
-    case 'answer':
-    case 'reply':
-    case 'solution':
-      return n.target?.type === 'post' ? paths.post(n.target.id) : null;
-    case 'group_added':
-      return n.target?.type === 'chat' ? paths.chat(n.target.id) : null;
-    case 'story_link':
-      return n.actor ? paths.stories(n.actor.id) : null;
-    case 'call':
-      return n.actor ? paths.call.incoming(n.actor.id) : null;
-    case 'moderation':
-      // The post was hidden, so there is nothing left to open.
-      return null;
-  }
-}
 
 /** Screen 14: what happened since you last looked. */
 export function Notifications() {
@@ -107,7 +46,7 @@ export function Notifications() {
       <main className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-1">
         {list.isPending && <Loading />}
         {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
-        {list.isSuccess && items.length === 0 && <EmptyState icon={<Bell size={26} aria-hidden="true" />} body={t('notifications.empty')} />}
+        {list.isSuccess && items.length === 0 && <EmptyState icon={<Fa name="bell" className="text-2xl" />} body={t('notifications.empty')} />}
 
         {fresh.length > 0 && <Group title={t('notifications.new')} items={fresh} requests={requests.data?.items ?? []} />}
         {earlier.length > 0 && <Group title={t('notifications.earlier')} items={earlier} requests={requests.data?.items ?? []} />}
@@ -194,11 +133,10 @@ function AnswerLink({ actorId, name }: { actorId: string; name: string }) {
 function Row({ n, action }: { n: Notification; action: ReactNode }) {
   const { t, i18n } = useTranslation();
   const markRead = useMarkRead();
-  const href = hrefFor(n);
+  const href = notificationHref(n);
   const unread = !n.read;
-  const badge = BADGES[n.type];
-  const Icon = badge.icon;
-  const who = n.actor?.name ?? (n.type === 'moderation' ? brand.moderators : t('notifications.someone'));
+  const look = NOTIFICATION_LOOK[n.type];
+  const who = notificationWho(t, n);
 
   const picture = (
     <span className="relative flex-none">
@@ -209,8 +147,8 @@ function Row({ n, action }: { n: Notification; action: ReactNode }) {
           {brand.name.slice(0, 1).toUpperCase()}
         </span>
       )}
-      <span aria-hidden="true" className={cn('absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-[2.5px] border-white text-white', badge.color)}>
-        <Icon size={12} strokeWidth={2.6} />
+      <span aria-hidden="true" className={cn('absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-[2.5px] border-white text-white', look.bg)}>
+        <Fa name={look.icon} className="text-[10px]" />
       </span>
     </span>
   );
@@ -218,7 +156,7 @@ function Row({ n, action }: { n: Notification; action: ReactNode }) {
   const body = (
     <>
       <span className="block text-[14px] leading-5">
-        <strong className="font-extrabold">{who}</strong> <span className="break-words">{textFor(t, n)}</span>
+        <strong className="font-extrabold">{who}</strong> <span className="break-words">{notificationText(t, n)}</span>
       </span>
       <span className={cn('mt-1 block text-[12px] font-bold', unread ? 'text-brand' : 'text-muted-2')}>{relativeTime(n.createdAt, t, i18n.language)}</span>
     </>

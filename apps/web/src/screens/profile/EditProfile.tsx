@@ -23,7 +23,7 @@ type District = (typeof districts)[number];
 const asCity = (v: string | null): City | null => ((cities as readonly string[]).includes(v ?? '') ? (v as City) : null);
 const asDistrict = (v: string | null): District | null => ((districts as readonly string[]).includes(v ?? '') ? (v as District) : null);
 
-const FIELD = 'h-12 w-full rounded-[14px] border-[1.5px] border-line-2 bg-white px-3.5 text-[16px] font-semibold outline-none focus:border-brand';
+const FIELD = 'h-12 w-full rounded-xl border border-line-2 bg-white px-3.5 text-sm font-semibold outline-none focus:border-brand';
 const BIO_MAX = 300;
 
 /** Change your own details. Only what you really changed is sent to the server. */
@@ -179,13 +179,13 @@ function EditForm({ me }: { me: Me }) {
               maxLength={BIO_MAX}
               rows={3}
               onChange={(e) => setBio(e.target.value)}
-              className="w-full resize-none rounded-[14px] border-[1.5px] border-line-2 bg-white px-3.5 py-3 text-[16px] leading-6 outline-none focus:border-brand"
+              className="w-full resize-none rounded-xl border border-line-2 bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-brand"
             />
-            <span className="text-right text-[12px] text-muted-2">{t('profile.edit.bioLeft', { count: BIO_MAX - bio.length })}</span>
+            <span className="text-right text-[11px] text-muted-2">{t('profile.edit.bioLeft', { count: BIO_MAX - bio.length })}</span>
           </Field>
 
           <section aria-labelledby={`${formId}-city`}>
-            <div id={`${formId}-city`} className="mb-2.5 text-[13px] font-bold text-muted">
+            <div id={`${formId}-city`} className="mb-2.5 text-xs font-bold text-muted">
               {t('profile.edit.city')}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -198,7 +198,7 @@ function EditForm({ me }: { me: Me }) {
           </section>
 
           <section aria-labelledby={`${formId}-district`}>
-            <div id={`${formId}-district`} className="mb-2.5 text-[13px] font-bold text-muted">
+            <div id={`${formId}-district`} className="mb-2.5 text-xs font-bold text-muted">
               {t('profile.edit.district')}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -218,7 +218,7 @@ function EditForm({ me }: { me: Me }) {
             <input id={`${formId}-speaks`} value={speaks} maxLength={80} onChange={(e) => setSpeaks(e.target.value)} className={FIELD} />
           </Field>
 
-          <div className="flex items-center gap-2.5 rounded-2xl bg-brand-tint px-4 py-3 text-[13px] font-semibold leading-[18px] text-ink-2">
+          <div className="flex items-center gap-2.5 rounded-2xl bg-brand-tint px-4 py-3 text-xs font-semibold leading-[18px] text-ink-2">
             <ShieldCheck size={20} strokeWidth={2} className="flex-none text-brand" aria-hidden="true" />
             {t('profile.edit.publicNote')}
           </div>
@@ -233,11 +233,11 @@ function EditForm({ me }: { me: Me }) {
 function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-[13px] font-bold text-muted">
+      <label htmlFor={htmlFor} className="text-xs font-bold text-muted">
         {label}
       </label>
       {children}
-      {hint && <span className="text-[12px] text-muted-2">{hint}</span>}
+      {hint && <span className="text-[11px] text-muted-2">{hint}</span>}
     </div>
   );
 }

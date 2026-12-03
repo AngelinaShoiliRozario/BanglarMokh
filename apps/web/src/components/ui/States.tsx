@@ -21,7 +21,7 @@ export function Loading({ className }: { className?: string }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn('animate-pulse rounded-xl bg-line', className)} />;
+  return <div aria-hidden="true" className={cn('animate-pulse rounded-xl bg-slate-200', className)} />;
 }
 
 interface ErrorStateProps {
@@ -34,7 +34,7 @@ export function ErrorState({ error, onRetry, className }: ErrorStateProps) {
   const { t } = useTranslation();
   return (
     <div role="alert" className={cn('flex flex-col items-center gap-3 px-6 py-10 text-center', className)}>
-      <p className="text-[14px] leading-5 text-muted">{errorText(error)}</p>
+      <p className="m-0 text-xs leading-relaxed text-slate-600">{errorText(error)}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           {t('common.retry')}
@@ -55,9 +55,9 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, body, action, className }: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center gap-2 px-8 py-12 text-center', className)}>
-      {icon && <div className="mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-brand-tint text-brand">{icon}</div>}
-      {title && <h2 className="m-0 text-[16px] font-extrabold">{title}</h2>}
-      <p className="m-0 text-[14px] leading-5 text-muted">{body}</p>
+      {icon && <div className="mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-ptGreen-600">{icon}</div>}
+      {title && <h2 className="m-0 text-sm font-extrabold text-slate-900">{title}</h2>}
+      <p className="m-0 text-xs leading-relaxed text-slate-600">{body}</p>
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
@@ -67,7 +67,7 @@ export function EmptyState({ icon, title, body, action, className }: EmptyStateP
 export function InlineError({ children, id }: { children: ReactNode; id?: string }) {
   if (!children) return null;
   return (
-    <p id={id} role="alert" className="m-0 text-[13px] font-semibold leading-[19px] text-danger">
+    <p id={id} role="alert" className="m-0 text-xs font-semibold leading-snug text-ptRed-600">
       {children}
     </p>
   );

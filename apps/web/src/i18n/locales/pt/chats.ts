@@ -77,6 +77,17 @@ export const chats: Widen<typeof en> = {
     youBlocked: 'Não pode enviar mensagens nesta conversa.',
     adminTag: 'Admin',
   },
+  market: {
+    tag: 'Empregos e Serviços',
+    banner: 'Nunca pague dinheiro para obter um emprego ou um serviço. Um empregador ou prestador a sério nunca o pede. Não envie números de banco, cartão ou passaporte.',
+    reportChat: 'Denunciar esta conversa',
+    cvChip: 'Enviar o meu CV português',
+    cvBuild: 'Criar primeiro o meu CV',
+    cvTitle: 'Enviar o seu CV?',
+    cvBody: '{{name}} vai receber uma mensagem com o seu nome, telefone, cidade, situação legal e competências. Envie apenas a um empregador real.',
+    cvSend: 'Enviar CV',
+    cvSent: 'CV enviado.',
+  },
   newGroup: {
     title: 'Novo grupo',
     count_one: '{{count}} amigo selecionado',

@@ -150,21 +150,21 @@ function Details({ chat }: { chat: ChatDetail }) {
                 maxLength={60}
                 autoFocus
                 onChange={(e) => setName(e.target.value)}
-                className="h-[46px] min-w-0 flex-1 rounded-xl border-[1.5px] border-brand px-3 text-center text-[17px] font-extrabold outline-none"
+                className="h-[46px] min-w-0 flex-1 rounded-xl border border-brand px-3 text-center text-sm font-extrabold outline-none"
               />
-              <Button type="submit" size="md" className="h-[46px] rounded-xl px-4 text-[14px]" disabled={name.trim().length < 2} loading={admin.update.isPending}>
+              <Button type="submit" size="md" className="h-[46px] rounded-xl px-4 text-xs" disabled={name.trim().length < 2} loading={admin.update.isPending}>
                 {t('chats.info.save')}
               </Button>
             </form>
           ) : canEdit ? (
-            <button type="button" aria-label={t('chats.info.editName')} onClick={() => setEditing(true)} className="flex min-h-11 items-center gap-2 px-2 py-1 text-[21px] font-extrabold">
+            <button type="button" aria-label={t('chats.info.editName')} onClick={() => setEditing(true)} className="flex min-h-11 items-center gap-2 px-2 py-1 text-lg font-extrabold">
               <span className="break-words">{chat.title}</span>
               <Pencil size={18} strokeWidth={2.2} className="flex-none text-brand" aria-hidden="true" />
             </button>
           ) : (
-            <h2 className="m-0 px-2 py-1 text-center text-[21px] font-extrabold">{chat.title}</h2>
+            <h2 className="m-0 px-2 py-1 text-center text-lg font-extrabold">{chat.title}</h2>
           )}
-          <p className="m-0 -mt-1.5 text-center text-[13px] text-muted">{t('chats.info.meta', { count: chat.memberCount, name: chat.createdBy?.name ?? '' })}</p>
+          <p className="m-0 -mt-1.5 text-center text-xs text-muted">{t('chats.info.meta', { count: chat.memberCount, name: chat.createdBy?.name ?? '' })}</p>
           {error && <InlineError>{error}</InlineError>}
 
           <div className="flex w-full gap-2">
@@ -182,16 +182,16 @@ function Details({ chat }: { chat: ChatDetail }) {
 
         <section aria-labelledby="members-title" className="flex-none bg-white px-2 pb-2 pt-3.5">
           <div className="flex items-center px-2 pb-1.5">
-            <h2 id="members-title" className="m-0 flex-1 text-[15px] font-extrabold">
+            <h2 id="members-title" className="m-0 flex-1 text-sm font-extrabold">
               {t('chats.info.members')}
             </h2>
-            <span className="text-[13px] font-semibold text-muted">{t('chats.info.admins', { count: admins })}</span>
+            <span className="text-xs font-semibold text-muted">{t('chats.info.admins', { count: admins })}</span>
           </div>
-          <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-3 rounded-[14px] p-2 text-left active:bg-page">
+          <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left active:bg-page">
             <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-tint text-brand">
               <UserPlus size={20} strokeWidth={2.2} aria-hidden="true" />
             </span>
-            <span className="text-[15px] font-extrabold text-brand">{t('chats.info.addMembers')}</span>
+            <span className="text-sm font-extrabold text-brand">{t('chats.info.addMembers')}</span>
           </button>
           <ul className="m-0 list-none p-0">
             {chat.members.map((m) => {
@@ -201,11 +201,11 @@ function Details({ chat }: { chat: ChatDetail }) {
                   <Link to={paths.profile(m.user.id, me.id)} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar user={m.user} size={44} />
                     <span className="flex min-w-0 flex-1 flex-col gap-px">
-                      <span className="truncate text-[15px] font-bold">
+                      <span className="truncate text-sm font-bold">
                         {m.user.name}
                         {self && <span className="ml-1 font-medium text-muted-2">{t('chats.info.youTag')}</span>}
                       </span>
-                      {m.user.city && <span className="truncate text-[12px] text-muted">{cityLabel(t, m.user.city)}</span>}
+                      {m.user.city && <span className="truncate text-[11px] text-muted">{cityLabel(t, m.user.city)}</span>}
                     </span>
                   </Link>
                   {m.role === 'admin' && <span className="flex h-[26px] flex-none items-center rounded-[13px] bg-brand-tint px-2.5 text-[11px] font-extrabold text-brand">{t('chats.info.admin')}</span>}
@@ -214,13 +214,13 @@ function Details({ chat }: { chat: ChatDetail }) {
                       type="button"
                       disabled={admin.makeAdmin.isPending}
                       onClick={() => admin.makeAdmin.mutate(m.user.id, { onError: fail })}
-                      className="h-9 flex-none rounded-full border-[1.5px] border-line-2 bg-white px-3 text-[12px] font-extrabold text-ink"
+                      className="h-9 flex-none rounded-full border border-line-2 bg-white px-3 text-[11px] font-extrabold text-ink"
                     >
                       {t('chats.info.makeAdmin')}
                     </button>
                   )}
                   {isAdmin && !self && (
-                    <button type="button" onClick={() => setRemoving(m)} className="h-9 flex-none rounded-full px-2 text-[12px] font-extrabold text-accent-dark">
+                    <button type="button" onClick={() => setRemoving(m)} className="h-9 flex-none rounded-full px-2 text-[11px] font-extrabold text-accent-dark">
                       {t('chats.info.remove')}
                     </button>
                   )}
@@ -232,8 +232,8 @@ function Details({ chat }: { chat: ChatDetail }) {
 
         <section className="flex min-h-14 flex-none items-center gap-3 bg-white px-4 py-1.5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-[15px] font-bold">{t('chats.info.lockTitle')}</span>
-            <span className="text-[12px] text-muted">{t('chats.info.lockBody')}</span>
+            <span className="text-sm font-bold">{t('chats.info.lockTitle')}</span>
+            <span className="text-[11px] text-muted">{t('chats.info.lockBody')}</span>
           </div>
           <Switch
             label={t('chats.info.lockTitle')}
@@ -244,11 +244,11 @@ function Details({ chat }: { chat: ChatDetail }) {
         </section>
 
         <section className="flex-none bg-white px-2 py-1">
-          <button type="button" onClick={() => setLeaving(true)} className="flex min-h-[52px] w-full items-center gap-3 px-2 text-[15px] font-extrabold text-accent-dark">
+          <button type="button" onClick={() => setLeaving(true)} className="flex min-h-[52px] w-full items-center gap-3 px-2 text-sm font-extrabold text-accent-dark">
             <LogOut size={20} strokeWidth={2.2} aria-hidden="true" />
             {t('chats.info.leave')}
           </button>
-          <Link to={paths.report('chat', chat.id)} className="flex min-h-[52px] items-center gap-3 px-2 text-[15px] font-extrabold text-accent-dark">
+          <Link to={paths.report('chat', chat.id)} className="flex min-h-[52px] items-center gap-3 px-2 text-sm font-extrabold text-accent-dark">
             <Flag size={20} strokeWidth={2.2} aria-hidden="true" />
             {t('chats.info.report')}
           </Link>
@@ -301,7 +301,7 @@ function Details({ chat }: { chat: ChatDetail }) {
 
 /** One of the four square buttons under the group name (design: 64px high, green icon, small label). */
 function Action({ label, icon, to, onClick, pressed }: { label: string; icon: ReactNode; to?: string; onClick?: () => void; pressed?: boolean }) {
-  const look = cn('flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[12px] font-extrabold', pressed ? 'on-dark bg-brand text-white' : 'bg-page text-brand');
+  const look = cn('flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-extrabold', pressed ? 'on-dark bg-brand text-white' : 'bg-page text-brand');
   if (to) {
     return (
       <Link to={to} className={look}>
@@ -335,7 +335,7 @@ function AddMembersSheet({ chat, open, onClose }: { chat: ChatDetail; open: bool
 
   return (
     <Sheet open={open} onClose={close} title={t('chats.info.addTitle')}>
-      <h2 className="m-0 mb-3 text-[18px] font-extrabold" aria-hidden="true">
+      <h2 className="m-0 mb-3 text-base font-extrabold" aria-hidden="true">
         {t('chats.info.addTitle')}
       </h2>
       <div className="-mx-2 max-h-[44dvh] overflow-y-auto">

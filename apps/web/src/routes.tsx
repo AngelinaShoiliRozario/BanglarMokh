@@ -19,6 +19,10 @@ const Search = screen(() => import('@/screens/feed/Search'), 'Search');
 const CreatePost = screen(() => import('@/screens/post/CreatePost'), 'CreatePost');
 const PostDetail = screen(() => import('@/screens/post/PostDetail'), 'PostDetail');
 const VideoPlayer = screen(() => import('@/screens/post/VideoPlayer'), 'VideoPlayer');
+const Jobs = screen(() => import('@/screens/jobs/Jobs'), 'Jobs');
+const Services = screen(() => import('@/screens/services/Services'), 'Services');
+const Bookings = screen(() => import('@/screens/bookings/Bookings'), 'Bookings');
+const Company = screen(() => import('@/screens/company/Company'), 'Company');
 const Groups = screen(() => import('@/screens/groups/Groups'), 'Groups');
 const GroupPage = screen(() => import('@/screens/groups/GroupPage'), 'GroupPage');
 const Chats = screen(() => import('@/screens/chats/Chats'), 'Chats');
@@ -28,6 +32,7 @@ const GroupInfo = screen(() => import('@/screens/chats/GroupInfo'), 'GroupInfo')
 const Friends = screen(() => import('@/screens/friends/Friends'), 'Friends');
 const Notifications = screen(() => import('@/screens/notifications/Notifications'), 'Notifications');
 const Profile = screen(() => import('@/screens/profile/Profile'), 'Profile');
+const MyProfile = screen(() => import('@/screens/profile/Profile'), 'MyProfile');
 const EditProfile = screen(() => import('@/screens/profile/EditProfile'), 'EditProfile');
 const Settings = screen(() => import('@/screens/profile/Settings'), 'Settings');
 const Report = screen(() => import('@/screens/report/Report'), 'Report');
@@ -53,12 +58,16 @@ export function AppRoutes() {
           <Route element={<RequireProfile />}>
             <Route element={<MainLayout />}>
               <Route index element={<Feed />} />
+              <Route path="/jobs" element={<Jobs />} />
+              <Route path="/services" element={<Services />} />
+              <Route path="/company" element={<Company />} />
               <Route path="/groups" element={<Groups />} />
               <Route path="/chats" element={<Chats />} />
               <Route path="/friends" element={<Friends />} />
+              <Route path="/profile" element={<MyProfile />} />
             </Route>
             <Route path="/notifications" element={<Notifications />} />
-            <Route path="/profile" element={<Profile />} />
+            <Route path="/bookings" element={<Bookings />} />
             <Route path="/profile/edit" element={<EditProfile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/u/:id" element={<Profile />} />

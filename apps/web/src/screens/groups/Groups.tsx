@@ -41,10 +41,8 @@ export function Groups() {
 
   return (
     <Screen className="bg-white">
-      <header className="flex flex-none flex-col gap-3 px-4 pb-2.5 pt-3.5">
-        <div className="flex h-11 items-center gap-2">
-          <h1 className="m-0 flex-1 text-[28px] font-extrabold tracking-[-0.6px]">{t('groups.title')}</h1>
-        </div>
+      <header className="flex flex-none flex-col gap-2.5 border-b border-slate-100 p-3.5">
+        <h1 className="m-0 text-base font-extrabold text-slate-900">{t('groups.title')}</h1>
         <SearchField value={q} onChange={setQ} label={t('groups.searchLabel')} placeholder={t('groups.search')} />
         <FilterPills
           label={t('groups.filtersLabel')}
@@ -59,9 +57,9 @@ export function Groups() {
         />
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pb-4 [&>*]:flex-none">
-        <p className="m-0 flex items-center gap-2.5 rounded-[14px] bg-brand-tint px-3.5 py-3 text-[13px] leading-[19px] text-ink-2">
-          <ShieldCheck size={20} className="flex-none text-brand" aria-hidden="true" />
+      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3.5 [&>*]:flex-none">
+        <p className="m-0 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-relaxed text-slate-700">
+          <ShieldCheck size={18} className="flex-none text-ptGreen-600" aria-hidden="true" />
           {t('groups.moderators')}
         </p>
 
@@ -71,17 +69,17 @@ export function Groups() {
 
         {sections.map((section) => (
           <section key={section.id} aria-labelledby={`g-${section.id}`} className="flex flex-col gap-2.5">
-            <h2 id={`g-${section.id}`} className="m-0 pt-2 text-[13px] font-extrabold text-muted">
+            <h2 id={`g-${section.id}`} className="m-0 pt-2 text-xs font-extrabold uppercase tracking-wide text-slate-600">
               {section.title}
             </h2>
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
               {section.items.map((g) => (
-                <li key={g.id} className="flex items-center gap-3 rounded-[18px] border border-line p-2.5">
+                <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
                   <Link to={paths.group(g.id)} className="flex min-w-0 flex-1 items-center gap-3">
-                    <MarkAvatar mark={g.mark} tone={g.tone} size={52} />
+                    <MarkAvatar mark={g.mark} tone={g.tone} size={48} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-[15px] font-extrabold">{groupName(t, g)}</span>
-                      <span className="truncate text-[12px] text-muted">{groupMeta(t, g)}</span>
+                      <span className="truncate text-sm font-bold text-slate-900">{groupName(t, g)}</span>
+                      <span className="truncate text-[11px] text-slate-500">{groupMeta(t, g)}</span>
                     </span>
                   </Link>
                   <button
@@ -89,7 +87,7 @@ export function Groups() {
                     aria-pressed={g.joined}
                     aria-label={g.joined ? t('groups.leaveLabel', { name: groupName(t, g) }) : t('groups.joinLabel', { name: groupName(t, g) })}
                     onClick={() => onToggle(g)}
-                    className={cn('h-[38px] flex-none rounded-full px-3.5 text-[13px] font-extrabold', g.joined ? 'border-[1.5px] border-brand bg-white text-brand' : 'bg-brand text-white')}
+                    className={cn('flex-none rounded-lg px-3 py-1.5 text-[11px] font-bold transition', g.joined ? 'border border-ptGreen-600 bg-white text-ptGreen-700 hover:bg-emerald-50' : 'bg-ptGreen-600 text-white hover:bg-ptGreen-700')}
                   >
                     {g.joined ? t('groups.joined') : t('groups.join')}
                   </button>

@@ -2,16 +2,13 @@ import type { Widen } from '../../types';
 import type { profile as en } from '../en/profile';
 
 export const profile: Widen<typeof en> = {
-  settings: 'সেটিংস',
   more: 'আরও বিকল্প',
   coverAlt: '{{name}}-এর কভার ছবি',
   photoAlt: '{{name}}-এর ছবি',
   nameBnLabel: 'বাংলায় নাম',
-  livesIn: '{{place}}-এ থাকেন',
   from: '{{district}} থেকে',
   stats: { friends: 'বন্ধু', groups: 'গ্রুপ', helped: 'সাহায্য পেয়েছেন' },
   limited: 'আপনি শুধু {{name}}-এর নাম, ছবি ও শহর দেখতে পাচ্ছেন। বন্ধুরা আরও দেখতে পান।',
-  editButton: 'প্রোফাইল সম্পাদনা',
   share: 'প্রোফাইল শেয়ার',
   shareTitle: '{{app}}-এ {{name}}',
   linkCopied: 'প্রোফাইলের লিংক কপি হয়েছে',

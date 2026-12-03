@@ -78,7 +78,7 @@ export function NewGroup() {
         subtitle={t('chats.newGroup.count', { count: chosen.length })}
         className="h-[68px] bg-transparent pl-2 pr-3 pt-3"
         right={
-          <Button size="sm" className="h-10 flex-none rounded-full px-[18px] text-[15px]" disabled={!valid} loading={busy} onClick={() => void submit()}>
+          <Button size="sm" className="h-10 flex-none rounded-full px-[18px] text-sm" disabled={!valid} loading={busy} onClick={() => void submit()}>
             {t('chats.newGroup.create')}
           </Button>
         }
@@ -96,7 +96,7 @@ export function NewGroup() {
           </button>
           <input ref={photoInput} type="file" accept={ACCEPT.image} className="hidden" tabIndex={-1} aria-hidden="true" onChange={onPhoto} />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <label htmlFor="group-name" className="text-[13px] font-bold text-muted">
+            <label htmlFor="group-name" className="text-xs font-bold text-muted">
               {t('chats.newGroup.name')}
             </label>
             <input
@@ -106,7 +106,7 @@ export function NewGroup() {
               autoComplete="off"
               placeholder={t('chats.newGroup.namePlaceholder')}
               onChange={(e) => setName(e.target.value)}
-              className="h-12 w-full rounded-[14px] border-[1.5px] border-brand px-3.5 text-[16px] font-bold outline-none"
+              className="h-12 w-full rounded-xl border border-brand px-3.5 text-sm font-bold outline-none"
             />
           </div>
         </div>
@@ -118,7 +118,7 @@ export function NewGroup() {
                 type="button"
                 aria-label={t('chats.newGroup.removeChip', { name: f.user.name })}
                 onClick={() => toggle(f)}
-                className="flex h-10 items-center gap-2 rounded-full bg-brand-tint pl-1 pr-2.5 text-[13px] font-bold text-brand"
+                className="flex h-10 items-center gap-2 rounded-full bg-brand-tint pl-1 pr-2.5 text-xs font-bold text-brand"
               >
                 <Avatar user={f.user} size={32} />
                 {firstName(f.user.name)}
@@ -131,14 +131,14 @@ export function NewGroup() {
         <div className="flex-none px-4 pb-2">
           <SearchField value={q} onChange={setQ} label={t('chats.newGroup.searchLabel')} />
         </div>
-        <h2 className="m-0 flex-none px-4 pb-1 pt-2 text-[13px] font-extrabold text-muted">{t('chats.newGroup.friends')}</h2>
+        <h2 className="m-0 flex-none px-4 pb-1 pt-2 text-xs font-extrabold text-muted">{t('chats.newGroup.friends')}</h2>
 
         <div className="flex-1 px-2 pb-3">
           {friends.isPending && <Loading />}
           {friends.isError && <ErrorState error={friends.error} onRetry={() => void friends.refetch()} />}
           {friends.isSuccess && friends.data.items.length === 0 && <EmptyState body={t('chats.newGroup.noFriends')} />}
           <FriendPickList friends={visible} selected={ids} onPick={toggle} label={t('chats.newGroup.friends')} />
-          {!valid && friends.isSuccess && friends.data.items.length > 0 && <p className="m-0 mt-2 px-2 text-[13px] text-muted">{t('chats.newGroup.needTwo')}</p>}
+          {!valid && friends.isSuccess && friends.data.items.length > 0 && <p className="m-0 mt-2 px-2 text-xs text-muted">{t('chats.newGroup.needTwo')}</p>}
           {error && (
             <div className="mt-3 px-2">
               <InlineError>{error}</InlineError>
@@ -146,7 +146,7 @@ export function NewGroup() {
           )}
         </div>
 
-        <p className="m-0 mt-auto flex-none border-t border-line px-4 pb-[22px] pt-2.5 text-[13px] leading-[19px] text-muted">{t('chats.newGroup.note')}</p>
+        <p className="m-0 mt-auto flex-none border-t border-line px-4 pb-[22px] pt-2.5 text-xs leading-[19px] text-muted">{t('chats.newGroup.note')}</p>
       </main>
     </Screen>
   );

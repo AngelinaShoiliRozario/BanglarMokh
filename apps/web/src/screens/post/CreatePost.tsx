@@ -45,7 +45,8 @@ export function CreatePost() {
 
   const [mode, setMode] = useState<Mode>(params.get('kind') === 'help' ? 'help' : 'post');
   const [text, setText] = useState('');
-  const [topic, setTopic] = useState<Topic | null>(null);
+  // "?topic=housing" comes from the shortcuts on the home screen (Room Share, NIF / Help). Only known topics are accepted.
+  const [topic, setTopic] = useState<Topic | null>(() => topics.find((id) => id === params.get('topic')) ?? null);
   const [chosen, setChosen] = useState<Audience | null>(null);
   const [picker, setPicker] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -100,7 +101,7 @@ export function CreatePost() {
         text: clean,
         audience: audience.type,
         ...(audience.type === 'group' ? { groupId: audience.id } : {}),
-        ...(mode === 'help' && topic ? { topic } : {}),
+        ...(topic ? { topic } : {}),
         ...(media ? { media } : {}),
       };
       const post = await create.mutateAsync(body);
@@ -179,23 +180,24 @@ export function CreatePost() {
           {left <= 200 && <p className="m-0 mt-1 text-right text-[12px] text-muted-2">{t('post.create.left', { count: left })}</p>}
         </div>
 
-        {mode === 'help' && (
-          <section className="flex flex-none flex-col gap-2.5" aria-labelledby="topic-title">
-            <h2 id="topic-title" className="m-0 text-[13px] font-bold text-muted">
-              {t('post.create.topic')}
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {topics.map((id) => (
-                <Chip key={id} selected={topic === id} onSelect={() => setTopic(id)} className="h-[38px] px-3.5 text-[13px]">
-                  {t(`common.topics.${id}`)}
-                </Chip>
-              ))}
-            </div>
+        <section className="flex flex-none flex-col gap-2.5" aria-labelledby="topic-title">
+          <h2 id="topic-title" className="m-0 text-[13px] font-bold text-muted">
+            {mode === 'help' ? t('post.create.topic') : t('post.create.topicOptional')}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {topics.map((id) => (
+              // In a normal post the topic is optional, so tapping the chosen topic again removes it. A question needs a topic.
+              <Chip key={id} selected={topic === id} onSelect={() => setTopic(topic === id && mode === 'post' ? null : id)} className="h-[38px] px-3.5 text-[13px]">
+                {t(`common.topics.${id}`)}
+              </Chip>
+            ))}
+          </div>
+          {mode === 'help' && (
             <p className="m-0 rounded-[14px] bg-tone-4-bg px-3.5 py-3 text-[13px] leading-[19px] text-[#1b3d5e]">
               <Trans i18nKey="post.create.helpNote" components={{ b: <strong /> }} />
             </p>
-          </section>
-        )}
+          )}
+        </section>
 
         {/* Safety reminder: shown for every post, because public posts are visible to everyone. */}
         <p id="post-warn" className="m-0 flex flex-none items-start gap-2 rounded-[14px] bg-[#fbf1e1] px-3.5 py-3 text-[13px] leading-[19px] text-[#5c3d00]">
@@ -245,9 +247,9 @@ export function CreatePost() {
       </section>
 
       <Sheet open={picker} onClose={() => setPicker(false)} title={t('post.create.chooseAudience')}>
-        <h2 className="m-0 mb-3 text-[18px] font-extrabold" aria-hidden="true">
+        <h3 className="m-0 mb-3 pr-10 text-base font-bold text-slate-900" aria-hidden="true">
           {t('post.create.chooseAudience')}
-        </h2>
+        </h3>
         <div role="radiogroup" aria-label={t('post.create.audience')} className="flex max-h-[50dvh] flex-col gap-1.5 overflow-y-auto">
           <AudienceOption selected={audience.type === 'public'} icon={<Globe size={20} aria-hidden="true" />} title={t('post.create.audiencePublic')} body={t('post.create.publicDesc')} onSelect={() => { setChosen({ type: 'public' }); setPicker(false); }} />
           <AudienceOption selected={audience.type === 'friends'} icon={<Users size={20} aria-hidden="true" />} title={t('post.create.audienceFriends')} body={t('post.create.friendsDesc')} onSelect={() => { setChosen({ type: 'friends' }); setPicker(false); }} />

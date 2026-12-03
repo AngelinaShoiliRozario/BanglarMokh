@@ -53,6 +53,7 @@ function groupChat(over: Partial<ChatDetail> = {}): ChatDetail {
     memberCount: members.length,
     lastMessage: null,
     unreadCount: 0,
+    context: null,
     muted: false,
     updatedAt: '2026-12-01T00:00:00.000Z',
     members: members.map((user) => ({ user, role: 'member' as const })),

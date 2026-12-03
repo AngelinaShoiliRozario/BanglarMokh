@@ -1,25 +1,41 @@
 import type {
+  Applicant,
+  ApplicationStatus,
   AuthResponse,
+  Booking,
   ChatDetail,
+  CompanyOverview,
   Conversation,
   Counters,
+  CreateBookingBody,
+  CreateCompanyBody,
+  CreateJobBody,
   CreatePostBody,
   CreateReportBody,
+  CreateServiceBody,
   CreateStoryBody,
+  Cv,
   Friend,
   FriendRequest,
   Group,
+  Job,
+  JobQuestion,
   Me,
   Message,
+  MyCompany,
   Notification,
   OtpRequestResponse,
   Post,
+  PutCvBody,
   Reply,
   SendMessageBody,
+  Service,
   Story,
   StoryRailItem,
   Suggestion,
+  UpdateCompanyBody,
   UpdateMeBody,
+  UpdateServiceBody,
   UploadResult,
   UserBrief,
   UserProfile,
@@ -40,7 +56,7 @@ export interface Items<T> {
 }
 
 export type Country = 'PT' | 'BD';
-export type FeedFilter = { kind?: 'post' | 'help'; topic?: string; cursor?: string; limit?: number };
+export type FeedFilter = { kind?: 'post' | 'help'; topic?: string; media?: 'video'; cursor?: string; limit?: number };
 
 export const authApi = {
   requestOtp: (body: { country: Country; number: string }) => http.post<OtpRequestResponse>('/auth/otp/request', body, { auth: false }),
@@ -147,4 +163,54 @@ export const uploadsApi = {
     form.append('file', file, filename);
     return http.upload<UploadResult>('/uploads', form, { query: { kind } });
   },
+};
+
+/* ---------- Jobs, the employer panel, services, bookings and the CV ---------- */
+
+export type JobFilter = { city?: string; category?: string; q?: string };
+export type ServiceFilter = { category?: string; q?: string; scope?: 'all' | 'mine' };
+
+export const jobsApi = {
+  list: (f: JobFilter & { cursor?: string }) => http.get<Page<Job>>('/jobs', { query: { ...f, limit: 20 } }),
+  get: (id: string) => http.get<Job>(`/jobs/${id}`),
+  create: (body: CreateJobBody) => http.post<Job>('/jobs', body),
+  setStatus: (id: string, status: 'active' | 'closed') => http.patch<Job>(`/jobs/${id}`, { status }),
+  remove: (id: string) => http.delete<{ ok: true }>(`/jobs/${id}`),
+  apply: (id: string, note: string) => http.post<{ status: ApplicationStatus }>(`/jobs/${id}/apply`, { note }),
+  contact: (id: string) => http.post<Conversation>(`/jobs/${id}/contact`),
+  questions: (id: string) => http.get<Items<JobQuestion>>(`/jobs/${id}/questions`),
+  ask: (id: string, text: string) => http.post<JobQuestion>(`/jobs/${id}/questions`, { text }),
+  answer: (id: string, questionId: string, text: string) => http.post<JobQuestion>(`/jobs/${id}/questions/${questionId}/answer`, { text }),
+  removeQuestion: (id: string, questionId: string) => http.delete<{ ok: true }>(`/jobs/${id}/questions/${questionId}`),
+};
+
+export const companyApi = {
+  mine: () => http.get<{ company: MyCompany | null }>('/companies/mine'),
+  create: (body: CreateCompanyBody) => http.post<MyCompany>('/companies', body),
+  update: (body: UpdateCompanyBody) => http.patch<MyCompany>('/companies/mine', body),
+  overview: () => http.get<CompanyOverview>('/companies/mine/overview'),
+  applicants: (cursor?: string) => http.get<Page<Applicant>>('/companies/mine/applicants', { query: { cursor, limit: 20 } }),
+  setApplicantStatus: (id: string, status: ApplicationStatus) => http.patch<{ status: ApplicationStatus }>(`/companies/mine/applicants/${id}`, { status }),
+  contactApplicant: (id: string) => http.post<Conversation>(`/companies/mine/applicants/${id}/contact`),
+};
+
+export const servicesApi = {
+  list: (f: ServiceFilter & { cursor?: string }) => http.get<Page<Service>>('/services', { query: { ...f, limit: 20 } }),
+  create: (body: CreateServiceBody) => http.post<Service>('/services', body),
+  update: (id: string, body: UpdateServiceBody) => http.patch<Service>(`/services/${id}`, body),
+  remove: (id: string) => http.delete<{ ok: true }>(`/services/${id}`),
+  book: (id: string, body: CreateBookingBody) => http.post<Booking>(`/services/${id}/book`, body),
+  contact: (id: string) => http.post<Conversation>(`/services/${id}/contact`),
+};
+
+export const bookingsApi = {
+  list: (role: 'customer' | 'provider', cursor?: string) => http.get<Page<Booking>>('/bookings', { query: { role, cursor, limit: 20 } }),
+  setStatus: (id: string, status: 'accepted' | 'declined' | 'completed' | 'cancelled') => http.patch<Booking>(`/bookings/${id}`, { status }),
+  rate: (id: string, rating: number) => http.post<Booking>(`/bookings/${id}/rate`, { rating }),
+  contact: (id: string) => http.post<Conversation>(`/bookings/${id}/contact`),
+};
+
+export const cvApi = {
+  get: () => http.get<{ cv: Cv | null }>('/cv'),
+  put: (body: PutCvBody) => http.put<Cv>('/cv', body),
 };

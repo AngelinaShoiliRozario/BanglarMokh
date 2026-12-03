@@ -1,17 +1,23 @@
 import type { Widen } from '../../types';
 import type { en } from '../en';
 import { auth } from './auth';
+import { bookings } from './bookings';
 import { calls } from './calls';
 import { chats } from './chats';
 import { common } from './common';
+import { company } from './company';
+import { cv } from './cv';
 import { feed } from './feed';
 import { friends } from './friends';
 import { groups } from './groups';
+import { jobs } from './jobs';
 import { notifications } from './notifications';
+import { pay } from './pay';
 import { post } from './post';
 import { profile } from './profile';
 import { report } from './report';
+import { services } from './services';
 import { shell } from './shell';
 import { stories } from './stories';
 
-export const bn: Widen<typeof en> = { common, auth, shell, feed, post, groups, chats, friends, notifications, profile, report, stories, calls };
+export const bn: Widen<typeof en> = { common, auth, shell, feed, post, groups, chats, friends, notifications, profile, report, stories, calls, bookings, company, cv, jobs, pay, services };

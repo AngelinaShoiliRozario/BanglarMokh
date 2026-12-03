@@ -46,14 +46,19 @@ describe('Watermark (the faint folk pattern)', () => {
 });
 
 describe('Screen', () => {
-  it('draws the pattern behind its content, and the content stays in front', () => {
+  it('draws the pattern behind its content when a tone is asked for, and the content stays in front', () => {
     const { container } = render(
-      <Screen>
+      <Screen tone="light">
         <p>Content</p>
       </Screen>,
     );
     expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(screen.getByText('Content')).toBeInTheDocument();
+  });
+
+  it('draws no pattern by default: the screens of the design are flat', () => {
+    const { container } = render(<Screen>Plain</Screen>);
+    expect(container.querySelector('svg')).toBeNull();
   });
 
   it('draws no pattern when the tone is "none" (full-screen photos and video)', () => {

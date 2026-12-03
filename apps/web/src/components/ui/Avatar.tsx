@@ -15,19 +15,22 @@ interface AvatarProps {
   online?: boolean;
   /** Border colour class, for example "ring-white". Used on stacked avatars. */
   className?: string;
+  /** "square" is the rounded square (rounded-2xl) the design uses on service cards and on the profile page. */
+  shape?: 'round' | 'square';
 }
 
 /** A round picture, or the person's initials on a colour that never changes for that person. */
-export function Avatar({ user, size = 42, online = false, className }: AvatarProps) {
+export function Avatar({ user, size = 42, online = false, className, shape = 'round' }: AvatarProps) {
   const src = mediaSrc(user.avatarUrl);
+  const corner = shape === 'square' ? 'rounded-2xl' : 'rounded-full';
   return (
     <span className={cn('relative inline-flex flex-none', className)} style={{ width: size, height: size }}>
       {src ? (
-        <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className="h-full w-full rounded-full bg-page object-cover" />
+        <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className={cn('h-full w-full bg-page object-cover', corner)} />
       ) : (
         <span
           aria-hidden="true"
-          className={cn('flex h-full w-full items-center justify-center rounded-full font-extrabold', toneClass(user.id))}
+          className={cn('flex h-full w-full items-center justify-center font-extrabold', corner, toneClass(user.id))}
           style={{ fontSize: Math.max(11, Math.round(size * 0.31)) }}
         >
           {initials(user.name)}
