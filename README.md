@@ -4,7 +4,7 @@
 
 # banglarmokh
 
-A mobile-first social app for the **Bangla community in Portugal**. People ask questions, help each other, share stories, make friends, join groups and chat. The app speaks **Bangla, English and Portuguese**.
+A mobile-first social app for the **Bangla community in Portugal**. People ask questions, help each other, share stories, make friends, join groups and chat. They can also find **jobs** and **services**, and build a Portuguese **CV** in one tap. The app speaks **Bangla, English and Portuguese**.
 
 > **Status:** it runs fully on your computer, with demo data. It is **not ready for the public yet**: read [Before you go live](#before-you-go-live) first. The most important item is the SMS sender, because the login code cannot be sent yet.
 
@@ -17,9 +17,11 @@ A mobile-first social app for the **Bangla community in Portugal**. People ask q
 | Shared types and rules | `packages/contracts` | zod |
 | Database | `apps/api/src/db` | SQLite now, PostgreSQL later ([docs/DATABASE.md](docs/DATABASE.md)) |
 
-**Screens:** welcome, login with phone and code, profile setup, feed, help questions with answers, post and reply, chats and group chats, group info, friends and requests, groups, profile and edit profile, notifications, settings, stories (create and view), report, and the call screens (incoming, voice, video, group).
+**Screens:** welcome, login with phone and code, profile setup, feed, help questions with answers, post and reply, **share a post** (copy the link, the phone's share menu, or send it in a chat), chats and group chats, group info, friends and requests, groups, profile and edit profile, notifications, settings, stories (create and view), report, and the call screens (incoming, voice, video, group).
 
-**Look:** the "Culture bg" design, a very faint folk pattern (elephant, horse, bird, hand fan) behind every screen. The logo is in `apps/web/public/brand`.
+**Jobs and services:** a job list with search, filters, details, apply with your CV, public questions and answers, and a message to the employer. An **employer portal** to create a company, post jobs, answer questions and manage applicants (new, seen, interview, hired, not selected). A service list (electrician, cleaner, driver ...), booking a day and a time, **My bookings** and **My services** with accept, decline, finish, cancel and a star rating. A **one-click Portuguese CV** (live preview, save, print as PDF) on the profile. Payments (verified badge, Pro, boost a job) are only a **"coming soon" screen** for now. How scams are kept out is in [docs/SECURITY.md](docs/SECURITY.md#4-jobs-services-and-bookings-the-marketplace).
+
+**Look:** the boxes, spacing, borders and colours follow the team's **UI prototype** ("Probashipt Portugal Bengali expat super app"), with a bottom bar of five tabs: **Home, Jobs, Services, Chat, CV/Profile**. Where we chose a different value, and why, is listed in **[docs/DESIGN.md](docs/DESIGN.md)**. The logo is in `apps/web/public/brand`. Credit for the icons and fonts is in [third-party-notices.txt](apps/web/public/third-party-notices.txt).
 
 ## Start in 5 minutes
 
@@ -33,7 +35,7 @@ npm run seed                               # optional: demo people, posts, group
 npm run dev                                # API on :4000 and web app on :5173
 ```
 
-Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portugal, +351). On your computer the app shows the 6-digit code on the screen with a **Fill it in** button, so you do not need an SMS. The demo people have the numbers 912 000 001 to 912 000 010.
+Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portugal, +351). On your computer the app shows the 6-digit code on the screen with a **Fill it in** button, so you do not need an SMS. The demo people have the numbers 912 000 001 to 912 000 010. The seed also makes two demo companies, some jobs and some services. **Everything in the demo data is invented.**
 
 ## Commands
 
@@ -46,8 +48,10 @@ Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portu
 | `npm run db:migrate` | creates or updates the database tables |
 | `npm run seed` | demo data (refuses to run in production) |
 | `npm run db:copy -- --from sqlite:... --to postgres://...` | one-time copy of the data when you switch to PostgreSQL |
+| `npm run staff:verify-company -w @banglarmokh/api -- <company-id> [--remove]` | **staff only:** gives a company the green Verified check, or takes it away (there is no web route for this on purpose) |
+| `npm run icons -w @banglarmokh/web` | rebuilds the inline Font Awesome icons after you add an icon name in `apps/web/scripts/build-icons.mjs` |
 
-**Tests:** 337 automatic tests (191 for the web app, 146 for the API). The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads and security rules.
+**Tests:** 623 automatic tests (433 for the web app, 190 for the API), plus 1 API check that runs only on PostgreSQL. The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations, and the jobs, services, bookings, employer portal, CV, share and report screens. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads, jobs, services, bookings and the security rules around them.
 
 ```bash
 # Run the SAME API tests on PostgreSQL (needs a PostgreSQL server):
@@ -58,17 +62,18 @@ TEST_DATABASE_URL=postgres://user:password@localhost:5432/postgres npm test -w @
 
 ```
 apps/api/src
-  modules/      one folder per feature (auth, users, posts, chats, friends, groups, stories, uploads, reports, notifications)
+  modules/      one folder per feature (auth, users, posts, chats, friends, groups, stories, uploads, reports, notifications,
+                jobs, companies, services, bookings, cv). `marketplace/` holds what jobs and services share (scam checks, safe answers)
   db/sql/       the ONLY place that knows which database is used (connection.ts, migrations.ts, repos/)
   providers/    things you can swap: sms.ts (login codes), storage.ts (uploaded files)
   plugins/      security headers, CORS, rate limits, login check
 apps/web/src
-  screens/      one folder per area (auth, feed, chats, friends, groups, profile, stories, calls ...)
-  components/   buttons, sheets, layout, the pattern behind screens, the logo
+  screens/      one folder per area (auth, feed, chats, friends, groups, profile, stories, calls, jobs, services, bookings, company ...)
+  components/   buttons, sheets, layout (header and the five-tab bottom bar), market/ (parts for jobs and services), post/ (share sheet), the logo
   lib/          API client, session, links, upload checks, formatting
   i18n/         texts in English, Bangla and Portuguese
 packages/contracts   the shapes of every request and answer (shared by web and API)
-docs/                DATABASE.md, SECURITY.md, brand/ (logo source and the script that makes the icons)
+docs/                DATABASE.md, SECURITY.md, DESIGN.md, brand/ (logo source and the script that makes the icons)
 ```
 
 ## Settings (environment variables)
@@ -112,11 +117,13 @@ These are real gaps, not details. Please do them before you invite people.
 1. **SMS sender (blocker).** Only a development sender exists: it prints the code to the server console, and in production it prints nothing. Add one class for your SMS company (Twilio, Vonage, AWS SNS ...) in `apps/api/src/providers/sms.ts` and choose it in `apps/api/src/deps.ts`. Without this nobody can log in.
 2. **HTTPS and one domain.** Put the web app and the API behind the same domain (a proxy that sends `/v1` and `/uploads` to the API). Set `TRUST_PROXY=true`. An example server config with all security headers is in [docs/SECURITY.md](docs/SECURITY.md).
 3. **Secrets.** Set `APP_SECRET` once and keep it safe. Use a database user that is not a superuser.
-4. **Moderation.** There is no admin screen. A post is hidden automatically after 3 reports from trusted accounts, but a person must still look at reports.
+4. **Moderation.** There is no admin screen. A post, a job or a service is hidden automatically after 3 reports from trusted accounts, but a person must still look at every report. Jobs, services and the chats that start from them are the places where scammers will try first, so plan who reads reports, and how fast.
 5. **Terms and Privacy Policy.** The welcome screen mentions them, but the pages do not exist yet. Write them before launch (the app handles personal data of people in the EU, so GDPR applies).
-6. **Delete account** only marks the account as deleted. A job that really erases the data after a waiting time is still to be written.
+6. **Delete account** works at once for the person: the name and phone link are removed, all logins end, uploaded files are deleted, and the CV, companies, jobs, services, applications, questions and bookings are erased. Posts, replies, stories and messages are only marked as deleted for now. A job that erases them for good after a waiting time is still to be written.
 7. **Backups** of the database and of the `UPLOAD_DIR` folder, and a restore test.
-8. **Translations.** The Bangla and Portuguese texts were drafted by an AI assistant and have **not** been reviewed by native speakers. Please have them checked, especially the safety and privacy texts.
+8. **Translations.** The Bangla and Portuguese texts were drafted by an AI assistant and have **not** been reviewed by native speakers. Please have them checked, especially the safety and privacy texts and the job and service texts.
+9. **Green check on companies.** A company gets the green Verified check only when **your staff** run `npm run staff:verify-company -w @banglarmokh/api -- <company-id>` after checking its papers (for example the NIPC and a call to the company). Nothing in the app can give this check, and paying cannot buy it. Write down how your staff decide.
+10. **Payments are off.** The verified badge, Pro and boosting a job open a "coming soon" screen with no card or MB WAY form. Do not switch real payments on before you have a payment provider, a signed webhook check, and your terms.
 
 ## Known limits
 
@@ -125,7 +132,9 @@ These are real gaps, not details. Please do them before you invite people.
 - Uploaded files are public by their long, unguessable address. Unused uploads are never cleaned up. Videos are checked but not re-encoded, so their metadata is not removed.
 - Notification types for story links and calls exist in the screens but the API never creates them yet.
 - Friend lists show at most 300 people. There is no mutual-friends count.
-- The Jobs and Services tabs are placeholders. The "Heritage" look of the design (H1 to H4) is not built.
+- **Jobs and services:** there is no word filter for "pay first" scams, so the warning banner in every job chat and the report button do that work. Chat messages are not scanned for phone numbers. A service's finished-jobs count can be pushed up by two friends booking each other. Employers cannot delete a public question, only answer it. The "views" number on the employer panel counts people who had the job in their list, not people who opened it. Payments are not live.
+- The older "Heritage" look of the first design (H1 to H4) is not built. The new look follows the UI prototype, see [docs/DESIGN.md](docs/DESIGN.md).
+- The look was checked in headless Chrome against the prototype, **not** on a real iPhone or in Safari. Please test on a real phone before you launch.
 - Link previews (og:image) are not set, because they need your real public domain.
 - No OpenAPI page for the API yet.
 - `better-sqlite3` and `sharp` are native modules. They come with ready-made files for Windows, macOS and Linux (x64 and arm64), and `.npmrc` turns npm install scripts off on purpose (safer), so you do **not** need C++ build tools. Only on an unusual system, run `npm rebuild better-sqlite3 --ignore-scripts=false` once (this one needs a compiler).
@@ -148,3 +157,5 @@ For sharper icons, replace the source with a larger PNG and run the script again
 ## Licence
 
 No licence has been chosen yet, so by default all rights are reserved. Add a `LICENSE` file when you decide.
+
+**Other people's work that we use:** the icons are Font Awesome Free 6.7.2 (CC BY 4.0, credit required) and the fonts are Inter and Hind Siliguri (SIL OFL 1.1). The credit text is in [apps/web/public/third-party-notices.txt](apps/web/public/third-party-notices.txt), and the website serves it at `/third-party-notices.txt`. Keep that file when you deploy.
