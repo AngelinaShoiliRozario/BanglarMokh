@@ -40,7 +40,7 @@ export const bookingRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/', { schema: { querystring: bookingsQuerySchema, response: { 200: pageOf(bookingSchema) } } }, async (req) => {
     const rows = await db.services.bookings.listFor(req.userId, req.query.role, { cursor: req.query.cursor, limit: req.query.limit });
     const page = toPage(rows, req.query.limit);
-    return { items: page.items.map(toBooking), nextCursor: page.nextCursor };
+    return { items: page.items.map((b) => toBooking(b, req.userId)), nextCursor: page.nextCursor };
   });
 
   app.patch(
@@ -62,7 +62,7 @@ export const bookingRoutes: FastifyPluginAsyncZod = async (app) => {
           target: { type: 'booking', id: b.id }, data: { title: b.serviceTitle, status: next },
         });
       });
-      return toBooking((await db.services.bookings.byId(b.id))!);
+      return toBooking((await db.services.bookings.byId(b.id))!, req.userId);
     },
   );
 
@@ -81,7 +81,7 @@ export const bookingRoutes: FastifyPluginAsyncZod = async (app) => {
         userId: b.providerId, type: 'booking_update', actorId: req.userId,
         target: { type: 'booking', id: b.id }, data: { title: b.serviceTitle, status: 'rated' },
       });
-      return toBooking((await db.services.bookings.byId(b.id))!);
+      return toBooking((await db.services.bookings.byId(b.id))!, req.userId);
     },
   );
 

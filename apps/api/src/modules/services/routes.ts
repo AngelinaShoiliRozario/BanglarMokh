@@ -137,7 +137,7 @@ export const serviceRoutes: FastifyPluginAsyncZod = async (app) => {
         throw e;
       }
       reply.code(201);
-      return toBooking((await db.services.bookings.byId(id))!);
+      return toBooking((await db.services.bookings.byId(id))!, req.userId);
     },
   );
 

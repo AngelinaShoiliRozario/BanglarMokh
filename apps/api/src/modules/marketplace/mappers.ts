@@ -126,14 +126,19 @@ export const toService = (r: ServiceRow, viewerId: string): Service => ({
   createdAt: r.createdAt,
 });
 
-export const toBooking = (r: BookingRow): Booking => ({
+/**
+ * The customer's address reaches the provider only after the provider accepted the booking.
+ * Until then (and after a "declined" or "cancelled") the provider gets an empty address, so a fake provider
+ * who never answers cannot collect home addresses. The customer always sees their own address.
+ */
+export const toBooking = (r: BookingRow, viewerId: string): Booking => ({
   id: r.id,
   service: { id: r.serviceId, title: r.serviceTitle, category: r.serviceCategory as ServiceCategory, rate: r.serviceRate },
   customer: brief({ id: r.customerId, name: r.customerName, avatarUrl: r.customerAvatarUrl, city: r.customerCity }),
   provider: brief({ id: r.providerId, name: r.providerName, avatarUrl: r.providerAvatarUrl, city: r.providerCity }),
   day: r.day,
   slot: r.slot as BookingSlot,
-  address: r.address,
+  address: r.providerId === viewerId && r.status !== 'accepted' && r.status !== 'completed' ? '' : r.address,
   status: r.status as BookingStatus,
   rating: r.rating,
   createdAt: r.createdAt,

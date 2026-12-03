@@ -241,6 +241,7 @@ export const updateServiceBodySchema = z.object({
   bio: shortText(0, 400).optional(),
   status: z.enum(['active', 'paused']).optional(),
 });
+export type UpdateServiceBody = z.infer<typeof updateServiceBodySchema>;
 
 /* ---------- bookings ---------- */
 

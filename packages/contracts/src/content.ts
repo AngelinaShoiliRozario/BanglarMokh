@@ -122,6 +122,8 @@ export const storyRailItemSchema = z.object({
   count: z.number().int(),
   hasUnseen: z.boolean(),
   latestAt: isoDateSchema,
+  /** What the newest story of this person looks like: the small card on the home screen shows it. */
+  preview: z.object({ mediaUrl: z.string().nullable(), bgColor: storyColorSchema.nullable(), caption: z.string() }),
 });
 export type StoryRailItem = z.infer<typeof storyRailItemSchema>;
 

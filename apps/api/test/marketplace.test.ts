@@ -69,6 +69,21 @@ describe('company', () => {
     expect((await p.call('GET', '/v1/companies/mine')).json).toEqual({ company: null }); // nothing was saved
   });
 
+  it('nobody can give their own company the green check, or another owner, by sending extra fields', async () => {
+    const p = await signUp(t);
+    const res = await company(p, { nipc: VALID_NIPC, verified: true, verifiedAt: '2026-01-01T00:00:00.000Z', ownerId: 'someone-else', id: 'my-own-chosen-id' });
+    expect(res.status).toBe(201);
+    expect(res.json).toMatchObject({ verified: false });
+    expect(res.json.id).not.toBe('my-own-chosen-id');
+    const patched = await p.call('PATCH', '/v1/companies/mine', { verified: true, verifiedAt: '2026-01-01T00:00:00.000Z', about: 'Still just a farm' });
+    expect(patched.status).toBe(200);
+    expect(patched.json).toMatchObject({ verified: false, about: 'Still just a farm' });
+    // The row itself says the same, so the screen cannot be the only thing that hides it.
+    const row = await t.deps.db.companies.byId(res.json.id);
+    expect(row?.verifiedAt).toBeNull();
+    expect(row?.ownerId).not.toBe('someone-else');
+  });
+
   it('the tax number is never shown to workers', async () => {
     const e = await signUp(t);
     await company(e, { nipc: VALID_NIPC });
@@ -493,6 +508,25 @@ describe('bookings', () => {
     expect((await stranger.call('GET', '/v1/bookings?role=customer')).json.items).toHaveLength(0);
     expect((await stranger.call('GET', '/v1/bookings?role=provider')).json.items).toHaveLength(0);
     expect((await c.call('GET', '/v1/bookings?role=admin')).status).toBe(400);
+  });
+
+  it('the provider sees the customer address only after accepting the booking', async () => {
+    const { p, service } = await provider();
+    const c = await signUp(t);
+    const c2 = await signUp(t);
+    const bk = (await c.call('POST', `/v1/services/${service.id}/book`, bookBody())).json;
+    expect(bk.address).toBe('Rua Teste, Lisboa'); // the customer always sees his own address
+    const forProvider = async (id: string) => (await p.call('GET', '/v1/bookings?role=provider')).json.items.find((b: any) => b.id === id);
+
+    expect((await forProvider(bk.id)).address).toBe(''); // still waiting: a fake provider who never answers learns nothing
+    expect((await p.call('PATCH', `/v1/bookings/${bk.id}`, { status: 'accepted' })).json.address).toBe('Rua Teste, Lisboa');
+    expect((await forProvider(bk.id)).address).toBe('Rua Teste, Lisboa');
+    expect((await p.call('PATCH', `/v1/bookings/${bk.id}`, { status: 'completed' })).json.address).toBe('Rua Teste, Lisboa');
+
+    const b2 = (await c2.call('POST', `/v1/services/${service.id}/book`, bookBody())).json;
+    await p.call('PATCH', `/v1/bookings/${b2.id}`, { status: 'declined' });
+    expect((await forProvider(b2.id)).address).toBe(''); // declined: the address stays hidden
+    expect((await c2.call('GET', '/v1/bookings?role=customer')).json.items[0].address).toBe('Rua Teste, Lisboa');
   });
 
   it('ratings come only from the customer, after the work, once', async () => {
