@@ -8,14 +8,18 @@ export const notificationKeys = { list: ['notifications', 'list'] as const };
 
 type Pages = InfiniteData<Page<Notification>>;
 
-/** Newest first. Checked again every 30 seconds while the screen is open. */
-export function useNotifications() {
+/**
+ * Newest first. Checked again every 30 seconds while the screen is open.
+ * The small bell list in the header passes `enabled = false` until it is opened, so nothing is fetched for nothing.
+ */
+export function useNotifications(enabled = true) {
   return useInfiniteQuery({
     queryKey: notificationKeys.list,
     queryFn: ({ pageParam }) => notificationsApi.list(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    refetchInterval: 30_000,
+    refetchInterval: enabled ? 30_000 : false,
+    enabled,
   });
 }
 

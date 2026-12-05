@@ -74,6 +74,17 @@ export const chats = {
     youBlocked: 'You cannot send messages in this chat.',
     adminTag: 'Admin',
   },
+  market: {
+    tag: 'Jobs & Services',
+    banner: 'Never pay money to get a job or a service. A real employer or provider never asks for it. Do not send bank, card or passport numbers.',
+    reportChat: 'Report this chat',
+    cvChip: 'Send my Portuguese CV',
+    cvBuild: 'Build my CV first',
+    cvTitle: 'Send your CV?',
+    cvBody: '{{name}} will get a message with your name, phone, city, legal status and skills. Send it only to a real employer.',
+    cvSend: 'Send CV',
+    cvSent: 'CV sent.',
+  },
   newGroup: {
     title: 'New group',
     count_one: '{{count}} friend selected',

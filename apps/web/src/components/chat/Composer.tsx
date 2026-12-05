@@ -118,10 +118,10 @@ export function Composer({ chatId, group }: ComposerProps) {
   };
 
   return (
-    <div className="flex-none bg-white">
+    <div className="flex-none border-t border-slate-200 bg-white">
       {menu && !voice.recording && (
-        <div role="group" aria-label={t('chats.chat.attach')} className="flex gap-2 border-t border-line px-3 pb-1.5 pt-3.5">
-          <AttachTile label={t('chats.chat.attachPhoto')} tone="bg-brand" onClick={() => photoInput.current?.click()} icon={<ImageIcon size={18} strokeWidth={2.4} aria-hidden="true" />} />
+        <div role="group" aria-label={t('chats.chat.attach')} className="flex gap-2 border-b border-slate-200 bg-slate-50 px-3 py-3">
+          <AttachTile label={t('chats.chat.attachPhoto')} tone="bg-ptGreen-600" onClick={() => photoInput.current?.click()} icon={<ImageIcon size={18} strokeWidth={2.4} aria-hidden="true" />} />
           <AttachTile label={t('chats.chat.attachVideo')} tone="bg-accent-dark" onClick={() => videoInput.current?.click()} icon={<Video size={18} strokeWidth={2.4} aria-hidden="true" />} />
           <AttachTile label={t('chats.chat.attachPost')} tone="bg-tone-4-fg" onClick={() => setPickPost(true)} icon={<FileText size={18} strokeWidth={2.4} aria-hidden="true" />} />
           {voiceSupported() && <AttachTile label={t('chats.chat.attachVoice')} tone="bg-tone-0-fg" onClick={() => void startVoice()} icon={<Mic size={18} strokeWidth={2.4} aria-hidden="true" />} />}
@@ -129,40 +129,40 @@ export function Composer({ chatId, group }: ComposerProps) {
       )}
 
       {busy && (
-        <p role="status" className="m-0 px-4 pt-2 text-[12px] font-semibold text-muted">
+        <p role="status" className="m-0 px-4 pt-2 text-[11px] font-semibold text-slate-600">
           {t('chats.chat.sending')}
         </p>
       )}
 
-      <div className="px-2.5 pb-[max(22px,env(safe-area-inset-bottom))] pt-2.5">
+      <div className="p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         {voice.recording ? (
-          <div className="flex items-center gap-1.5">
-            <button type="button" aria-label={t('chats.chat.cancelRecording')} onClick={voice.cancel} className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-page text-danger">
-              <Trash2 size={20} aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label={t('chats.chat.cancelRecording')} onClick={voice.cancel} className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-slate-100 text-ptRed-500">
+              <Trash2 size={16} aria-hidden="true" />
             </button>
-            <div role="status" className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-page px-4 text-[15px] font-semibold">
-              <span aria-hidden="true" className="relative flex h-3 w-3 flex-none">
-                <span className="bm-pulse absolute inset-0 rounded-full bg-danger" />
-                <span className="relative h-3 w-3 rounded-full bg-danger" />
+            <div role="status" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-800">
+              <span aria-hidden="true" className="relative flex h-2.5 w-2.5 flex-none">
+                <span className="bm-pulse absolute inset-0 rounded-full bg-ptRed-500" />
+                <span className="relative h-2.5 w-2.5 rounded-full bg-ptRed-500" />
               </span>
               <span>{t('chats.chat.recording')}</span>
-              <span className="tabular-nums text-muted">{clock(voice.seconds)}</span>
+              <span className="tabular-nums text-slate-600">{clock(voice.seconds)}</span>
             </div>
-            <button type="button" aria-label={t('chats.chat.sendVoice')} onClick={() => void sendVoice()} className="on-dark flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand text-white">
-              <Send size={19} strokeWidth={2.4} aria-hidden="true" />
+            <button type="button" aria-label={t('chats.chat.sendVoice')} onClick={() => void sendVoice()} className="on-dark flex h-9 w-9 flex-none items-center justify-center rounded-full bg-ptGreen-600 text-white">
+              <Send size={15} strokeWidth={2.4} aria-hidden="true" />
             </button>
           </div>
         ) : (
-          <form onSubmit={(e) => void onSubmit(e)} className="flex items-center gap-1.5">
+          <form onSubmit={(e) => void onSubmit(e)} className="flex items-center gap-2">
             <button
               type="button"
               aria-label={t('chats.chat.attach')}
               aria-expanded={menu}
               disabled={busy}
               onClick={() => setMenu((v) => !v)}
-              className={cn('flex h-11 w-11 flex-none items-center justify-center rounded-full transition-colors', menu ? 'on-dark bg-brand text-white' : 'bg-page text-ink')}
+              className={cn('flex h-9 w-9 flex-none items-center justify-center rounded-full transition-colors', menu ? 'on-dark bg-ptGreen-600 text-white' : 'bg-slate-100 text-slate-700')}
             >
-              <Plus size={22} strokeWidth={2.4} aria-hidden="true" />
+              <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
             </button>
             <label htmlFor="chat-input" className="sr-only-label">
               {group ? t('chats.chat.labelGroup') : t('chats.chat.label')}
@@ -174,16 +174,16 @@ export function Composer({ chatId, group }: ComposerProps) {
               autoComplete="off"
               onChange={(e) => setDraft(e.target.value)}
               placeholder={group ? t('chats.chat.placeholderGroup') : t('chats.chat.placeholder')}
-              className="h-11 min-w-0 flex-1 rounded-full bg-page px-4 text-[15px] outline-none"
+              className="min-w-0 flex-1 rounded-full bg-slate-100 px-4 py-2 text-xs text-slate-800 outline-hidden placeholder:text-slate-500 focus:ring-1 focus:ring-ptGreen-600"
             />
             {text ? (
-              <button type="submit" aria-label={t('chats.chat.send')} disabled={send.isPending} className="on-dark flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand text-white disabled:bg-brand-disabled">
-                <Send size={19} strokeWidth={2.4} aria-hidden="true" />
+              <button type="submit" aria-label={t('chats.chat.send')} disabled={send.isPending} className="on-dark flex h-9 w-9 flex-none items-center justify-center rounded-full bg-ptGreen-600 text-white disabled:opacity-50">
+                <Send size={15} strokeWidth={2.4} aria-hidden="true" />
               </button>
             ) : (
               voiceSupported() && (
-                <button type="button" aria-label={t('chats.chat.record')} disabled={busy} onClick={() => void startVoice()} className="on-dark flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand text-white disabled:bg-brand-disabled">
-                  <Mic size={20} strokeWidth={2.2} aria-hidden="true" />
+                <button type="button" aria-label={t('chats.chat.record')} disabled={busy} onClick={() => void startVoice()} className="on-dark flex h-9 w-9 flex-none items-center justify-center rounded-full bg-ptGreen-600 text-white disabled:opacity-50">
+                  <Mic size={16} strokeWidth={2.2} aria-hidden="true" />
                 </button>
               )
             )}
@@ -201,8 +201,8 @@ export function Composer({ chatId, group }: ComposerProps) {
 /** One square in the attach menu: a coloured round icon above its label (like the design). */
 function AttachTile({ label, tone, icon, onClick }: { label: string; tone: string; icon: ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex h-[76px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl bg-page text-[12px] font-extrabold text-ink">
-      <span className={cn('flex h-9 w-9 items-center justify-center rounded-full text-white', tone)}>{icon}</span>
+    <button type="button" onClick={onClick} className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-700 transition hover:bg-slate-50">
+      <span className={cn('flex h-8 w-8 items-center justify-center rounded-full text-white', tone)}>{icon}</span>
       {label}
     </button>
   );
@@ -216,7 +216,7 @@ function PostPicker({ open, onClose, onPick }: { open: boolean; onClose: () => v
   const list = flatPosts(posts.data);
   return (
     <Sheet open={open} onClose={onClose} title={t('chats.chat.pickPost')}>
-      <h2 className="m-0 mb-3 text-[18px] font-extrabold" aria-hidden="true">
+      <h2 className="m-0 mb-3 pr-10 text-base font-bold text-slate-900" aria-hidden="true">
         {t('chats.chat.pickPost')}
       </h2>
       <div className="-mx-2 max-h-[46dvh] overflow-y-auto">
@@ -225,8 +225,8 @@ function PostPicker({ open, onClose, onPick }: { open: boolean; onClose: () => v
         <ul className="m-0 list-none p-0">
           {list.map((p) => (
             <li key={p.id}>
-              <button type="button" onClick={() => onPick(p.id)} className="flex min-h-14 w-full flex-col items-start rounded-2xl px-3 py-2.5 text-left active:bg-page">
-                <span className="line-clamp-2 text-[14px] font-semibold leading-5">{p.text}</span>
+              <button type="button" onClick={() => onPick(p.id)} className="flex min-h-12 w-full flex-col items-start rounded-xl px-3 py-2.5 text-left hover:bg-slate-50">
+                <span className="line-clamp-2 text-xs font-semibold leading-snug text-slate-800">{p.text}</span>
               </button>
             </li>
           ))}

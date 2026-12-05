@@ -50,8 +50,8 @@ export function GroupPage() {
         <section className="flex items-center gap-3.5 bg-white px-3.5 py-4">
           <MarkAvatar mark={g.mark} tone={g.tone} size={62} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] text-muted-2">{groupMeta(t, g)}</div>
-            <div className="mt-0.5 text-[13px] font-semibold text-muted">{t('common.count.members', { count: g.memberCount })}</div>
+            <div className="truncate text-xs text-muted-2">{groupMeta(t, g)}</div>
+            <div className="mt-0.5 text-xs font-semibold text-muted">{t('common.count.members', { count: g.memberCount })}</div>
           </div>
           <Button
             variant={g.joined ? 'outline' : 'primary'}

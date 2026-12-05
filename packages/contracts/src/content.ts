@@ -67,6 +67,8 @@ export const feedQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   kind: postKindSchema.optional(),
   topic: topicSchema.optional(),
+  /** "video" shows only posts that have a video (the Videos chip). */
+  media: z.enum(['video']).optional(),
 });
 
 /* ---------- replies (comments on posts, answers on questions) ---------- */
@@ -120,6 +122,8 @@ export const storyRailItemSchema = z.object({
   count: z.number().int(),
   hasUnseen: z.boolean(),
   latestAt: isoDateSchema,
+  /** What the newest story of this person looks like: the small card on the home screen shows it. */
+  preview: z.object({ mediaUrl: z.string().nullable(), bgColor: storyColorSchema.nullable(), caption: z.string() }),
 });
 export type StoryRailItem = z.infer<typeof storyRailItemSchema>;
 

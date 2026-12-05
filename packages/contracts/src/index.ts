@@ -3,3 +3,4 @@ export * from './users.js';
 export * from './auth.js';
 export * from './content.js';
 export * from './social.js';
+export * from './marketplace.js';

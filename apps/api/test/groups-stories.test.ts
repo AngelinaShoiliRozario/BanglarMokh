@@ -59,7 +59,7 @@ describe('stories', () => {
 
     const rail = (await friend.call('GET', '/v1/stories')).json.items;
     expect(rail).toHaveLength(1);
-    expect(rail[0]).toMatchObject({ author: { id: author.id }, count: 1, hasUnseen: true });
+    expect(rail[0]).toMatchObject({ author: { id: author.id }, count: 1, hasUnseen: true, preview: { mediaUrl: null, bgColor: 'green', caption: 'Eid Mubarak!' } });
     expect((await stranger.call('GET', '/v1/stories')).json.items).toEqual([]);
     expect((await stranger.call('GET', `/v1/stories/by/${author.id}`)).json.items).toEqual([]);
     expect((await stranger.call('POST', `/v1/stories/${made.json.id}/view`)).status).toBe(404);

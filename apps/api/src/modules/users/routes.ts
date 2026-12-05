@@ -24,6 +24,10 @@ import { createPostsService } from '../posts/service.js';
 import { assertOwnedMedia, blockUser, brief } from '../shared.js';
 import { buildMe, buildProfile } from './mappers.js';
 
+/** Which news belongs to which tab (for the red dots). */
+const JOB_NOTICES = ['job_application', 'application_status', 'job_question', 'job_answer'] as const;
+const SERVICE_NOTICES = ['service_booking', 'booking_update'] as const;
+
 /** Names that could make someone look like staff are not allowed (scam protection). */
 const RESERVED = /(banglarmokh|moderator|admin(istrator)?|support|official|verified)/i;
 
@@ -67,6 +71,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
     const now = nowIso();
     const files = await db.uploads.urlsOf(req.userId);
     await db.transaction(async (tx) => {
+      await tx.marketplace.eraseUser(req.userId); // CV, company, jobs, services, bookings, applications
       await tx.users.eraseContent(req.userId, now);
       await tx.users.anonymize(req.userId, now);
       await tx.auth.sessions.revokeAllForUser(req.userId, now);
@@ -78,12 +83,14 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.get('/me/counters', { schema: { response: { 200: countersSchema } } }, async (req) => {
-    const [notifications, chats, friendRequests] = await Promise.all([
+    const [notifications, chats, friendRequests, jobs, services] = await Promise.all([
       db.notifications.unreadCount(req.userId),
       db.chats.unreadConversationCount(req.userId),
       db.friends.requests.pendingCount(req.userId),
+      db.notifications.unreadCountOfTypes(req.userId, [...JOB_NOTICES]), // red dot on the Jobs tab
+      db.notifications.unreadCountOfTypes(req.userId, [...SERVICE_NOTICES]), // red dot on the Services tab
     ]);
-    return { notifications, chats, friendRequests };
+    return { notifications, chats, friendRequests, jobs, services };
   });
 
   app.get('/me/blocks', { schema: { response: { 200: z.object({ items: z.array(userBriefSchema) }) } } }, async (req) => {

@@ -28,16 +28,16 @@ export const toast = {
   error: (message: string) => useToast.getState().show(message, 'error'),
 };
 
-/** Drawn once by the phone frame. Screen readers read it politely. */
+/** Drawn once by the phone frame, near the top like the design. Screen readers read it politely. */
 export function ToastHost() {
   const message = useToast((s) => s.message);
   const kind = useToast((s) => s.kind);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4" role="status" aria-live="polite">
+    <div className="pointer-events-none absolute inset-x-0 top-24 z-50 flex justify-center px-4" role="status" aria-live="polite">
       {message && (
         <div
           key={message}
-          className={`bm-fade-in pointer-events-auto max-w-full rounded-2xl px-4 py-3 text-[14px] font-semibold leading-5 text-white shadow-float ${kind === 'error' ? 'bg-accent-dark' : 'bg-ink'}`}
+          className={`bm-fade-in pointer-events-auto flex max-w-full items-center gap-2 rounded-[22px] px-4 py-2.5 text-center text-xs font-semibold leading-snug text-white shadow-xl ${kind === 'error' ? 'bg-ptRed-600' : 'bg-slate-900/95'}`}
         >
           {message}
         </div>

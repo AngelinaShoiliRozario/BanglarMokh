@@ -230,7 +230,7 @@ export function VideoPlayer() {
         </form>
       </section>
 
-      <SharePostSheet postId={share ? p.id : null} onClose={() => setShare(false)} />
+      <SharePostSheet post={share ? p : null} onClose={() => setShare(false)} />
       <CommentsSheet postId={p.id} open={comments} onClose={() => setComments(false)} lang={i18n.language} />
     </Screen>
   );

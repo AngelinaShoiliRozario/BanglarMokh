@@ -1,8 +1,8 @@
-@import '@fontsource/plus-jakarta-sans/latin-400.css';
-@import '@fontsource/plus-jakarta-sans/latin-500.css';
-@import '@fontsource/plus-jakarta-sans/latin-600.css';
-@import '@fontsource/plus-jakarta-sans/latin-700.css';
-@import '@fontsource/plus-jakarta-sans/latin-800.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import '@fontsource/inter/latin-800.css';
 @import '@fontsource/hind-siliguri/bengali-400.css';
 @import '@fontsource/hind-siliguri/bengali-500.css';
 @import '@fontsource/hind-siliguri/bengali-600.css';
@@ -10,69 +10,124 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens copied from the design file.
+ * Design tokens, copied from the ProbashiPT prototype (its Tailwind colours and fonts).
  * Change a colour here and the whole app follows.
+ *
+ * The prototype used Tailwind 3 colour values. Tailwind 4 has its own (slightly different) default colours,
+ * so the shades the design uses are written out here with the exact Tailwind 3 values.
  */
 @theme {
-  --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-brand: #0a5c45;
-  --color-brand-dark: #073f30;
-  --color-brand-deep: #0b3a2d;
-  --color-brand-tint: #e7f3ee;
-  --color-brand-tint-2: #f4faf7;
-  --color-brand-line: #cfe6da;
-  --color-brand-soft: #b9d9cb;
-  --color-brand-disabled: #9db8ad;
+  /* The two colours of the flag the design is built on */
+  --color-ptGreen-50: #ecfdf5;
+  --color-ptGreen-100: #d1fae5;
+  --color-ptGreen-600: #046a38;
+  --color-ptGreen-700: #03542d;
+  --color-ptGreen-800: #023e21;
+  --color-ptRed-50: #fef2f2;
+  --color-ptRed-500: #da291c;
+  --color-ptRed-600: #b91c1c;
 
-  --color-page: #f2f4f3;
-  --color-chat: #eef2f0;
-  --color-day: #dde5e1;
-  --color-field: #f7f8f7;
-  --color-ink: #15201b;
-  --color-ink-2: #1f3d32;
-  --color-muted: #55615b;
-  --color-muted-2: #6a746f;
-  --color-line: #e3e7e5;
-  --color-line-2: #dce1de;
-  --color-line-3: #eef1ef;
-  --color-ring: #c9d0cc;
-  --color-placeholder: #b9c2be;
+  /* Tailwind 3 shades used by the design */
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #92400e;
+  --color-blue-50: #eff6ff;
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4ed8;
+  --color-purple-50: #faf5ff;
+  --color-purple-200: #e9d5ff;
+  --color-purple-700: #7e22ce;
+  --color-red-50: #fef2f2;
+  --color-red-200: #fecaca;
 
-  --color-danger: #d13c28;
-  --color-accent: #e04b35;
-  --color-accent-dark: #b5341f;
-  --color-heart: #f07a63;
-  --color-online: #1fa463;
-  --color-online-dark: #1a7f4e;
-  --color-online-soft: #7ee0a8;
+  /*
+   * Older screens use these names. They now point at the design colours above,
+   * so every screen already looks like the design, even the ones not rebuilt yet.
+   */
+  --color-brand: #046a38;
+  --color-brand-dark: #03542d;
+  --color-brand-deep: #023e21;
+  --color-brand-tint: #ecfdf5;
+  --color-brand-tint-2: #f3fcf8;
+  --color-brand-line: #d1fae5;
+  --color-brand-soft: #a7f3d0;
+  --color-brand-disabled: #86c5a4;
+
+  --color-page: #f1f5f9;
+  --color-chat: #f1f5f9;
+  --color-day: #e2e8f0;
+  --color-field: #f8fafc;
+  --color-ink: #0f172a;
+  --color-ink-2: #1e293b;
+  --color-muted: #475569;
+  --color-muted-2: #64748b;
+  --color-line: #e2e8f0;
+  --color-line-2: #cbd5e1;
+  --color-line-3: #f1f5f9;
+  --color-ring: #cbd5e1;
+  --color-placeholder: #94a3b8;
+
+  --color-danger: #da291c;
+  --color-accent: #da291c;
+  --color-accent-dark: #b91c1c;
+  --color-heart: #f87171;
+  --color-online: #10b981;
+  --color-online-dark: #059669;
+  --color-online-soft: #6ee7b7;
 
   --color-logo-green: #0e361f;
   --color-logo-red: #c6021a;
 
-  --color-night: #0b141a;
-  --color-night-2: #22323c;
-  --color-night-3: #1b2830;
+  --color-night: #0f172a;
+  --color-night-2: #334155;
+  --color-night-3: #1e293b;
 
   /* Avatar tones: background / text pairs, picked from a user id so a person always has the same colour. */
-  --color-tone-0-bg: #f8e9c6;
-  --color-tone-0-fg: #7a5200;
-  --color-tone-1-bg: #e9e1f3;
-  --color-tone-1-fg: #5b3a86;
-  --color-tone-2-bg: #fbe0da;
-  --color-tone-2-fg: #a3321f;
-  --color-tone-3-bg: #d5eef0;
-  --color-tone-3-fg: #1f5f66;
-  --color-tone-4-bg: #dce8f5;
-  --color-tone-4-fg: #24507a;
-  --color-tone-5-bg: #d8eee4;
-  --color-tone-5-fg: #0a5c45;
+  --color-tone-0-bg: #fef3c7;
+  --color-tone-0-fg: #92400e;
+  --color-tone-1-bg: #f3e8ff;
+  --color-tone-1-fg: #7e22ce;
+  --color-tone-2-bg: #fee2e2;
+  --color-tone-2-fg: #b91c1c;
+  --color-tone-3-bg: #cffafe;
+  --color-tone-3-fg: #0e7490;
+  --color-tone-4-bg: #dbeafe;
+  --color-tone-4-fg: #1d4ed8;
+  --color-tone-5-bg: #d1fae5;
+  --color-tone-5-fg: #046a38;
 
-  --radius-chip: 14px;
-  --radius-card: 20px;
-  --radius-sheet: 28px;
+  /* The design uses rounded-xl (12px), rounded-2xl (16px) and rounded-3xl (24px) */
+  --radius-chip: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 24px;
 
-  --shadow-pop: 0 1px 3px rgba(21, 32, 27, 0.12);
+  --shadow-pop: 0 1px 3px rgba(15, 23, 42, 0.12);
   --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
@@ -84,7 +139,7 @@
   }
   body {
     margin: 0;
-    background: #dfe4e1;
+    background: #cbd5e1;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 15px;
@@ -97,6 +152,13 @@
   html[lang='bn'] body {
     line-height: 1.55;
   }
+  /* Tailwind 4 draws borders in the text colour by default. The design (Tailwind 3) uses a light grey. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop {
+    border-color: var(--color-slate-200);
+  }
   button,
   input,
   textarea,
@@ -104,7 +166,7 @@
     font: inherit;
     color: inherit;
   }
-  button {
+  button:not(:disabled) {
     cursor: pointer;
   }
   button:disabled {
@@ -134,6 +196,7 @@
 
 @layer utilities {
   .no-scrollbar {
+    -ms-overflow-style: none;
     scrollbar-width: none;
   }
   .no-scrollbar::-webkit-scrollbar {
@@ -153,6 +216,31 @@
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
   }
+  /* The ring around a story circle: green, red and gold, like the flag and the sun in the design. */
+  .story-ring {
+    background: linear-gradient(45deg, #046a38, #da291c, #f59e0b);
+    padding: 2.5px;
+  }
+  /* A story that was already watched gets a quiet grey ring. */
+  .story-ring-seen {
+    background: var(--color-slate-300);
+    padding: 2.5px;
+  }
+}
+
+/*
+ * iPhone and iPad (Safari, and every browser on iOS) zoom the whole page when you tap a box whose letters are
+ * smaller than 16px, and they do not zoom back. The design uses small letters (12px), which is fine on Android
+ * and on a computer, so only on iOS every writing box gets 16px.
+ * This rule is outside every @layer on purpose: rules outside layers always win over the Tailwind classes,
+ * so no screen can forget it. (-webkit-touch-callout exists only in iOS browsers.)
+ */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Small motion only, and none when the person asks for less motion. */
@@ -171,9 +259,10 @@
     transform: rotate(360deg);
   }
 }
+/* The design's "slideUp" and "fadeIn" */
 @keyframes bm-sheet-in {
   from {
-    transform: translateY(24px);
+    transform: translateY(100%);
     opacity: 0;
   }
   to {
@@ -184,9 +273,11 @@
 @keyframes bm-fade-in {
   from {
     opacity: 0;
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
+    transform: scale(1);
   }
 }
 @keyframes bm-story-bar {
@@ -197,6 +288,15 @@
     transform: scaleX(1);
   }
 }
+@keyframes bm-wave {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
 .bm-pulse {
   animation: bm-pulse 1.8s ease-out infinite;
 }
@@ -204,16 +304,56 @@
   animation: bm-spin 0.8s linear infinite;
 }
 .bm-sheet-in {
-  animation: bm-sheet-in 0.22s ease-out;
+  animation: bm-sheet-in 0.25s ease-out forwards;
 }
 .bm-fade-in {
-  animation: bm-fade-in 0.18s ease-out;
+  animation: bm-fade-in 0.2s ease-out forwards;
+}
+/* The moving bars of a voice message that is playing (the design's "wave-playing"). */
+.bm-wave-playing span {
+  animation: bm-wave 0.7s infinite ease-in-out;
+}
+.bm-wave-playing span:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.bm-wave-playing span:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.bm-wave-playing span:nth-child(4) {
+  animation-delay: 0.3s;
+}
+.bm-wave-playing span:nth-child(5) {
+  animation-delay: 0.15s;
 }
 @media (prefers-reduced-motion: reduce) {
   .bm-pulse,
   .bm-spin,
   .bm-sheet-in,
-  .bm-fade-in {
+  .bm-fade-in,
+  .bm-wave-playing span {
     animation: none;
+  }
+}
+
+/*
+ * Printing the CV. The CV page puts a plain copy of the CV in .cv-print (outside the app).
+ * On paper we hide the app and show only that copy. No server and no third-party service is involved.
+ */
+.cv-print {
+  display: none;
+}
+@media print {
+  #root {
+    display: none !important;
+  }
+  .cv-print {
+    display: block !important;
+    color: #000;
+    background: #fff;
+    font-size: 12pt;
+    padding: 0;
+  }
+  body {
+    background: #fff !important;
   }
 }

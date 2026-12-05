@@ -24,7 +24,7 @@ export const postRoutes: FastifyPluginAsyncZod = async (app) => {
   /** The community feed: public posts, my friends' posts, my groups' posts, my own posts. */
   app.get('/feed', { schema: { querystring: feedQuerySchema, response: { 200: pageOf(postSchema) } } }, async (req) => {
     const q = req.query;
-    const rows = await db.posts.feed(req.userId, { cursor: q.cursor, limit: q.limit, kind: q.kind, topic: q.topic });
+    const rows = await db.posts.feed(req.userId, { cursor: q.cursor, limit: q.limit, kind: q.kind, topic: q.topic, media: q.media });
     const page = toPage(rows, q.limit);
     return { items: await svc.hydrate(page.items, req.userId), nextCursor: page.nextCursor };
   });

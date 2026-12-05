@@ -15,8 +15,8 @@ export function Chip({ selected, onSelect, children, className, ...rest }: ChipP
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        'inline-flex h-11 items-center justify-center rounded-full border-[1.5px] px-4 text-[14px] font-bold transition-colors',
-        selected ? 'border-brand bg-brand text-white' : 'border-line-2 bg-white text-ink',
+        'inline-flex min-h-9 items-center justify-center rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+        selected ? 'border-ptGreen-600 bg-ptGreen-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
         className,
       )}
       {...rest}
@@ -41,7 +41,7 @@ interface FilterPillsProps<T extends string> {
   pillClassName?: string;
 }
 
-/** The green pill filters on Groups, Chats, Friends and Profile. */
+/** The small filter buttons (design: dark when chosen, light grey otherwise). */
 export function FilterPills<T extends string>({ options, value, onChange, label, className, pillClassName }: FilterPillsProps<T>) {
   return (
     <div role="group" aria-label={label} className={cn('no-scrollbar flex gap-2 overflow-x-auto', className)}>
@@ -53,7 +53,7 @@ export function FilterPills<T extends string>({ options, value, onChange, label,
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.id)}
-            className={cn('h-[38px] flex-none rounded-full px-3.5 text-[14px] font-extrabold transition-colors', on ? 'bg-brand text-white' : 'bg-page text-ink', pillClassName)}
+            className={cn('min-h-8 flex-none rounded-lg px-3 py-1 text-[11px] transition-colors', on ? 'bg-slate-900 font-bold text-white' : 'bg-slate-100 font-semibold text-slate-600 hover:bg-slate-200', pillClassName)}
           >
             {o.label}
           </button>
@@ -70,10 +70,10 @@ interface SegmentedProps<T extends string> {
   label: string;
 }
 
-/** The white-on-grey tab control at the top of the feed (Community | Jobs | Services). */
+/** The white-on-grey tab control of the design (slate-100 track, white chosen tab). */
 export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-[14px] bg-page p-[3px]">
+    <div role="group" aria-label={label} className="flex gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
       {options.map((o) => {
         const on = o.id === value;
         return (
@@ -82,7 +82,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.id)}
-            className={cn('h-11 flex-1 rounded-[11px] text-[14px] transition-colors', on ? 'bg-white font-extrabold text-brand shadow-pop' : 'font-bold text-muted')}
+            className={cn('flex-1 rounded-lg py-2 transition-colors', on ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500')}
           >
             {o.label}
           </button>

@@ -33,12 +33,12 @@ export function FriendPickList({ friends, selected, disabled, onPick, label, cla
               aria-checked={multi ? on : undefined}
               disabled={off}
               onClick={() => onPick(f)}
-              className="flex w-full items-center gap-3 rounded-[14px] p-2 text-left active:bg-page disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-xl p-2 text-left active:bg-page disabled:opacity-50"
             >
               <Avatar user={f.user} size={48} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-[15px] font-bold">{f.user.name}</span>
-                {f.user.city && <span className="truncate text-[13px] text-muted">{cityLabel(t, f.user.city)}</span>}
+                <span className="truncate text-sm font-bold">{f.user.name}</span>
+                {f.user.city && <span className="truncate text-xs text-muted">{cityLabel(t, f.user.city)}</span>}
               </span>
               {multi && (
                 <span

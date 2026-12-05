@@ -69,18 +69,18 @@ export function Settings() {
                   lang={id}
                   aria-pressed={on}
                   onClick={() => pickLang(id)}
-                  className={cn('h-[46px] flex-1 rounded-[14px] border-[1.5px] text-[15px] font-bold', on ? 'border-brand bg-brand-tint text-brand' : 'border-line-2 bg-white text-ink')}
+                  className={cn('h-[46px] flex-1 rounded-xl border text-sm font-bold', on ? 'border-brand bg-brand-tint text-brand' : 'border-line-2 bg-white text-ink')}
                 >
                   {LANG_NAMES[id]}
                 </button>
               );
             })}
           </div>
-          <p className="m-0 mt-2.5 text-[13px] leading-[18px] text-muted">{t('profile.settingsPage.languageNote')}</p>
+          <p className="m-0 mt-2.5 text-xs leading-[18px] text-muted">{t('profile.settingsPage.languageNote')}</p>
         </Section>
 
         <Section title={t('profile.settingsPage.privacy')} id="settings-privacy">
-          <p className="m-0 flex items-start gap-2.5 text-[14px] leading-5 text-ink-2">
+          <p className="m-0 flex items-start gap-2.5 text-xs leading-5 text-ink-2">
             <Lock size={18} className="mt-0.5 flex-none text-brand" aria-hidden="true" />
             {t('profile.settingsPage.phoneNote')}
           </p>
@@ -96,7 +96,7 @@ export function Settings() {
                 <li key={u.id} className="flex min-h-[60px] items-center gap-3">
                   <Link to={paths.profile(u.id)} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar user={u} size={44} />
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{u.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold">{u.name}</span>
                   </Link>
                   <Button
                     variant="soft"
@@ -123,7 +123,7 @@ export function Settings() {
             <Button variant="soft" size="lg" full loading={leaving} icon={<LogOut size={18} aria-hidden="true" />} onClick={() => void logout()}>
               {t('profile.settingsPage.logout')}
             </Button>
-            <button type="button" onClick={() => setConfirmDelete(true)} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-bold text-danger active:bg-page">
+            <button type="button" onClick={() => setConfirmDelete(true)} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-danger active:bg-page">
               <Trash2 size={18} aria-hidden="true" />
               {t('profile.settingsPage.delete')}
             </button>
@@ -148,7 +148,7 @@ export function Settings() {
 function Section({ title, id, children }: { title: string; id: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-2 bg-white px-4 py-4">
-      <h2 id={id} className="m-0 mb-3 text-[16px] font-extrabold">
+      <h2 id={id} className="m-0 mb-3 text-sm font-extrabold">
         {title}
       </h2>
       {children}

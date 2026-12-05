@@ -5,6 +5,11 @@ import type { DB } from './sql/schema.js';
 import { createAuthRepo } from './sql/repos/auth.js';
 import { createBlocksRepo } from './sql/repos/blocks.js';
 import { createChatsRepo } from './sql/repos/chats.js';
+import { createCompaniesRepo } from './sql/repos/companies.js';
+import { createCvRepo } from './sql/repos/cv.js';
+import { createJobsRepo } from './sql/repos/jobs.js';
+import { createMarketplaceRepo } from './sql/repos/marketplace.js';
+import { createServicesRepo } from './sql/repos/services.js';
 import { createFriendsRepo } from './sql/repos/friends.js';
 import { createGroupsRepo } from './sql/repos/groups.js';
 import { createNotificationsRepo } from './sql/repos/notifications.js';
@@ -23,6 +28,10 @@ export type { StoryRow } from './sql/repos/stories.js';
 export type { GroupRow } from './sql/repos/groups.js';
 export type { ConversationRow, ListRow, MemberRow, MessageRow, PreviewRow } from './sql/repos/chats.js';
 export type { NotificationRow } from './sql/repos/notifications.js';
+export type { ApplicantRow, ApplicationDetail, JobRow, QuestionRow } from './sql/repos/jobs.js';
+export type { BookingRow, ServiceRow } from './sql/repos/services.js';
+export type { CompanyRow } from './sql/repos/companies.js';
+export type { CvRow } from './sql/repos/cv.js';
 export type { ReactionKind } from './sql/repos/reactions.js';
 export { directKey } from './sql/repos/chats.js';
 
@@ -42,6 +51,11 @@ export function createRepos(db: Kysely<DB>) {
     chats: createChatsRepo(db),
     notifications: createNotificationsRepo(db),
     reports: createReportsRepo(db),
+    companies: createCompaniesRepo(db),
+    jobs: createJobsRepo(db),
+    services: createServicesRepo(db),
+    cvs: createCvRepo(db),
+    marketplace: createMarketplaceRepo(db),
   };
 }
 export type Repos = ReturnType<typeof createRepos>;

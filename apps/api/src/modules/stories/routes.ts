@@ -51,11 +51,15 @@ export const storyRoutes: FastifyPluginAsyncZod = async (app) => {
     for (const r of rows) {
       const unseen = r.authorId !== req.userId && !seen.has(r.id);
       const cur = byAuthor.get(r.authorId);
-      if (!cur) byAuthor.set(r.authorId, { author: author(r), count: 1, hasUnseen: unseen, latestAt: r.createdAt });
+      const preview = { mediaUrl: r.mediaUrl, bgColor: (r.bgColor as Story['bgColor']) ?? null, caption: r.caption };
+      if (!cur) byAuthor.set(r.authorId, { author: author(r), count: 1, hasUnseen: unseen, latestAt: r.createdAt, preview });
       else {
         cur.count += 1;
         cur.hasUnseen = cur.hasUnseen || unseen;
-        if (r.createdAt > cur.latestAt) cur.latestAt = r.createdAt;
+        if (r.createdAt > cur.latestAt) {
+          cur.latestAt = r.createdAt;
+          cur.preview = preview;
+        }
       }
     }
     const items = [...byAuthor.values()].sort((a, b) => Number(b.hasUnseen) - Number(a.hasUnseen) || b.latestAt.localeCompare(a.latestAt));

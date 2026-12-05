@@ -312,9 +312,159 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     },
   };
 
+  /**
+   * Jobs and Services portals: companies, jobs, applications, public questions, services, bookings and CVs.
+   * Also one new column on chats, so a chat that starts from a job or a service works between people who are not friends.
+   */
+  const m003: Migration = {
+    async up(db: Kysely<any>) {
+      const s = db.schema;
+
+      await s.alterTable('conversations').addColumn('context', 'text').execute();
+
+      await s
+        .createTable('companies')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('owner_id', ID, (c) => c.notNull().unique().references('users.id').onDelete('cascade'))
+        .addColumn('name', 'text', (c) => c.notNull())
+        .addColumn('nipc', 'text')
+        .addColumn('city', 'text', (c) => c.notNull())
+        .addColumn('about', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('verified_at', TS)
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .execute();
+
+      await s
+        .createTable('jobs')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('company_id', ID, (c) => c.notNull().references('companies.id').onDelete('cascade'))
+        .addColumn('title', 'text', (c) => c.notNull())
+        .addColumn('city', 'text', (c) => c.notNull())
+        .addColumn('location', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('category', 'text', (c) => c.notNull())
+        .addColumn('salary', 'text', (c) => c.notNull())
+        .addColumn('accommodation', 'text', (c) => c.notNull())
+        .addColumn('perks', 'text', (c) => c.notNull().defaultTo('[]'))
+        .addColumn('language', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('status', 'text', (c) => c.notNull().defaultTo('active'))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .addCheckConstraint('ck_jobs_status', sql`status in ('active','closed','hidden')`)
+        .addCheckConstraint('ck_jobs_category', sql`category in ('agriculture','restaurant','construction','delivery')`)
+        .addCheckConstraint('ck_jobs_accommodation', sql`accommodation in ('provided','shared','none')`)
+        .execute();
+      await s.createIndex('idx_jobs_status').on('jobs').columns(['status', 'id']).execute();
+      await s.createIndex('idx_jobs_company').on('jobs').columns(['company_id', 'id']).execute();
+
+      await s
+        .createTable('job_applications')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('job_id', ID, (c) => c.notNull().references('jobs.id').onDelete('cascade'))
+        .addColumn('applicant_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('status', 'text', (c) => c.notNull().defaultTo('new'))
+        .addColumn('note', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('cv', 'text', (c) => c.notNull())
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .addUniqueConstraint('uq_job_applications_once', ['job_id', 'applicant_id'])
+        .addCheckConstraint('ck_job_applications_status', sql`status in ('new','shortlisted','interview','hired','rejected')`)
+        .execute();
+      await s.createIndex('idx_job_applications_applicant').on('job_applications').column('applicant_id').execute();
+      await s.createIndex('idx_job_applications_job').on('job_applications').columns(['job_id', 'id']).execute();
+
+      await s
+        .createTable('job_questions')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('job_id', ID, (c) => c.notNull().references('jobs.id').onDelete('cascade'))
+        .addColumn('author_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('text', 'text', (c) => c.notNull())
+        .addColumn('answer', 'text')
+        .addColumn('answered_at', TS)
+        .addColumn('status', 'text', (c) => c.notNull().defaultTo('visible'))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addCheckConstraint('ck_job_questions_status', sql`status in ('visible','hidden')`)
+        .execute();
+      await s.createIndex('idx_job_questions_job').on('job_questions').columns(['job_id', 'id']).execute();
+
+      await s
+        .createTable('job_views')
+        .addColumn('job_id', ID, (c) => c.notNull().references('jobs.id').onDelete('cascade'))
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addPrimaryKeyConstraint('pk_job_views', ['job_id', 'user_id'])
+        .execute();
+
+      await s
+        .createTable('services')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('owner_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('title', 'text', (c) => c.notNull())
+        .addColumn('category', 'text', (c) => c.notNull())
+        .addColumn('rate', 'text', (c) => c.notNull())
+        .addColumn('area', 'text', (c) => c.notNull())
+        .addColumn('bio', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('status', 'text', (c) => c.notNull().defaultTo('active'))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .addCheckConstraint('ck_services_status', sql`status in ('active','paused','hidden')`)
+        .addCheckConstraint('ck_services_category', sql`category in ('electrician','plumber','laundry','legal','shifting')`)
+        .execute();
+      await s.createIndex('idx_services_status').on('services').columns(['status', 'id']).execute();
+      await s.createIndex('idx_services_owner').on('services').columns(['owner_id', 'id']).execute();
+
+      await s
+        .createTable('bookings')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('service_id', ID, (c) => c.notNull().references('services.id').onDelete('cascade'))
+        .addColumn('customer_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('provider_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        // The day is plain text (YYYY-MM-DD) so both databases return the same value.
+        .addColumn('day', 'text', (c) => c.notNull())
+        .addColumn('slot', 'text', (c) => c.notNull())
+        .addColumn('address', 'text', (c) => c.notNull())
+        .addColumn('status', 'text', (c) => c.notNull().defaultTo('requested'))
+        .addColumn('rating', 'integer')
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .addCheckConstraint('ck_bookings_status', sql`status in ('requested','accepted','declined','completed','cancelled')`)
+        .addCheckConstraint('ck_bookings_slot', sql`slot in ('morning','afternoon','evening')`)
+        .addCheckConstraint('ck_bookings_rating', sql`rating is null or (rating >= 1 and rating <= 5)`)
+        .execute();
+      await s.createIndex('idx_bookings_customer').on('bookings').columns(['customer_id', 'id']).execute();
+      await s.createIndex('idx_bookings_provider').on('bookings').columns(['provider_id', 'id']).execute();
+      await s.createIndex('idx_bookings_service').on('bookings').columns(['service_id', 'status']).execute();
+      // One open request per person and service, enforced by the database (two quick taps cannot book twice).
+      await s
+        .createIndex('uq_bookings_open')
+        .on('bookings')
+        .columns(['customer_id', 'service_id'])
+        .unique()
+        .where(sql<boolean>`status in ('requested','accepted')`)
+        .execute();
+
+      await s
+        .createTable('cvs')
+        .addColumn('user_id', ID, (c) => c.primaryKey().references('users.id').onDelete('cascade'))
+        .addColumn('full_name', 'text', (c) => c.notNull())
+        .addColumn('phone', 'text', (c) => c.notNull())
+        .addColumn('legal_status', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('city', 'text', (c) => c.notNull())
+        .addColumn('skills', 'text', (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .execute();
+    },
+    async down(db: Kysely<any>) {
+      for (const t of ['cvs', 'bookings', 'services', 'job_views', 'job_questions', 'job_applications', 'jobs', 'companies']) {
+        await db.schema.dropTable(t).ifExists().execute();
+      }
+      await db.schema.alterTable('conversations').dropColumn('context').execute();
+    },
+  };
+
   return {
     async getMigrations() {
-      return { '001_init': m001, '002_seed_groups': m002 };
+      return { '001_init': m001, '002_seed_groups': m002, '003_jobs_services': m003 };
     },
   };
 }

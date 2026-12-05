@@ -28,7 +28,7 @@ If you find a security problem, please do not post it in a public issue. Use Git
 |---|---|
 | Security headers | `@fastify/helmet`: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, no sniffing, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site` |
 | CORS allow-list | Only the exact addresses in `CORS_ORIGINS`. In production `*` is refused and every address must be `https://` |
-| Rate limits | 240 requests per minute for each logged-in person (or IP). Stricter limits on writing: posts 30 per hour, replies 60 per hour, stories 20 per hour, reports 20 per hour, messages 120 per minute, uploads 30 per 10 minutes, delete account 3 per hour |
+| Rate limits | 240 requests per minute for each logged-in person (or IP). Stricter limits on writing: posts 30 per hour, replies 60 per hour, stories 20 per hour, reports 20 per hour, messages 120 per minute, uploads 30 per 10 minutes, delete account 3 per hour. The jobs, services and bookings routes have their own limits (see section 4) |
 | Small requests | JSON bodies are limited to 128 KB. Files go through `/v1/uploads` only |
 | Checked input | Every request body, query and parameter is checked with a zod schema before any code runs |
 | Whitelisted output | Every answer is shaped by a schema, so a new database column can never leak by accident (for example the phone hash) |
@@ -37,9 +37,9 @@ If you find a security problem, please do not post it in a public issue. Use Git
 | Privacy tiers | Posts can be public, friends-only or group-only. Friends-only means only friends can read them, and group posts are for members |
 | Friends-only messages | You can only start a chat with a friend. Blocking someone hides you from each other (profile, search, chats) and ends the friendship |
 | Upload ownership | Only the person who uploaded a file can attach it to something |
-| Sensitive numbers | The server refuses bank card numbers, IBANs and passport-like numbers in **public and group posts, replies on those posts, and public story captions** (error code `sensitive_data`). It does not read private chats |
-| Moderation | A post, reply or story is **hidden automatically after 3 reports from trusted accounts** (accounts older than 24 hours). Reports from brand-new accounts do not count, so a fake account cannot hide real posts |
-| Your own data | `DELETE /v1/me` (the "Delete account" button) removes the account from view. A purge job is still to be written (see the checklist) |
+| Sensitive numbers | The server refuses bank card numbers, IBANs and passport-like numbers in **public and group posts, replies on those posts, public story captions, and every text of a job, a service, a company, a CV, an application, a job question and a booking address** (error code `sensitive_data`). It does **not** read private chats |
+| Moderation | A post, reply, story, **job or service** is **hidden automatically after 3 reports from trusted accounts** (accounts older than 24 hours). Reports from brand-new accounts do not count, so a fake account cannot hide real posts |
+| Your own data | `DELETE /v1/me` (the "Delete account" button) removes the name, photo, bio and phone link at once, ends every login, deletes the uploaded files, and **erases the CV, company, jobs, services, applications, questions and bookings**. Posts, replies, stories and messages are only hidden (marked deleted), not erased from the database. A purge job for those is still to be written (see the checklist) |
 
 **Check it:** `security.test.ts` checks that **every** private route answers 401 without a login (and that a new public route cannot appear by accident), the headers, CORS, huge requests, "make myself admin" fields, prototype pollution, SQL and HTML text, and that internal errors never show details. Also `sensitive.test.ts` and `reports.test.ts`. To see the headers yourself: `curl -i http://localhost:4000/healthz`.
 
@@ -55,22 +55,55 @@ If you find a security problem, please do not post it in a public issue. Use Git
 
 **Check it:** `uploads.test.ts` sends files that only pretend to be pictures, a decompression bomb, files that are too big, and path tricks, and expects each one to be refused. It also checks that GPS data is removed and that a person's files are removed when they delete their account.
 
-## 4. The web app (in the browser)
+## 4. Jobs, services and bookings (the marketplace)
+
+Jobs and services are where scammers go first ("pay me 300 euros and I will give you a contract"). These rules are made for that. Each row says what protects people, and where to look.
+
+| Protection | How it works | Where |
+|---|---|---|
+| The green check cannot be bought | A company gets the green **Verified** check only when a person from the team runs `npm run staff:verify-company -- <company-id>` (in `apps/api`) after checking the company in the official register. **There is no API route and no button for it.** If a company changes its name or its tax number (NIPC), the check is removed until the team looks again | `db/verify-company-cli.ts`, `modules/companies/routes.ts` |
+| Payments are off | "Get verified", "Pro" and "Boost job" open a **"coming soon"** sheet. It has **no box** for a card, MB WAY or Multibanco detail, the Pay button is off, and the server has **no payment route**. So nothing can be paid, nothing can be granted, and nobody can type a payment detail into the app | `components/market/PaymentSheet.tsx` |
+| No fake staff names | A job title, service title or company name that contains "banglarmokh", "moderator", "official", "verified" or "staff" is refused | `modules/marketplace/guards.ts` |
+| No sensitive numbers | Every marketplace text refuses bank card numbers, IBANs and passport-like numbers (`sensitive_data`) | `modules/marketplace/guards.ts` |
+| Who can write to whom | Normal chats are for friends only. A chat that starts from a job or a service is a **marketplace chat** and can only be opened from the listing: a person can write to the owner of a job or a service; an employer can write **only to a person who applied** to one of their jobs; the two people of a booking can write to each other. Nobody can message a stranger out of the blue | `modules/chats`, `modules/jobs`, `modules/services`, `modules/companies`, `modules/bookings` |
+| A warning inside the chat | Every marketplace chat shows a yellow note at the top ("Never pay money to get a job or a service. Do not send bank, card or passport numbers.") with a **Report this chat** link | `components/chat/MarketTools.tsx` |
+| Reports | A job or a service can be reported (fake offer, money asked, other scam, hate, false information, other). After 3 reports from trusted accounts it is hidden automatically, like a post. The person can block the owner in the same step | `modules/reports` |
+| Your CV is private | Only you can read your CV. When you apply, the employer gets a **copy** for that one job, and only the company that owns the job can read it. Sending the CV in a chat needs a pop-up that names who gets it, and then sends **one plain text message** | `modules/cv`, `modules/companies`, `CvChip` |
+| The booking address | The provider sees the address of a booking **only after accepting it**. Before that, the server hides it (not only the screen) | `modules/marketplace/mappers.ts` |
+| Only the owner can change | Every change to a job, company, service, booking, applicant or question checks that it is yours. If it is not, the server answers "not found" (404), so nobody can learn which ids exist | all `routes.ts` files |
+| Limits on writing | Per person per hour: create a company 5, create a job 10, create a service 10, apply 30, ask a question 30, book 20, save the CV 30, start a chat from a listing 30 | `limit(...)` in each route |
+| Your own data | "Delete account" erases the CV, company, jobs, applications, questions, services and bookings | `marketplace.eraseUser` |
+
+**Check it:** `apps/api/test/marketplace.test.ts` (45 tests) tries the attacks. For example: nobody can give their own company the green check by sending extra fields; changing the name or tax number removes the check; the tax number is never shown to workers; an employer can only contact people who applied; another company cannot see or change an applicant; the provider sees the customer address only after accepting; 3 different people hide a job and the employer cannot bring it back; a person only ever sees their own CV; deleting an account removes the CV, company, jobs, services and bookings. `security.test.ts` and the last test of that file check that every one of these routes answers 401 without a login. The web side is covered by `jobs.test.tsx`, `services.test.tsx`, `bookings.test.tsx`, `company.test.tsx`, `cv.test.tsx`, `MarketTools.test.tsx`, `report.test.tsx` and `profile.test.tsx`.
+
+**Known gaps (please read):**
+
+- There is **no word filter** for "pay first" scams. The app relies on reports, the 3-report auto-hide, the warning inside chats and the green check for companies. Somebody must read the reports (see the checklist).
+- Chat messages are private and are **not** checked for card or IBAN numbers.
+- The "jobs done" number of a service can be raised by two accounts that book each other.
+- The view count of a job counts the people who had it in a list, not the people who opened it.
+- An employer cannot delete a question under their job (they can answer it). The person who asked can delete their own question.
+- Verification is done on the command line only. There is no admin screen.
+
+## 5. The web app (in the browser)
 
 | Protection | Detail |
 |---|---|
-| Strict Content-Security-Policy | The production build has `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. So no script, picture, font or request from another website can load, even if something were injected. Checked in Chrome on 16 screens: **no violations** |
+| Strict Content-Security-Policy | The production build has `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. So no script, picture, font or request from another website can load, even if something were injected. Checked in Chrome on 16 screens: **no violations** |
 | No injected HTML | The code never uses `dangerouslySetInnerHTML`, `innerHTML` or `eval`. React escapes all text |
 | Pictures and videos | Only addresses that look exactly like `/uploads/<32 hex letters>.<webp\|jpg\|png\|mp4\|webm\|m4a\|ogg>` are shown. Anything else (another website, `javascript:`, `data:`) is ignored |
 | Links in stories | Only **https** links without a user name or password. The person sees the **full address and a warning** before opening. The link opens in a new tab with `rel="noopener noreferrer nofollow"`. The server checks the link again |
 | No tracking | `Referrer-Policy: no-referrer`. No analytics, no fonts or scripts from other websites (fonts are bundled) |
 | Public story warning | When a story is public, the screen says: never write phone, passport or bank numbers |
+| Phone links | An employer sees an applicant's phone as a `tel:` link that keeps **only digits and +**, so a strange text can never turn into another kind of link |
+| The CV on paper | The PDF file name is built from letters, marks and numbers only (no slash, dot, quote or tag). Whatever is typed in a CV box is shown as plain text, also on the paper copy |
+| Icons | Icons are inline SVG made at build time. No icon font and no request to another website (so the CSP above keeps working) |
 | Calls | **The call screens are a preview.** They never ask for the camera or the microphone and send nothing. Each screen says so, and an automatic test checks that `getUserMedia` is never called |
 | Keyboard and screen readers | Pop-ups trap the focus and close with Escape. Auto-advance of stories stops when the person prefers reduced motion. Decorative patterns are hidden from screen readers and from high-contrast mode |
 
 **Check it:** build and open the preview: `npm run build && npm run preview -w @banglarmokh/web`, then look at the page source: you will see the `Content-Security-Policy` meta tag. In the browser console there must be no "Refused to ..." messages.
 
-## 5. The server refuses unsafe settings
+## 6. The server refuses unsafe settings
 
 The API **will not start** in production if:
 
@@ -82,15 +115,15 @@ The API **will not start** in production if:
 
 **Check it:** `apps/api/test/config.test.ts`.
 
-## 6. Packages
+## 7. Packages
 
-- `npm audit` reports **0 known vulnerabilities** (checked on 2026-12-01). Run it again before each release, and turn on Dependabot or Renovate on GitHub.
+- `npm audit` reports **0 known vulnerabilities** (checked on 2026-12-03). Run it again before each release, and turn on Dependabot or Renovate on GitHub.
 - `package-lock.json` is committed. In CI and on the server use `npm ci`, not `npm install`, so you get exactly the tested versions.
 - **Install scripts are turned off** (`.npmrc` has `ignore-scripts=true`). A package can run any program on your computer while it is being installed (this is how several real npm attacks spread). With this line, a bad package cannot do that. The project needs none of these scripts: `better-sqlite3` and `sharp` come with ready-made files for Windows, macOS and Linux (x64 and arm64), so `npm install` never has to compile C++ code either. Commands you start yourself (`npm run dev`, `npm test`) still work as normal.
 - If your system is not on that list (for example an unusual Linux), build the SQLite engine yourself once: `npm rebuild better-sqlite3 --ignore-scripts=false` (needs a C++ compiler and Python).
 - Install only from the official npm registry. Check any new package before you add it (age, weekly downloads, who owns it, and whether it has install scripts).
 
-## 7. Server example (nginx)
+## 8. Server example (nginx)
 
 The web app and the API should look like **one website** to the browser. The proxy below serves the built web files and forwards `/v1` and `/uploads` to the API. That keeps the cookie on one domain (the safest setup) and lets you send the security headers as real HTTP headers, which is stronger than the meta tag (for example `frame-ancestors` only works as a header).
 
@@ -158,11 +191,13 @@ Copy this into an issue and tick it off.
 - [ ] The database user is not a superuser. `.env` is not in Git.
 - [ ] **Backups** of the database and of `UPLOAD_DIR` run every night, and a restore was tested.
 - [ ] `npm audit` is clean and `npm ci` is used for the build.
-- [ ] **Terms of Use and Privacy Policy** pages exist and are linked from the welcome screen. The privacy policy explains what you store (name, city, photo, posts, hashed phone number), why, for how long, and how to ask for deletion.
+- [ ] **Terms of Use and Privacy Policy** pages exist and are linked from the welcome screen. The privacy policy explains what you store (name, city, photo, posts, hashed phone number, and for jobs and services the CV, company and bookings), why, for how long, and how to ask for deletion. The terms say that asking a worker for money for a job, a contract or papers is forbidden.
 
 **Soon after launch**
-- [ ] Somebody reads the **reports** every day (there is no admin screen yet). Decide what happens to hidden posts and repeat offenders.
-- [ ] A job that **really deletes** accounts and their files after the waiting time you promise (GDPR).
+- [ ] Somebody reads the **reports** every day (there is no admin screen yet), **including reported jobs, services and marketplace chats**. Decide what happens to hidden listings and repeat offenders.
+- [ ] A written way to **verify a company** (who checks the official register, who runs `npm run staff:verify-company`, how a wrong check is removed). Never give the green check without looking at the company.
+- [ ] Before you turn on **payments**: use a real payment provider, grant a badge only from the provider's signed server message (never from the app), and keep the rule "a job is never sold".
+- [ ] A job that **really deletes** hidden posts, replies, stories and messages of deleted accounts after the waiting time you promise (GDPR).
 - [ ] Bangla and Portuguese texts are reviewed by native speakers, especially the safety texts.
 - [ ] Monitor errors and `429` answers. Alert on many failed logins.
 - [ ] Add 2-step safety for moderators and admins when the admin screen is built.

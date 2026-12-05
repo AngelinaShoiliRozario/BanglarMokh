@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { cities, districts, langs, mediaUrlRegex, reportReasons, storyColors, topics } from './constants.js';
 
-export { cities, districts, langs, mediaUrlRegex, reportReasons, storyColors, topics };
+/** Everything in constants.ts is also available from the main entry point. */
+export * from './constants.js';
 
 /** Every id in the system is a UUIDv7 string (made by the app, never by the database). */
 export const idSchema = z.uuid();

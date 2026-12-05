@@ -5,13 +5,18 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { authRoutes } from './modules/auth/routes.js';
+import { bookingRoutes } from './modules/bookings/routes.js';
 import { chatRoutes } from './modules/chats/routes.js';
+import { companyRoutes } from './modules/companies/routes.js';
+import { cvRoutes } from './modules/cv/routes.js';
 import { friendRoutes } from './modules/friends/routes.js';
 import { groupRoutes } from './modules/groups/routes.js';
 import { healthRoutes } from './modules/health/routes.js';
+import { jobRoutes } from './modules/jobs/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { postRoutes } from './modules/posts/routes.js';
 import { reportRoutes } from './modules/reports/routes.js';
+import { serviceRoutes } from './modules/services/routes.js';
 import { storyRoutes } from './modules/stories/routes.js';
 import { uploadRoutes } from './modules/uploads/routes.js';
 import { userRoutes } from './modules/users/routes.js';
@@ -98,6 +103,11 @@ export async function buildApp(deps: Deps, opts: { onRoute?: (route: RouteOption
       await v1.register(chatRoutes, { prefix: '/chats' });
       await v1.register(notificationRoutes, { prefix: '/notifications' });
       await v1.register(reportRoutes, { prefix: '/reports' });
+      await v1.register(jobRoutes, { prefix: '/jobs' });
+      await v1.register(companyRoutes, { prefix: '/companies' });
+      await v1.register(serviceRoutes, { prefix: '/services' });
+      await v1.register(bookingRoutes, { prefix: '/bookings' });
+      await v1.register(cvRoutes, { prefix: '/cv' });
       await v1.register(uploadRoutes, { prefix: '/uploads' });
     },
     { prefix: '/v1' },

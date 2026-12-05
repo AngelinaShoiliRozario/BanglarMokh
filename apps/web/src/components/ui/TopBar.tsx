@@ -20,16 +20,16 @@ interface TopBarProps {
 }
 
 /**
- * The white bar at the top of a normal screen (design): back button, title on the left, optional action on the right.
- * Screens that need another height or top padding pass it in className (the last class wins).
+ * The white bar at the top of a sub-screen (design): back button, bold title and a small green line on the left,
+ * optional action on the right. Screens that need another height pass it in className (the last class wins).
  */
 export function TopBar({ title, subtitle, fallback = '/', arrow = false, leading, right, line = true, className }: TopBarProps) {
   return (
-    <header className={cn('flex h-16 flex-none items-center gap-1.5 bg-white px-2 pt-2.5', line && 'border-b border-line', className)}>
+    <header className={cn('flex flex-none items-center gap-2 bg-white p-3', line && 'border-b border-slate-200', className)}>
       {leading ?? <BackButton fallback={fallback} arrow={arrow} />}
       <div className="flex min-w-0 flex-1 flex-col">
-        <h1 className="m-0 truncate text-[18px] font-extrabold leading-6">{title}</h1>
-        {subtitle && <span className="truncate text-[12px] font-semibold leading-4 text-muted">{subtitle}</span>}
+        <h1 className="m-0 truncate text-sm font-bold text-slate-900">{title}</h1>
+        {subtitle && <span className="truncate text-[11px] font-medium text-ptGreen-700">{subtitle}</span>}
       </div>
       {right}
     </header>
