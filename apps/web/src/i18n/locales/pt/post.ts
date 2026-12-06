@@ -16,7 +16,6 @@ export const post: Widen<typeof en> = {
   unlike: 'Retirar gosto',
   comment: 'Comentar',
   helpful: 'Útil',
-  community: 'Comunidade',
   save: 'Guardar',
   saved: 'Guardado',
   commentLabel: 'Escreva um comentário',

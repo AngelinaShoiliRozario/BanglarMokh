@@ -15,8 +15,8 @@ interface SheetProps {
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /**
- * A bottom sheet, drawn like the pop-ups of the design: dark veil, white card with 24px corners and 20px padding,
- * and a round close button at the top right. Keyboard friendly: Escape closes it, Tab stays inside it, and focus goes back
+ * A bottom sheet, drawn like the pop-ups of the design: dark veil, a white card that rises from the bottom with 28px top corners,
+ * a small grab handle and a round 44px close button at the top right. Keyboard friendly: Escape closes it, Tab stays inside it, and focus goes back
  * to the button that opened it. The screen behind it cannot be reached while it is open.
  */
 export function Sheet({ open, onClose, title, children }: SheetProps) {
@@ -63,23 +63,24 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
 
   if (!open || !root) return null;
   return createPortal(
-    <div className="bm-fade-in pointer-events-auto absolute inset-0 flex items-end justify-center bg-black/60 p-3" onClick={onClose}>
+    <div className="bm-fade-in pointer-events-auto absolute inset-0 flex items-end justify-center bg-night/55" onClick={onClose}>
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bm-sheet-in relative max-h-full w-full overflow-y-auto rounded-3xl bg-white p-5"
+        className="bm-sheet-in relative max-h-[92%] w-full overflow-y-auto rounded-t-[28px] bg-white px-5 pb-6 pt-3"
         onClick={(e) => e.stopPropagation()}
       >
+        <div aria-hidden="true" className="mx-auto mb-3.5 h-1 w-10 rounded-sm bg-line-2" />
         <button
           type="button"
           data-sheet-close=""
           aria-label={t('common.close')}
           onClick={onClose}
-          className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+          className="absolute right-4 top-[22px] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-lg text-slate-900 hover:bg-slate-200"
         >
-          <Fa name="xmark" />
+          <Fa name="xmark" strokeWidth={2.4} />
         </button>
         <h2 id={titleId} className="sr-only-label">
           {title}

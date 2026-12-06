@@ -56,9 +56,9 @@ describe('Screen', () => {
     expect(screen.getByText('Content')).toBeInTheDocument();
   });
 
-  it('draws no pattern by default: the screens of the design are flat', () => {
+  it('draws the faint light pattern by default, like the screens of the design', () => {
     const { container } = render(<Screen>Plain</Screen>);
-    expect(container.querySelector('svg')).toBeNull();
+    expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('draws no pattern when the tone is "none" (full-screen photos and video)', () => {

@@ -2,12 +2,12 @@ import type { Service } from '@banglarmokh/contracts';
 import { bookingSlots } from '@banglarmokh/contracts/constants';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FIELD_WHITE, Field } from '@/components/market/Field';
-import { Fa } from '@/components/ui/Fa';
+import { FIELD, Field } from '@/components/market/Field';
+import { Button } from '@/components/ui/Button';
+import { Note } from '@/components/ui/Note';
 import { Sheet } from '@/components/ui/Sheet';
 import { toast } from '@/components/ui/Toast';
 import { useBookService } from '@/lib/api/hooks/services';
-import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { bookableDay, MAX_BOOKING_DAYS_AHEAD } from '@/lib/marketplace';
 
@@ -53,22 +53,22 @@ function BookBody({ service, onClose }: { service: Service; onClose: () => void 
   };
 
   return (
-    <div className="space-y-3">
-      <div className="pr-10">
-        <span className="text-[10px] font-bold uppercase text-ptGreen-700">{t('services.book.tag')}</span>
-        <h2 className="m-0 text-base font-extrabold text-slate-900">{service.owner.name}</h2>
-        <p className="m-0 text-xs text-slate-500">
+    <div className="flex flex-col gap-4">
+      <div className="pr-12">
+        <span className="text-[11px] font-extrabold uppercase tracking-wide text-ptGreen-600">{t('services.book.tag')}</span>
+        <h2 className="m-0 text-[21px] font-extrabold leading-snug text-ink">{service.owner.name}</h2>
+        <p className="m-0 mt-0.5 text-[13px] leading-[18px] text-muted">
           {service.title} • {service.rate}
         </p>
       </div>
-      <form onSubmit={submit} className="space-y-3 text-xs">
-        <div className="grid grid-cols-2 gap-2">
+      <form onSubmit={submit} className="flex flex-col gap-3.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <Field label={t('services.book.day')}>
-            {(p) => <input {...p} type="date" required value={day} min={bookableDay(0)} max={bookableDay(MAX_BOOKING_DAYS_AHEAD)} onChange={(e) => setDay(e.target.value)} className={cn(FIELD_WHITE, 'bg-white')} />}
+            {(p) => <input {...p} type="date" required value={day} min={bookableDay(0)} max={bookableDay(MAX_BOOKING_DAYS_AHEAD)} onChange={(e) => setDay(e.target.value)} className={FIELD} />}
           </Field>
           <Field label={t('services.book.slot')}>
             {(p) => (
-              <select {...p} value={slot} onChange={(e) => setSlot(e.target.value as Slot)} className={FIELD_WHITE}>
+              <select {...p} value={slot} onChange={(e) => setSlot(e.target.value as Slot)} className={FIELD}>
                 {bookingSlots.map((s) => (
                   <option key={s} value={s}>
                     {t(`services.slots.${s}`)}
@@ -79,20 +79,12 @@ function BookBody({ service, onClose }: { service: Service; onClose: () => void 
           </Field>
         </div>
         <Field label={t('services.book.address')} hint={t('services.book.addressHint')} hideLabel>
-          {(p) => <input {...p} value={address} maxLength={120} required autoComplete="street-address" onChange={(e) => setAddress(e.target.value)} placeholder={t('services.book.addressPlaceholder')} className={cn(FIELD_WHITE, 'py-2.5')} />}
+          {(p) => <input {...p} value={address} maxLength={120} required autoComplete="street-address" onChange={(e) => setAddress(e.target.value)} placeholder={t('services.book.addressPlaceholder')} className={FIELD} />}
         </Field>
-        <p role="note" className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-semibold leading-snug text-amber-900">
-          <Fa name="triangle-exclamation" className="mt-0.5 flex-none text-amber-600" />
-          <span>{t('services.book.safe')}</span>
-        </p>
-        <button
-          type="submit"
-          disabled={!ready || book.isPending}
-          aria-busy={book.isPending || undefined}
-          className="w-full rounded-2xl bg-ptGreen-600 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-ptGreen-700 disabled:opacity-50"
-        >
+        <Note icon="triangle-exclamation">{t('services.book.safe')}</Note>
+        <Button type="submit" size="lg" full disabled={!ready} loading={book.isPending}>
           {t('services.book.submit')}
-        </button>
+        </Button>
       </form>
     </div>
   );

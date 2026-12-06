@@ -1,5 +1,4 @@
 import type { Friend, FriendRequest, Suggestion } from '@banglarmokh/contracts';
-import { MessageCircle, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -7,6 +6,7 @@ import { Screen } from '@/components/layout/Screen';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { FilterPills } from '@/components/ui/Chip';
+import { Fa } from '@/components/ui/Fa';
 import { IconButton, IconLink } from '@/components/ui/IconButton';
 import { EmptyState, ErrorState, Loading } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
@@ -43,11 +43,11 @@ export function Friends() {
 
   return (
     <Screen className="bg-white">
-      <header className="flex flex-none flex-col gap-2.5 border-b border-slate-100 p-3.5">
-        <div className="flex items-center gap-2">
-          <h1 className="m-0 flex-1 text-base font-extrabold text-slate-900">{t('friends.title')}</h1>
+      <header className="flex flex-none flex-col gap-3 px-4 pb-2.5 pt-3.5">
+        <div className="flex h-11 items-center gap-2">
+          <h1 className="m-0 flex-1 text-[28px] font-extrabold tracking-[-0.6px] text-ink">{t('friends.title')}</h1>
           <IconLink to="/search" label={t('friends.searchPeople')} tone="tile">
-            <Search size={16} strokeWidth={2.2} aria-hidden="true" />
+            <Fa name="magnifying-glass" strokeWidth={2.2} className="text-xl" />
           </IconLink>
         </div>
         <FilterPills
@@ -62,7 +62,7 @@ export function Friends() {
         />
       </header>
 
-      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3.5 [&>*]:flex-none">
+      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pb-4 pt-1 [&>*]:flex-none">
         {tab === 'requests' && <RequestsPanel />}
         {tab === 'suggestions' && <SuggestionsPanel />}
         {tab === 'all' && <FriendsPanel onFindPeople={() => setTab('suggestions')} />}
@@ -72,7 +72,7 @@ export function Friends() {
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return <h2 className="m-0 py-1 text-xs font-extrabold text-muted">{children}</h2>;
+  return <h2 className="m-0 py-1 text-[13px] font-extrabold text-muted">{children}</h2>;
 }
 
 /* ---------- requests ---------- */
@@ -147,38 +147,38 @@ function RequestRow({
     .join(' · ');
 
   return (
-    <li className="flex gap-3 rounded-2xl bg-field p-3">
+    <li className="flex gap-3 rounded-[18px] bg-field p-3">
       <Link to={paths.profile(user.id)} className="flex-none" aria-label={user.name}>
         <Avatar user={user} size={60} />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-col gap-0.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <Link to={paths.profile(user.id)} className="min-w-0 truncate text-sm font-extrabold">
-            {user.name}
-          </Link>
-          <span className="flex-none text-[11px] text-muted-2">{relativeTime(request.createdAt, t, i18n.language)}</span>
-        </div>
-        {meta && <div className="truncate text-xs text-muted">{meta}</div>}
+          <div className="flex items-baseline justify-between gap-2">
+            <Link to={paths.profile(user.id)} className="min-w-0 truncate text-[15px] font-extrabold">
+              {user.name}
+            </Link>
+            <span className="flex-none text-xs text-muted-2">{relativeTime(request.createdAt, t, i18n.language)}</span>
+          </div>
+          {meta && <div className="truncate text-[13px] text-muted">{meta}</div>}
         </div>
 
         {status === undefined && (
           <div className="flex gap-2">
-            <Button size="sm" className="flex-1 font-extrabold" disabled={busy} aria-label={t('friends.confirmLabel', { name: user.name })} onClick={onConfirm}>
+            <Button size="sm" className="flex-1 text-sm font-extrabold" disabled={busy} aria-label={t('friends.confirmLabel', { name: user.name })} onClick={onConfirm}>
               {t('friends.confirm')}
             </Button>
-            <Button variant="soft" size="sm" className="flex-1 bg-line font-extrabold" disabled={busy} aria-label={t('friends.deleteLabel', { name: user.name })} onClick={onDelete}>
+            <Button variant="soft" size="sm" className="flex-1 bg-line text-sm font-extrabold" disabled={busy} aria-label={t('friends.deleteLabel', { name: user.name })} onClick={onDelete}>
               {t('friends.delete')}
             </Button>
           </div>
         )}
         {status === 'ok' && (
           <div role="status" className="flex items-center justify-between gap-3">
-            <span className="text-xs font-bold text-brand">{t('friends.nowFriends')}</span>
+            <span className="text-[13px] font-bold text-brand">{t('friends.nowFriends')}</span>
             <Button
               variant="soft"
               size="sm"
-              className="bg-brand-tint font-extrabold text-brand"
+              className="bg-brand-tint px-4 text-sm font-extrabold text-brand"
               loading={open.isPending}
               aria-label={t('friends.messageLabel', { name: user.name })}
               onClick={() => open.mutate(user.id, { onSuccess: (chat) => navigate(paths.chat(chat.id)), onError: (e) => toast.error(errorText(e)) })}
@@ -188,7 +188,7 @@ function RequestRow({
           </div>
         )}
         {status === 'no' && (
-          <p role="status" className="m-0 text-xs font-bold text-muted-2">
+          <p role="status" className="m-0 text-[13px] font-bold text-muted-2">
             {t('friends.removed')}
           </p>
         )}
@@ -280,16 +280,16 @@ function SuggestionsPanel() {
           const meta = [districtLabel(t, s.district), s.mutualCount > 0 ? t('friends.meta.mutual', { count: s.mutualCount }) : ''].filter(Boolean).join(' · ');
           const requested = mark.state === 'requested';
           return (
-            <li key={s.user.id} className="flex flex-col items-center gap-2 rounded-2xl border border-line px-3 py-3.5 text-center">
+            <li key={s.user.id} className="flex flex-col items-center gap-2 rounded-[18px] border border-line px-3 py-3.5 text-center">
               <Link to={paths.profile(s.user.id)} aria-label={s.user.name}>
                 <Avatar user={s.user} size={64} />
               </Link>
-              <Link to={paths.profile(s.user.id)} className="w-full truncate text-xs font-extrabold">
+              <Link to={paths.profile(s.user.id)} className="w-full truncate text-sm font-extrabold">
                 {s.user.name}
               </Link>
-              <span className="min-h-8 text-[11px] leading-4 text-muted">{meta}</span>
+              <span className="min-h-8 text-xs leading-4 text-muted">{meta}</span>
               {mark.state === 'friends' ? (
-                <span className="flex h-10 w-full items-center justify-center rounded-xl bg-brand-tint text-xs font-extrabold text-brand">{t('friends.friendsNow')}</span>
+                <span className="flex h-10 w-full items-center justify-center rounded-xl bg-brand-tint text-[13px] font-extrabold text-brand">{t('friends.friendsNow')}</span>
               ) : (
                 <Button
                   size="sm"
@@ -359,8 +359,8 @@ function FriendRow({ friend }: { friend: Friend }) {
       <Link to={paths.profile(user.id)} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar user={user} size={52} online={friend.online} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm font-bold">{user.name}</span>
-          {meta && <span className={cn('truncate text-xs', friend.online ? 'font-semibold text-brand' : 'text-muted')}>{meta}</span>}
+          <span className="truncate text-[15px] font-bold">{user.name}</span>
+          {meta && <span className={cn('truncate text-[13px]', friend.online ? 'font-semibold text-brand' : 'text-muted')}>{meta}</span>}
         </span>
       </Link>
       <IconButton
@@ -369,8 +369,11 @@ function FriendRow({ friend }: { friend: Friend }) {
         disabled={open.isPending}
         onClick={() => open.mutate(user.id, { onSuccess: (chat) => navigate(paths.chat(chat.id)), onError: (e) => toast.error(errorText(e)) })}
       >
-        <MessageCircle size={19} strokeWidth={2.2} aria-hidden="true" />
+        <Fa name="message-circle" strokeWidth={2.2} className="text-[19px]" />
       </IconButton>
+      <IconLink to={paths.call.video(user.id)} label={t('friends.videoLabel', { name: user.name })} tone="tile">
+        <Fa name="video" strokeWidth={2.1} className="text-xl" />
+      </IconLink>
     </li>
   );
 }

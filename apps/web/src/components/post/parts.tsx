@@ -44,10 +44,35 @@ export function PostAuthorRow({ post, trailing, flush = false }: { post: Post; t
   );
 }
 
-/** "Ask for help" (blue), the topic (grey) and "Solved" (green). Nothing is drawn for a normal post. */
-export function PostBadges({ post, flush = false }: { post: Post; flush?: boolean }) {
+/**
+ * "Ask for help" (blue), the topic (grey) and "Solved" (green). Nothing is drawn for a normal post.
+ * On the feed (`feed`) the chips follow the home design: a solved question shows "Solved" first and no "Ask for help".
+ */
+export function PostBadges({ post, flush = false, feed = false }: { post: Post; flush?: boolean; /** The look of the home feed. */ feed?: boolean }) {
   const { t } = useTranslation();
   const isHelp = post.kind === 'help';
+  const topic = post.topic ? t(`common.topics.${post.topic}`) : null;
+  if (feed) {
+    const ask = isHelp && !post.solved;
+    if (!ask && !post.solved && !topic) return null;
+    return (
+      <div className="flex flex-wrap gap-1.5 px-3.5 pb-2.5">
+        {post.solved && (
+          <span className="flex h-7 items-center gap-[5px] rounded-chip bg-brand px-2.5 text-[12px] font-extrabold text-white">
+            <Check size={14} strokeWidth={3} aria-hidden="true" />
+            {t('post.solved')}
+          </span>
+        )}
+        {ask && (
+          <span className="flex h-7 items-center gap-[5px] rounded-chip bg-tone-4-bg px-2.5 text-[12px] font-extrabold text-tone-4-fg">
+            <CircleHelp size={14} strokeWidth={2.4} aria-hidden="true" />
+            {t('post.askBadge')}
+          </span>
+        )}
+        {topic && <span className="flex h-7 items-center rounded-chip bg-page px-2.5 text-[12px] font-bold text-muted">{topic}</span>}
+      </div>
+    );
+  }
   if (!isHelp && !post.solved) return null;
   return (
     <div className={flush ? 'mt-3 flex flex-wrap gap-1.5' : 'flex flex-wrap gap-1.5 px-3.5 pb-2.5'}>
@@ -57,7 +82,7 @@ export function PostBadges({ post, flush = false }: { post: Post; flush?: boolea
           {t('post.askBadge')}
         </span>
       )}
-      {post.topic && <span className="flex h-7 items-center rounded-chip bg-page px-2.5 text-[12px] font-bold text-muted">{t(`common.topics.${post.topic}`)}</span>}
+      {topic && <span className="flex h-7 items-center rounded-chip bg-page px-2.5 text-[12px] font-bold text-muted">{topic}</span>}
       {post.solved && (
         <span className="flex h-7 items-center gap-[5px] rounded-chip bg-brand px-2.5 text-[12px] font-extrabold text-white">
           <Check size={14} strokeWidth={3} aria-hidden="true" />

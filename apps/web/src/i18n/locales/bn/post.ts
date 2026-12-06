@@ -16,7 +16,6 @@ export const post: Widen<typeof en> = {
   unlike: 'লাইক সরান',
   comment: 'মন্তব্য',
   helpful: 'সহায়ক',
-  community: 'কমিউনিটি',
   save: 'সংরক্ষণ',
   saved: 'সংরক্ষিত',
   commentLabel: 'মন্তব্য লিখুন',

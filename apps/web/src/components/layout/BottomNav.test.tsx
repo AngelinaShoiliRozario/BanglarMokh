@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { meApi } from '@/lib/api/endpoints';
 import { countersKey } from '@/lib/api/hooks/counters';
+import { paths } from '@/lib/paths';
 import { loginAsMe, renderApp } from '@/test-utils';
 import { BottomNav } from './BottomNav';
 
@@ -27,22 +28,36 @@ beforeEach(() => {
 });
 
 describe('Bottom bar', () => {
-  it('has the five tabs of the design, in order: Home, Jobs, Services, Chat, CV/Profile', async () => {
+  it('has the five buttons of the design, in order: Home, Groups, Post, Chat, Friends', async () => {
     await show();
     const nav = screen.getByRole('navigation', { name: 'Main menu' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((a) => a.textContent)).toEqual(['Home', 'Jobs', 'Services', 'Chat', 'CV/Profile']);
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/', '/jobs', '/services', '/chats', '/profile']);
+    expect(links.map((a) => a.textContent)).toEqual(['Home', 'Groups', 'Post', 'Chat', 'Friends']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([paths.home, paths.groups, paths.newPost(), paths.chats, paths.friends]);
   });
 
-  it('marks the tab of the page you are on, and only that one', async () => {
-    await show({}, '/jobs');
-    expect(screen.getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page');
-    for (const other of ['Home', 'Services', 'Chat', 'CV/Profile']) expect(screen.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
+  it('the big green button starts a new post, and says so in words', async () => {
+    await show();
+    expect(screen.getByRole('link', { name: 'Add post' })).toHaveAttribute('href', paths.newPost());
   });
 
-  it('Home is not marked on other pages, but a page inside a tab keeps its tab marked', async () => {
-    await show({}, '/chats/chat-0000001');
+  it('marks the button of the page you are on, and only that one', async () => {
+    await show({}, '/groups');
+    expect(screen.getByRole('link', { name: 'Groups' })).toHaveAttribute('aria-current', 'page');
+    for (const other of ['Home', 'Chat', 'Friends']) expect(screen.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Add post' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('Home stays marked on Jobs, Services and the company portal, because they are tabs of the home screen', async () => {
+    for (const route of [paths.home, paths.jobs, paths.services, paths.company]) {
+      const view = await show({}, route);
+      expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+      view.unmount();
+    }
+  });
+
+  it('Home is not marked on other pages, but a page inside a button keeps that button marked', async () => {
+    await show({}, paths.chat('chat-0000001'));
     expect(screen.getByRole('link', { name: 'Chat' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
   });
@@ -51,10 +66,10 @@ describe('Bottom bar', () => {
     const { container } = await show();
     expect(container.querySelectorAll('.bg-ptRed-500')).toHaveLength(0);
     expect(screen.getByRole('link', { name: 'Chat' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Jobs' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Friends' })).toBeInTheDocument();
   });
 
-  it('puts the number of unread chats on the Chat tab, and says it in words for screen readers', async () => {
+  it('puts the number of unread chats on the Chat button, and says it in words for screen readers', async () => {
     await show({ chats: 3 });
     const chat = screen.getByRole('link', { name: 'Chat, 3 unread' });
     expect(chat).toHaveTextContent('3');
@@ -67,16 +82,23 @@ describe('Bottom bar', () => {
     expect(chat).not.toHaveTextContent('12');
   });
 
-  it('shows a small dot on Jobs and on Services when something is new there', async () => {
-    const { container } = await show({ jobs: 2, services: 1 });
-    expect(screen.getByRole('link', { name: 'Jobs, something new' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Services, something new' })).toBeInTheDocument();
+  it('shows a small dot on Friends when there are new friend requests, and says it in words', async () => {
+    const { container } = await show({ friendRequests: 2 });
+    expect(screen.getByRole('link', { name: 'Friends, new requests' })).toHaveAttribute('href', paths.friends);
     // A dot has no number inside.
-    expect(container.querySelectorAll('span.bg-ptRed-500')).toHaveLength(2);
+    const dots = container.querySelectorAll('span.bg-ptRed-500');
+    expect(dots).toHaveLength(1);
+    expect(dots[0]).toBeEmptyDOMElement();
   });
 
-  it('a news dot never hides the real name of the tab: the plain name is still part of the label', async () => {
-    await show({ jobs: 1 });
-    expect(screen.getByRole('link', { name: /^Jobs/ })).toHaveAttribute('href', '/jobs');
+  it('a news dot never hides the real name of the button: the plain name is still part of the label', async () => {
+    await show({ friendRequests: 1 });
+    expect(screen.getByRole('link', { name: /^Friends/ })).toHaveAttribute('href', paths.friends);
+  });
+
+  it('Jobs and Services are not in the bar any more (they are tabs at the top of the home screen)', async () => {
+    await show({ jobs: 3, services: 2 });
+    expect(screen.queryByRole('link', { name: /^Jobs/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Services/ })).not.toBeInTheDocument();
   });
 });

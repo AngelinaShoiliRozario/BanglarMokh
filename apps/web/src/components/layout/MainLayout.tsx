@@ -1,47 +1,57 @@
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Fa } from '@/components/ui/Fa';
-import { cn } from '@/lib/cn';
+import { Segmented } from '@/components/ui/Chip';
 import { paths } from '@/lib/paths';
-import { AppHeader } from './AppHeader';
 import { BottomNav } from './BottomNav';
+import { HomeHeader } from './HomeHeader';
 
-/** The thin dark strip at the top: switch between the person's own view and the company (employer) portal. */
-function RoleStrip({ company }: { company: boolean }) {
+/**
+ * Jobs, Services and the company portal share one more thing: the switch between the person's own view and the
+ * company (employer) portal. It sits right under the header, so the home feed keeps the clean look of the design.
+ */
+function ModeSwitch({ company }: { company: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const pill = (on: boolean) => cn('rounded-full px-2.5 py-0.5 transition', on ? 'bg-ptGreen-600 font-bold text-white' : 'font-semibold text-slate-300 hover:text-white');
   return (
-    <div className="relative z-40 flex flex-none items-center justify-between bg-slate-900 px-3 py-1.5 text-[11px] text-white">
-      <span className="flex items-center gap-1 font-medium text-slate-400">
-        <Fa name="layer-group" className="text-emerald-400" /> {t('shell.mode.label')}
-      </span>
-      <div role="group" aria-label={t('shell.mode.group')} className="flex items-center rounded-full bg-slate-800 p-0.5">
-        <button type="button" aria-pressed={!company} onClick={() => navigate(paths.home)} className={pill(!company)}>
-          <span aria-hidden="true">👤 </span>
-          {t('shell.mode.worker')}
-        </button>
-        <button type="button" aria-pressed={company} onClick={() => navigate(paths.company)} className={pill(company)}>
-          <span aria-hidden="true">🏢 </span>
-          {t('shell.mode.company')}
-        </button>
-      </div>
+    <div className="relative z-20 flex-none border-b border-line bg-white px-4 pb-2.5 pt-1.5">
+      <Segmented
+        label={t('shell.mode.group')}
+        value={company ? 'company' : 'worker'}
+        onChange={(id) => navigate(id === 'company' ? paths.company : paths.jobs)}
+        options={[
+          { id: 'worker', label: t('shell.mode.worker'), icon: 'user' },
+          { id: 'company', label: t('shell.mode.company'), icon: 'building' },
+        ]}
+      />
     </div>
   );
 }
 
 /**
- * Layout of the main screens (Home, Jobs, Services, Chat, CV/Profile, and the company portal):
- * the mode strip and the white header on top, the screen in the middle, the five-button bar at the bottom.
- * The company portal has no bottom bar, like the design.
+ * Layout of the home screen (feed, Jobs, Services and the company portal): the header with its three tabs on top,
+ * the screen in the middle. The feed is the plain home; Jobs, Services and the company portal also get the mode switch.
  */
+export function HomeLayout() {
+  const { pathname } = useLocation();
+  const company = pathname === paths.company;
+  const feed = pathname === paths.home;
+  return (
+    <>
+      <HomeHeader />
+      {!feed && <ModeSwitch company={company} />}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <Outlet />
+      </div>
+    </>
+  );
+}
+
+/** Layout of the main screens: the screen fills the space, the five-button bar sits at the bottom (the company portal has none). */
 export function MainLayout() {
   const { pathname } = useLocation();
   const company = pathname === paths.company;
   return (
     <>
-      <RoleStrip company={company} />
-      <AppHeader />
       <div className="flex min-h-0 flex-1 flex-col">
         <Outlet />
       </div>

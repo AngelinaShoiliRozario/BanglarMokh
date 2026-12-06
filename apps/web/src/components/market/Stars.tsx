@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 export function Stars({ value, className }: { value: number; className?: string }) {
   const filled = Math.round(value);
   return (
-    <span aria-hidden="true" className={cn('inline-flex gap-0.5 text-[11px]', className)}>
+    <span aria-hidden="true" className={cn('inline-flex gap-0.5 text-sm', className)}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Fa key={n} name="star" className={n <= filled ? 'text-amber-500' : 'text-slate-300'} />
       ))}
@@ -24,7 +24,7 @@ interface StarPickerProps {
 export function StarPicker({ onPick, busy = false }: StarPickerProps) {
   const { t } = useTranslation();
   return (
-    <div role="group" aria-label={t('bookings.rate.title')} className="flex gap-1">
+    <div role="group" aria-label={t('bookings.rate.title')} className="flex gap-1.5">
       {[1, 2, 3, 4, 5].map((n) => (
         <button
           key={n}
@@ -32,7 +32,7 @@ export function StarPicker({ onPick, busy = false }: StarPickerProps) {
           disabled={busy}
           aria-label={t('bookings.rate.star', { count: n })}
           onClick={() => onPick(n)}
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-lg text-amber-500 transition active:scale-90 disabled:opacity-50"
+          className="flex h-11 w-11 items-center justify-center rounded-xl bg-note text-xl text-amber-500 transition active:scale-90 disabled:opacity-50"
         >
           <Fa name="star" />
         </button>

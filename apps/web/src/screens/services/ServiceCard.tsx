@@ -1,10 +1,12 @@
 import type { Service } from '@banglarmokh/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { Fa } from '@/components/ui/Fa';
+import { IconLink } from '@/components/ui/IconButton';
 import { toast } from '@/components/ui/Toast';
 import { useContactService, useDeleteService, useUpdateService } from '@/lib/api/hooks/services';
 import { cn } from '@/lib/cn';
@@ -16,7 +18,7 @@ interface ServiceCardProps {
   onBook: (service: Service) => void;
 }
 
-/** One service provider, drawn like the design. Your own services show "Pause" and "Delete" instead of "Book". */
+/** One service provider. Your own services show "Pause" and "Delete" instead of "Book". */
 export function ServiceCard({ service: s, onBook }: ServiceCardProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -49,22 +51,22 @@ export function ServiceCard({ service: s, onBook }: ServiceCardProps) {
     });
 
   return (
-    <article className={cn('space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs', paused && 'bg-slate-50')}>
+    <article className={cn('flex flex-col gap-3 rounded-[20px] bg-white p-4', paused && 'bg-field')}>
       <div className="flex items-start gap-3">
-        <Avatar user={s.owner} size={56} shape="square" className="rounded-2xl border border-slate-200" />
+        <Avatar user={s.owner} size={56} shape="square" className="rounded-2xl" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-1">
-            <h2 className="m-0 truncate text-sm font-extrabold text-slate-900">{s.owner.name}</h2>
-            <span className="shrink-0 rounded-lg bg-red-50 px-2 py-0.5 text-xs font-extrabold text-ptRed-600">{s.rate}</span>
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="m-0 truncate text-[17px] font-extrabold leading-snug text-ink">{s.owner.name}</h2>
+            <span className="flex-none rounded-lg bg-ptRed-50 px-2 py-1 text-[13px] font-extrabold text-ptRed-600">{s.rate}</span>
           </div>
-          <p className="m-0 mt-0.5 text-xs font-bold text-ptGreen-700">{s.title}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
+          <p className="m-0 text-sm font-bold text-ptGreen-600">{s.title}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
             {s.rating !== null ? (
-              <span className="font-bold text-amber-700">
-                <Fa name="star" className="text-amber-500" /> {t('services.card.rating', { rating: s.rating.toFixed(1), count: s.ratingCount })}
+              <span className="font-bold text-note-ink">
+                <Fa name="star" strokeWidth={2} className="text-amber-500" /> {t('services.card.rating', { rating: s.rating.toFixed(1), count: s.ratingCount })}
               </span>
             ) : (
-              <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">{t('services.card.newProvider')}</span>
+              <span className="flex h-5 items-center rounded-md bg-tone-4-bg px-1.5 text-[11px] font-extrabold text-tone-4-fg">{t('services.card.newProvider')}</span>
             )}
             {s.completedCount > 0 && <span>• {t('services.card.done', { count: s.completedCount })}</span>}
             <span>• {s.area}</span>
@@ -72,49 +74,48 @@ export function ServiceCard({ service: s, onBook }: ServiceCardProps) {
         </div>
       </div>
 
-      {s.bio && <p className="m-0 text-xs leading-relaxed text-slate-600">{s.bio}</p>}
+      {s.bio && <p className="m-0 text-sm leading-[21px] text-slate-700">{s.bio}</p>}
 
       {s.viewer.isOwner ? (
-        <div className="space-y-2 pt-1">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
-            <Fa name="user" />
+        <div className="flex flex-col gap-2.5">
+          <p className="m-0 flex items-center gap-1.5 text-[13px] font-bold text-muted">
+            <Fa name="user" strokeWidth={2.2} className="text-base" />
             {t('services.card.yours')}
-            {paused && <span className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">{t('services.card.paused')}</span>}
+            {paused && <span className="rounded-md bg-tone-0-bg px-1.5 py-0.5 text-[11px] font-extrabold text-tone-0-fg">{t('services.card.paused')}</span>}
           </p>
-          {paused && <p className="text-[11px] leading-snug text-slate-500">{t('services.card.pausedNote')}</p>}
+          {paused && <p className="m-0 text-[13px] leading-[19px] text-muted-2">{t('services.card.pausedNote')}</p>}
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={togglePause} disabled={update.isPending} className="rounded-xl bg-slate-100 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-200 disabled:opacity-50">
+            <Button variant="soft" disabled={update.isPending} onClick={togglePause}>
               {paused ? t('services.card.resume') : t('services.card.pause')}
-            </button>
-            <button type="button" onClick={() => setConfirming(true)} className="rounded-xl bg-red-50 py-2 text-xs font-bold text-ptRed-600 transition hover:bg-red-100">
+            </Button>
+            <Button variant="soft" className="bg-ptRed-50 text-ptRed-600 hover:bg-red-100" onClick={() => setConfirming(true)}>
               {t('services.card.remove')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-[1fr_1fr_auto] gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => onBook(s)}
+        <div className="flex items-stretch gap-2">
+          <Button
+            className="min-w-0 flex-1 px-3"
+            icon={<Fa name="calendar-check" strokeWidth={2.2} className="text-base" />}
             aria-label={t('services.card.bookLabel', { name: s.owner.name, title: s.title })}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-ptGreen-600 py-2 text-xs font-bold text-white transition hover:bg-ptGreen-700"
+            onClick={() => onBook(s)}
           >
-            <Fa name="calendar-check" />
             {t('services.card.book')}
-          </button>
-          <button
-            type="button"
-            onClick={message}
+          </Button>
+          <Button
+            variant="soft"
+            className="min-w-0 flex-1 px-3"
+            icon={<Fa name="comment-dots" strokeWidth={2.2} className="text-base text-ptGreen-600" />}
             disabled={contact.isPending}
             aria-label={t('services.card.messageLabel', { name: s.owner.name, title: s.title })}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-200 disabled:opacity-50"
+            onClick={message}
           >
-            <Fa name="comment-dots" className="text-ptGreen-600" />
             {t('services.card.message')}
-          </button>
-          <Link to={paths.report('service', s.id)} aria-label={t('services.card.report')} className="flex items-center rounded-xl border border-slate-200 px-3 text-slate-500 hover:bg-slate-50 hover:text-ptRed-600">
-            <Fa name="flag" className="text-sm" />
-          </Link>
+          </Button>
+          <IconLink tone="tile" to={paths.report('service', s.id)} label={t('services.card.report')} className="rounded-xl text-xl text-muted hover:text-ptRed-600">
+            <Fa name="flag" strokeWidth={2.2} />
+          </IconLink>
         </div>
       )}
 

@@ -1,8 +1,10 @@
 import type { Job } from '@banglarmokh/contracts';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
+import { Button } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
+import { IconButton, IconLink } from '@/components/ui/IconButton';
 import { toast } from '@/components/ui/Toast';
 import { useContactJob } from '@/lib/api/hooks/jobs';
 import { errorText } from '@/lib/error-text';
@@ -16,7 +18,10 @@ interface JobCardProps {
   onApply: (job: Job) => void;
 }
 
-/** One job, drawn like the design: company, title, place, pay, perks, then "1-Tap Apply", questions and message. */
+/** The small square buttons at the end of a card (Message, Report): 44px, warm grey, like the square buttons of the Profile screen. */
+const SQUARE = 'rounded-xl text-xl';
+
+/** One job: company, title, place, pay, perks, then "1-Tap Apply", questions and message. */
 export function JobCard({ job, onApply }: JobCardProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -39,97 +44,98 @@ export function JobCard({ job, onApply }: JobCardProps) {
     });
   };
 
+  /** The "Q&A (n)" button. It opens the public questions of the job. */
+  const questions = (className: string) => (
+    <Button
+      variant="soft"
+      className={`px-3.5 ${className}`}
+      aria-expanded={open}
+      aria-controls={open ? panelId : undefined}
+      aria-label={`${t('jobs.card.qa', { count: job.questionCount })} – ${job.title}`}
+      onClick={() => setOpen((v) => !v)}
+    >
+      {t('jobs.card.qa', { count: job.questionCount })}
+    </Button>
+  );
+
   return (
-    <article className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-      <div className="flex items-start justify-between gap-2">
+    <article className="flex flex-col gap-3 rounded-[20px] bg-white p-4">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-xs font-bold text-ptGreen-700">{job.company.name}</span>
+            <span className="truncate text-[13px] font-extrabold text-ptGreen-600">{job.company.name}</span>
             {job.company.verified && (
               <>
-                <Fa name="circle-check" className="flex-none text-xs text-ptGreen-600" />
+                <Fa name="circle-check" strokeWidth={2.2} className="flex-none text-[15px] text-ptGreen-600" />
                 <span className="sr-only-label">{t('jobs.card.verified')}</span>
               </>
             )}
-            <span className="flex-none rounded-sm bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
+            <span className="flex h-5 flex-none items-center rounded-md bg-tone-4-bg px-1.5 text-[11px] font-extrabold text-tone-4-fg">
               {isFresh(job.createdAt) ? t('jobs.card.badgeNew') : t('jobs.card.badgeOpen')}
             </span>
           </div>
-          <h2 className="m-0 mt-0.5 text-base font-extrabold text-slate-900">{job.title}</h2>
-          <p className="m-0 mt-0.5 text-xs text-slate-500">
-            <Fa name="location-dot" className="mr-1 text-ptRed-500" />
+          <h2 className="m-0 mt-1 text-[17px] font-extrabold leading-snug text-ink">{job.title}</h2>
+          <p className="m-0 mt-1 text-[13px] leading-[18px] text-muted">
+            <Fa name="location-dot" strokeWidth={2.2} className="mr-1 text-ptRed-600" />
             {t('jobs.card.where', { place, when: relativeTime(job.createdAt, t, i18n.language) })}
           </p>
         </div>
-        <span className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-ptGreen-700">{job.salary}</span>
+        <span className="flex-none rounded-xl bg-brand-tint px-2.5 py-1.5 text-[13px] font-extrabold text-ptGreen-600">{job.salary}</span>
       </div>
 
       {(perks.length > 0 || job.language) && (
         <div className="flex flex-wrap gap-1.5">
           {perks.map((perk) => (
-            <span key={perk} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-              <span aria-hidden="true">✓ </span>
+            <span key={perk} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+              <Fa name="check" strokeWidth={2.6} className="flex-none text-[13px] text-ptGreen-600" />
               {perk}
             </span>
           ))}
           {job.language && (
-            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-              <span aria-hidden="true">🗣️ </span>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-tone-0-bg px-2.5 py-1 text-xs font-bold text-tone-0-fg">
+              <Fa name="language" strokeWidth={2.2} className="flex-none text-[13px]" />
               {job.language}
             </span>
           )}
         </div>
       )}
 
-      <div className="flex items-stretch gap-2 pt-1">
-        {job.viewer.isOwner ? (
-          <span className="flex flex-1 items-center justify-center rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-500">{t('jobs.card.yourJob')}</span>
-        ) : job.viewer.applied ? (
-          <span className="flex flex-1 cursor-default items-center justify-center gap-1.5 rounded-xl bg-emerald-100 py-2.5 text-xs font-bold text-ptGreen-700">
-            <Fa name="check-double" />
-            {status && status !== 'new' ? t(`jobs.status.${status}`) : t('jobs.card.applied')}
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onApply(job)}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ptGreen-600 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-ptGreen-700 active:scale-[0.98]"
-          >
-            <Fa name="paper-plane" />
-            {t('jobs.card.apply')}
-          </button>
-        )}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
-          aria-label={`${t('jobs.card.qa', { count: job.questionCount })} – ${job.title}`}
-          onClick={() => setOpen((v) => !v)}
-          className="rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-        >
-          {t('jobs.card.qa', { count: job.questionCount })}
-        </button>
-        {!job.viewer.isOwner && (
-          <>
-            <button
-              type="button"
-              onClick={message}
+      {job.viewer.isOwner ? (
+        <div className="flex items-center gap-2">
+          <span className="flex h-11 flex-1 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-muted">{t('jobs.card.yourJob')}</span>
+          {questions('flex-none')}
+        </div>
+      ) : (
+        // Two rows, so a long label (Bangla, Portuguese) never gets cut on a narrow phone: the main action has the whole width,
+        // then the questions button and the two small buttons.
+        <div className="flex flex-col gap-2">
+          {job.viewer.applied ? (
+            <span className="flex h-11 w-full cursor-default items-center justify-center gap-1.5 rounded-xl bg-brand-tint text-sm font-extrabold text-ptGreen-600">
+              <Fa name="check-double" strokeWidth={2.2} className="text-base" />
+              {status && status !== 'new' ? t(`jobs.status.${status}`) : t('jobs.card.applied')}
+            </span>
+          ) : (
+            <Button full icon={<Fa name="paper-plane" strokeWidth={2.2} className="text-base" />} onClick={() => onApply(job)}>
+              {t('jobs.card.apply')}
+            </Button>
+          )}
+          <div className="flex items-center gap-2">
+            {questions('min-w-0 flex-1')}
+            <IconButton
+              tone="tile"
+              label={t('jobs.card.messageLabel', { company: job.company.name, title: job.title })}
               disabled={contact.isPending}
-              aria-label={t('jobs.card.messageLabel', { company: job.company.name, title: job.title })}
-              className="rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-ptGreen-700 hover:bg-emerald-50 disabled:opacity-50"
+              onClick={message}
+              className={`${SQUARE} text-ptGreen-600 disabled:opacity-50`}
             >
-              <Fa name="comment-dots" className="text-sm" />
-            </button>
-            <Link
-              to={paths.report('job', job.id)}
-              aria-label={t('jobs.card.report')}
-              className="flex items-center rounded-xl border border-slate-200 px-2.5 text-xs text-slate-500 hover:bg-slate-50 hover:text-ptRed-600"
-            >
-              <Fa name="flag" className="text-sm" />
-            </Link>
-          </>
-        )}
-      </div>
+              <Fa name="comment-dots" strokeWidth={2.2} />
+            </IconButton>
+            <IconLink tone="tile" to={paths.report('job', job.id)} label={t('jobs.card.report')} className={`${SQUARE} text-muted hover:text-ptRed-600`}>
+              <Fa name="flag" strokeWidth={2.2} />
+            </IconLink>
+          </div>
+        </div>
+      )}
 
       {open && <JobQuestions job={job} id={panelId} owner={job.viewer.isOwner} />}
     </article>

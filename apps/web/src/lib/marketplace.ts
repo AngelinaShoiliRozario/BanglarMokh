@@ -1,26 +1,7 @@
 import type { JobCategory, ServiceCategory } from '@banglarmokh/contracts';
 import type { SolidIcon } from '@/components/ui/Fa';
 
-/**
- * Small pictures for the job and service groups. The design shows an emoji on the filter chips and the
- * words next to it. The emoji is only decoration, so screens hide it from screen readers.
- */
-export const JOB_EMOJI: Record<JobCategory, string> = {
-  agriculture: '🌱',
-  restaurant: '🍳',
-  construction: '🏗️',
-  delivery: '🛵',
-};
-
-export const SERVICE_EMOJI: Record<ServiceCategory, string> = {
-  electrician: '⚡',
-  plumber: '🔧',
-  laundry: '👕',
-  legal: '⚖️',
-  shifting: '🚚',
-};
-
-/** Icons for the places where a picture is easier to read than an emoji (the company form, empty states). */
+/** A small icon for each group of jobs and services (filter chips, cards, empty states). Icons are only decoration, so screens hide them from screen readers. */
 export const JOB_ICON: Record<JobCategory, SolidIcon> = {
   agriculture: 'wheat-awn',
   restaurant: 'utensils',

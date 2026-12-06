@@ -6,7 +6,9 @@ import { Link, useNavigate } from 'react-router';
 import { FriendPickList } from '@/components/friends/FriendPickList';
 import { Screen } from '@/components/layout/Screen';
 import { Avatar, GroupAvatar } from '@/components/ui/Avatar';
+import { FilterPills } from '@/components/ui/Chip';
 import { Fa } from '@/components/ui/Fa';
+import { IconButton, IconLink } from '@/components/ui/IconButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { Sheet } from '@/components/ui/Sheet';
 import { EmptyState, ErrorState, Loading } from '@/components/ui/States';
@@ -21,9 +23,6 @@ import { paths } from '@/lib/paths';
 import { firstName } from '@/lib/people';
 import { useSession } from '@/lib/session';
 import { useDebounced } from '@/lib/use-debounced';
-
-/** The small green pill buttons of the design ("Start Group Call" style). */
-const PILL = 'flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-ptGreen-700 transition hover:bg-emerald-100';
 
 const TABS: readonly ChatFilter[] = ['all', 'unread', 'groups'];
 
@@ -56,46 +55,27 @@ export function Chats() {
 
   return (
     <Screen className="bg-white">
-      <header className="flex-none space-y-2.5 border-b border-slate-100 p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="m-0 text-base font-extrabold text-slate-900">{t('chats.title')}</h1>
-          <div className="flex items-center gap-1.5">
-            <Link to={paths.newGroup} className={PILL}>
-              <Fa name="user-plus" className="text-ptGreen-600" />
-              {t('chats.actions.newGroup')}
-            </Link>
-            <button type="button" onClick={() => setCompose(true)} className={PILL}>
-              <Fa name="paper-plane" className="text-ptGreen-600" />
-              {t('chats.actions.newMessage')}
-            </button>
-          </div>
+      <header className="flex flex-none flex-col gap-3 px-4 pb-2 pt-3.5">
+        <div className="flex h-11 items-center gap-2">
+          <h1 className="m-0 flex-1 text-[28px] font-extrabold tracking-[-0.6px] text-ink">{t('chats.title')}</h1>
+          <IconLink to={paths.newGroup} tone="tile" label={t('chats.actions.newGroup')}>
+            <Fa name="user-plus" strokeWidth={2.1} className="text-[21px]" />
+          </IconLink>
+          <IconButton tone="brand" label={t('chats.actions.newMessage')} onClick={() => setCompose(true)}>
+            <Fa name="pen-to-square" strokeWidth={2.2} className="text-xl" />
+          </IconButton>
         </div>
-
         <SearchField value={q} onChange={setQ} label={t('chats.searchLabel')} placeholder={t('chats.search')} />
-
-        <div role="group" aria-label={t('chats.tabsLabel')} className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-xs font-bold">
-          {TABS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-              className={cn('rounded-lg py-1.5 transition', tab === id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500')}
-            >
-              {t(`chats.tabs.${id}`)}
-            </button>
-          ))}
-        </div>
       </header>
 
       {online.length > 0 && !search && tab === 'all' && (
-        <section aria-label={t('chats.onlineLabel')} className="flex-none border-b border-slate-100">
-          <ul className="no-scrollbar m-0 flex list-none gap-3 overflow-x-auto px-3.5 py-2.5">
+        <section aria-label={t('chats.onlineLabel')} className="flex-none">
+          <ul className="no-scrollbar m-0 flex list-none gap-3.5 overflow-x-auto px-4 pb-3 pt-1.5">
             {online.map((f) => (
               <li key={f.user.id} className="flex-none">
-                <button type="button" disabled={open.isPending} onClick={() => openWith(f.user.id)} className="flex w-14 flex-col items-center gap-1">
-                  <Avatar user={f.user} size={48} online />
-                  <span className="w-full truncate text-center text-[10px] font-semibold text-slate-600">{firstName(f.user.name)}</span>
+                <button type="button" disabled={open.isPending} onClick={() => openWith(f.user.id)} className="flex w-[60px] flex-col items-center gap-[5px]">
+                  <Avatar user={f.user} size={56} online />
+                  <span className="w-full truncate text-center text-xs font-semibold text-muted">{firstName(f.user.name)}</span>
                 </button>
               </li>
             ))}
@@ -103,12 +83,21 @@ export function Chats() {
         </section>
       )}
 
-      <main className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+      <FilterPills
+        label={t('chats.tabsLabel')}
+        value={tab}
+        onChange={setTab}
+        options={TABS.map((id) => ({ id, label: t(`chats.tabs.${id}`) }))}
+        className="flex-none px-4 pb-2"
+        pillClassName="h-[38px] px-4"
+      />
+
+      <main className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {list.isPending && <Loading />}
         {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
         {list.isSuccess && chats.length === 0 && <EmptyState body={emptyText} />}
 
-        <ul className="m-0 list-none divide-y divide-slate-100 p-0">
+        <ul className="m-0 list-none p-0">
           {chats.map((c) => (
             <li key={c.id}>
               <ChatRow chat={c} meId={meId ?? ''} />
@@ -129,36 +118,36 @@ function ChatRow({ chat, meId }: { chat: Conversation; meId: string }) {
   const unread = chat.unreadCount > 0;
   const time = chatListTime(chat.lastMessage?.createdAt ?? chat.updatedAt, t, i18n.language);
   return (
-    <Link to={paths.chat(chat.id)} className="flex items-center gap-3 p-3.5 transition hover:bg-slate-50">
+    <Link to={paths.chat(chat.id)} className="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-slate-50">
       {chat.kind === 'group' ? (
-        <GroupAvatar photoUrl={chat.photoUrl} members={chat.preview} size={48} />
+        <GroupAvatar photoUrl={chat.photoUrl} members={chat.preview} size={56} />
       ) : chat.peer ? (
-        <Avatar user={chat.peer} size={48} online={chat.peerOnline} />
+        <Avatar user={chat.peer} size={56} online={chat.peerOnline} />
       ) : (
-        <Avatar user={{ id: chat.id, name: chat.title }} size={48} />
+        <Avatar user={{ id: chat.id, name: chat.title }} size={56} />
       )}
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate text-sm font-bold text-slate-900">{chat.title}</span>
-          <span className={cn('flex-none text-[11px]', unread ? 'font-semibold text-ptGreen-600' : 'text-slate-500')}>{time}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="flex items-center gap-1.5">
+          <span className={cn('min-w-0 flex-1 truncate text-[15px] text-ink', unread ? 'font-extrabold' : 'font-bold')}>{chat.title}</span>
+          <span className={cn('flex-none text-xs', unread ? 'font-extrabold text-ptGreen-600' : 'font-bold text-muted-2')}>{time}</span>
         </span>
-        <span className="mt-0.5 flex items-center gap-1.5">
-          {chat.context === 'marketplace' && <span className="flex-none rounded-sm bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">{t('chats.market.tag')}</span>}
-          <span className={cn('min-w-0 flex-1 truncate text-xs', unread ? 'font-semibold text-slate-700' : 'text-slate-500')}>{previewText(t, chat, meId)}</span>
+        <span className="flex items-center gap-1.5">
+          {chat.context === 'marketplace' && <span className="flex h-5 flex-none items-center rounded-md bg-tone-0-bg px-1.5 text-[10px] font-extrabold text-tone-0-fg">{t('chats.market.tag')}</span>}
+          <span className={cn('min-w-0 flex-1 truncate text-sm', unread ? 'font-bold text-ink' : 'font-medium text-muted')}>{previewText(t, chat, meId)}</span>
+          {unread && (
+            <span className="flex h-[22px] min-w-[22px] flex-none items-center justify-center rounded-full bg-ptGreen-600 px-1.5 text-xs font-extrabold text-white">
+              <span aria-hidden="true">{chat.unreadCount > 99 ? '99+' : chat.unreadCount}</span>
+              <span className="sr-only-label">{t('chats.unread', { count: chat.unreadCount })}</span>
+            </span>
+          )}
           {chat.muted && (
             <>
-              <BellOff size={14} strokeWidth={2.2} className="flex-none text-slate-500" aria-hidden="true" />
+              <BellOff size={16} strokeWidth={2.2} className="flex-none text-muted-2" aria-hidden="true" />
               <span className="sr-only-label">{t('chats.muted')}</span>
             </>
           )}
         </span>
       </span>
-      {unread && (
-        <span className="flex h-5 min-w-5 flex-none items-center justify-center rounded-full bg-ptGreen-600 px-1 text-[10px] font-bold text-white">
-          <span aria-hidden="true">{chat.unreadCount > 99 ? '99+' : chat.unreadCount}</span>
-          <span className="sr-only-label">{t('chats.unread', { count: chat.unreadCount })}</span>
-        </span>
-      )}
     </Link>
   );
 }
@@ -172,7 +161,7 @@ function NewMessageList({ onPick, busy }: { onPick: (userId: string) => void; bu
   const items = (friends.data?.items ?? []).filter((f) => f.user.name.toLowerCase().includes(needle));
   return (
     <>
-      <h2 className="m-0 mb-3 pr-10 text-base font-bold text-slate-900" aria-hidden="true">
+      <h2 className="m-0 mb-3 pr-12 text-[21px] font-extrabold text-ink" aria-hidden="true">
         {t('chats.pickFriend')}
       </h2>
       <SearchField value={q} onChange={setQ} label={t('chats.newGroup.searchLabel')} className="mb-3" />

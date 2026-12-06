@@ -15,7 +15,7 @@ interface AvatarProps {
   online?: boolean;
   /** Border colour class, for example "ring-white". Used on stacked avatars. */
   className?: string;
-  /** "square" is the rounded square (rounded-2xl) the design uses on service cards and on the profile page. */
+  /** "square" is the rounded square (rounded-2xl) the design uses on group badges and the profile page. */
   shape?: 'round' | 'square';
 }
 
@@ -26,7 +26,7 @@ export function Avatar({ user, size = 42, online = false, className, shape = 'ro
   return (
     <span className={cn('relative inline-flex flex-none', className)} style={{ width: size, height: size }}>
       {src ? (
-        <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className={cn('h-full w-full bg-page object-cover', corner)} />
+        <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className={cn('h-full w-full bg-avatar-blank object-cover', corner)} />
       ) : (
         <span
           aria-hidden="true"
@@ -43,8 +43,8 @@ export function Avatar({ user, size = 42, online = false, className, shape = 'ro
           style={{
             width: size >= 52 ? 14 : size >= 36 ? 12 : 10,
             height: size >= 52 ? 14 : size >= 36 ? 12 : 10,
-            right: size >= 52 ? 1 : -1,
-            bottom: size >= 52 ? 1 : -1,
+            right: size >= 52 ? 0 : -1,
+            bottom: size >= 52 ? 0 : -1,
           }}
         />
       )}
@@ -87,7 +87,7 @@ export function GroupAvatar({ photoUrl, members, size = 52, square = false }: Gr
   if (src) {
     // The design uses a 14px corner at 40px and a 34px corner at 112px.
     const radius = square ? (size >= 100 ? 34 : 14) : size / 2;
-    return <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className="flex-none bg-page object-cover" style={{ width: size, height: size, borderRadius: radius }} />;
+    return <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className="flex-none bg-avatar-blank object-cover" style={{ width: size, height: size, borderRadius: radius }} />;
   }
   const [a, b] = members;
   const small = Math.round(size * 0.68);

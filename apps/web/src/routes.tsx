@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
-import { MainLayout } from '@/components/layout/MainLayout';
+import { HomeLayout, MainLayout } from '@/components/layout/MainLayout';
 import { PublicOnly, RequireAuth, RequireProfile } from '@/components/layout/guards';
 import { Loading } from '@/components/ui/States';
 import { Login } from '@/screens/auth/Login';
@@ -57,15 +57,19 @@ export function AppRoutes() {
           <Route path="/setup" element={<ProfileSetup />} />
           <Route element={<RequireProfile />}>
             <Route element={<MainLayout />}>
-              <Route index element={<Feed />} />
-              <Route path="/jobs" element={<Jobs />} />
-              <Route path="/services" element={<Services />} />
-              <Route path="/company" element={<Company />} />
+              {/* The home screen: header with the Community / Jobs / Services tabs */}
+              <Route element={<HomeLayout />}>
+                <Route index element={<Feed />} />
+                <Route path="/jobs" element={<Jobs />} />
+                <Route path="/services" element={<Services />} />
+                <Route path="/company" element={<Company />} />
+              </Route>
               <Route path="/groups" element={<Groups />} />
               <Route path="/chats" element={<Chats />} />
               <Route path="/friends" element={<Friends />} />
-              <Route path="/profile" element={<MyProfile />} />
             </Route>
+            {/* Your own profile opens from the round photo at the top of the home screen, like the design: no bottom bar */}
+            <Route path="/profile" element={<MyProfile />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/bookings" element={<Bookings />} />
             <Route path="/profile/edit" element={<EditProfile />} />

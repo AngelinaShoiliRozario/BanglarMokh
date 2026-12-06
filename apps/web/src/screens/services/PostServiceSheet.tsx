@@ -1,19 +1,15 @@
 import { serviceCategories } from '@banglarmokh/contracts/constants';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AREA, FIELD_WHITE, Field } from '@/components/market/Field';
-import { Fa } from '@/components/ui/Fa';
+import { AREA, FIELD, Field } from '@/components/market/Field';
+import { Button } from '@/components/ui/Button';
+import { Note } from '@/components/ui/Note';
 import { Sheet } from '@/components/ui/Sheet';
 import { toast } from '@/components/ui/Toast';
 import { useCreateService } from '@/lib/api/hooks/services';
-import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
-import { SERVICE_EMOJI } from '@/lib/marketplace';
 
 type Category = (typeof serviceCategories)[number];
-
-/** The boxes of this pop-up are a little taller than the other forms (design: py-2.5). */
-const BOX = cn(FIELD_WHITE, 'py-2.5');
 
 interface PostServiceSheetProps {
   open: boolean;
@@ -56,49 +52,43 @@ function PostServiceForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="space-y-3">
-      <div className="pr-10">
-        <h2 className="m-0 text-base font-bold text-slate-900">{t('services.post.title')}</h2>
-        <p className="m-0 mt-1 text-xs text-slate-500">{t('services.post.intro')}</p>
+    <div className="flex flex-col gap-4">
+      <div className="pr-12">
+        <h2 className="m-0 text-[21px] font-extrabold leading-snug text-ink" aria-hidden="true">
+          {t('services.post.title')}
+        </h2>
+        <p className="m-0 mt-1 text-[13px] leading-[19px] text-muted">{t('services.post.intro')}</p>
       </div>
-      <form onSubmit={submit} className="space-y-2.5 text-xs">
+      <form onSubmit={submit} className="flex flex-col gap-3">
         <Field label={t('services.post.titleLabel')} hideLabel>
-          {(p) => <input {...p} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={t('services.post.titlePlaceholder')} className={BOX} />}
+          {(p) => <input {...p} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={t('services.post.titlePlaceholder')} className={FIELD} />}
         </Field>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <Field label={t('services.post.category')} hideLabel>
             {(p) => (
-              <select {...p} value={category} onChange={(e) => setCategory(e.target.value as Category)} className={cn(BOX, 'font-semibold')}>
+              <select {...p} value={category} onChange={(e) => setCategory(e.target.value as Category)} className={FIELD}>
                 {serviceCategories.map((c) => (
                   <option key={c} value={c}>
-                    {`${SERVICE_EMOJI[c]} ${t(`services.categories.${c}`)}`}
+                    {t(`services.categories.${c}`)}
                   </option>
                 ))}
               </select>
             )}
           </Field>
           <Field label={t('services.post.rate')} hideLabel>
-            {(p) => <input {...p} value={rate} maxLength={30} onChange={(e) => setRate(e.target.value)} placeholder={t('services.post.ratePlaceholder')} className={BOX} />}
+            {(p) => <input {...p} value={rate} maxLength={30} onChange={(e) => setRate(e.target.value)} placeholder={t('services.post.ratePlaceholder')} className={FIELD} />}
           </Field>
         </div>
         <Field label={t('services.post.area')} hideLabel>
-          {(p) => <input {...p} value={area} maxLength={80} onChange={(e) => setArea(e.target.value)} placeholder={t('services.post.areaPlaceholder')} className={BOX} />}
+          {(p) => <input {...p} value={area} maxLength={80} onChange={(e) => setArea(e.target.value)} placeholder={t('services.post.areaPlaceholder')} className={FIELD} />}
         </Field>
         <Field label={t('services.post.bio')} hint={t('services.post.safe')} hideLabel>
-          {(p) => <textarea {...p} rows={2} value={bio} maxLength={400} onChange={(e) => setBio(e.target.value)} placeholder={t('services.post.bioPlaceholder')} className={cn(AREA, 'resize-none bg-white')} />}
+          {(p) => <textarea {...p} rows={2} value={bio} maxLength={400} onChange={(e) => setBio(e.target.value)} placeholder={t('services.post.bioPlaceholder')} className={`${AREA} resize-none`} />}
         </Field>
-        <p role="note" className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-semibold leading-snug text-amber-900">
-          <Fa name="circle-info" className="mt-0.5 flex-none text-amber-600" />
-          <span>{t('services.book.safe')}</span>
-        </p>
-        <button
-          type="submit"
-          disabled={!ready || create.isPending}
-          aria-busy={create.isPending || undefined}
-          className="w-full rounded-2xl bg-ptRed-500 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-ptRed-600 disabled:opacity-50"
-        >
+        <Note icon="circle-info">{t('services.book.safe')}</Note>
+        <Button type="submit" variant="danger" size="lg" full disabled={!ready} loading={create.isPending}>
           {t('services.post.submit')}
-        </button>
+        </Button>
       </form>
     </div>
   );

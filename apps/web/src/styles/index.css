@@ -1,8 +1,8 @@
-@import '@fontsource/inter/latin-400.css';
-@import '@fontsource/inter/latin-500.css';
-@import '@fontsource/inter/latin-600.css';
-@import '@fontsource/inter/latin-700.css';
-@import '@fontsource/inter/latin-800.css';
+@import '@fontsource/plus-jakarta-sans/latin-400.css';
+@import '@fontsource/plus-jakarta-sans/latin-500.css';
+@import '@fontsource/plus-jakarta-sans/latin-600.css';
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
 @import '@fontsource/hind-siliguri/bengali-400.css';
 @import '@fontsource/hind-siliguri/bengali-500.css';
 @import '@fontsource/hind-siliguri/bengali-600.css';
@@ -10,124 +10,139 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens, copied from the ProbashiPT prototype (its Tailwind colours and fonts).
+ * Design tokens of the "Culture bg" design (the Bangla heritage look: deep green, soft warm greys, a little coral red).
  * Change a colour here and the whole app follows.
  *
- * The prototype used Tailwind 3 colour values. Tailwind 4 has its own (slightly different) default colours,
- * so the shades the design uses are written out here with the exact Tailwind 3 values.
+ * The screens were written with Tailwind class names such as slate-500 or ptGreen-600. Those names are kept, but the
+ * colours behind them are now the Culture bg colours, so every screen takes the new look at once.
  */
 @theme {
-  --font-sans: 'Inter', 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Plus Jakarta Sans for English and Portuguese, Hind Siliguri for Bangla letters (Jakarta has none). */
+  --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* The two colours of the flag the design is built on */
-  --color-ptGreen-50: #ecfdf5;
-  --color-ptGreen-100: #d1fae5;
-  --color-ptGreen-600: #046a38;
-  --color-ptGreen-700: #03542d;
-  --color-ptGreen-800: #023e21;
-  --color-ptRed-50: #fef2f2;
-  --color-ptRed-500: #da291c;
-  --color-ptRed-600: #b91c1c;
+  /* The brand green (the design's primary colour) */
+  --color-ptGreen-50: #f4faf7;
+  --color-ptGreen-100: #e7f3ee;
+  --color-ptGreen-600: #0a5c45;
+  --color-ptGreen-700: #084a38;
+  --color-ptGreen-800: #073f30;
+  /* The coral red of the design (errors, counters, the red half of the name) */
+  --color-ptRed-50: #fbe9e5;
+  --color-ptRed-500: #d13c28;
+  --color-ptRed-600: #b5341f;
 
-  /* Tailwind 3 shades used by the design */
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
-  --color-slate-950: #020617;
-  --color-emerald-50: #ecfdf5;
-  --color-emerald-100: #d1fae5;
-  --color-emerald-200: #a7f3d0;
-  --color-emerald-300: #6ee7b7;
-  --color-emerald-400: #34d399;
-  --color-emerald-500: #10b981;
-  --color-emerald-600: #059669;
-  --color-amber-50: #fffbeb;
-  --color-amber-100: #fef3c7;
-  --color-amber-200: #fde68a;
-  --color-amber-300: #fcd34d;
-  --color-amber-400: #fbbf24;
-  --color-amber-500: #f59e0b;
-  --color-amber-600: #d97706;
-  --color-amber-700: #b45309;
-  --color-amber-800: #92400e;
-  --color-blue-50: #eff6ff;
-  --color-blue-600: #2563eb;
-  --color-blue-700: #1d4ed8;
-  --color-purple-50: #faf5ff;
-  --color-purple-200: #e9d5ff;
-  --color-purple-700: #7e22ce;
-  --color-red-50: #fef2f2;
-  --color-red-200: #fecaca;
+  /* Warm grey scale: from the lightest screen background to the darkest ink */
+  --color-slate-50: #f7f8f7;
+  --color-slate-100: #f2f4f3;
+  --color-slate-200: #e3e7e5;
+  --color-slate-300: #c9d0cc;
+  --color-slate-400: #8a938f;
+  --color-slate-500: #6a746f;
+  --color-slate-600: #55615b;
+  --color-slate-700: #3b4741;
+  --color-slate-800: #26312b;
+  --color-slate-900: #15201b;
+  --color-slate-950: #0b1210;
+
+  /* Success greens, warm yellows, blues, purples and reds, tuned to the design */
+  --color-emerald-50: #f4faf7;
+  --color-emerald-100: #e7f3ee;
+  --color-emerald-200: #cfe6da;
+  --color-emerald-300: #7ee0a8;
+  --color-emerald-400: #4cc98a;
+  --color-emerald-500: #1fa463;
+  --color-emerald-600: #0a5c45;
+  --color-amber-50: #fdf6e3;
+  --color-amber-100: #f8e9c6;
+  --color-amber-200: #f0d891;
+  --color-amber-300: #e8c25f;
+  --color-amber-400: #e5ab2e;
+  --color-amber-500: #d4901a;
+  --color-amber-600: #b87500;
+  --color-amber-700: #7a5200;
+  --color-amber-800: #6b4800;
+  --color-amber-900: #4d3400;
+  --color-blue-50: #eef4fb;
+  --color-blue-600: #2f6aa3;
+  --color-blue-700: #24507a;
+  --color-purple-50: #f5f0fa;
+  --color-purple-200: #d9cbea;
+  --color-purple-700: #5b3a86;
+  --color-red-50: #fdf0ed;
+  --color-red-100: #fbe0da;
+  --color-red-200: #f5c2b8;
 
   /*
-   * Older screens use these names. They now point at the design colours above,
-   * so every screen already looks like the design, even the ones not rebuilt yet.
+   * Older screens use these names. They point at the design colours above.
    */
-  --color-brand: #046a38;
-  --color-brand-dark: #03542d;
-  --color-brand-deep: #023e21;
-  --color-brand-tint: #ecfdf5;
-  --color-brand-tint-2: #f3fcf8;
-  --color-brand-line: #d1fae5;
-  --color-brand-soft: #a7f3d0;
-  --color-brand-disabled: #86c5a4;
+  --color-brand: #0a5c45;
+  --color-brand-dark: #084a38;
+  --color-brand-deep: #073f30;
+  --color-brand-tint: #e7f3ee;
+  --color-brand-tint-2: #f4faf7;
+  --color-brand-line: #d8eee4;
+  --color-brand-edge: #cfe6da;
+  --color-brand-soft: #cfe6da;
+  --color-brand-disabled: #91b6ab;
 
-  --color-page: #f1f5f9;
-  --color-chat: #f1f5f9;
-  --color-day: #e2e8f0;
-  --color-field: #f8fafc;
-  --color-ink: #0f172a;
-  --color-ink-2: #1e293b;
-  --color-muted: #475569;
-  --color-muted-2: #64748b;
-  --color-line: #e2e8f0;
-  --color-line-2: #cbd5e1;
-  --color-line-3: #f1f5f9;
-  --color-ring: #cbd5e1;
-  --color-placeholder: #94a3b8;
+  --color-page: #f2f4f3;
+  --color-chat: #eef2f0;
+  --color-day: #dde5e1;
+  --color-field: #f7f8f7;
+  --color-ink: #15201b;
+  --color-ink-2: #26312b;
+  --color-ink-green: #1f3d32;
+  /* The warm yellow safety note (never post passport numbers, never pay a fee ...) */
+  --color-note: #fbf1e1;
+  --color-note-ink: #5c3d00;
+  --color-muted: #55615b;
+  --color-muted-2: #6a746f;
+  --color-line: #e3e7e5;
+  --color-line-2: #dce1de;
+  --color-line-3: #eef1ef;
+  --color-ring: #c9d0cc;
+  --color-placeholder: #8a938f;
 
-  --color-danger: #da291c;
-  --color-accent: #da291c;
-  --color-accent-dark: #b91c1c;
-  --color-heart: #f87171;
-  --color-online: #10b981;
-  --color-online-dark: #059669;
-  --color-online-soft: #6ee7b7;
+  --color-danger: #d13c28;
+  --color-accent: #e04b35;
+  --color-accent-dark: #b5341f;
+  --color-heart: #e04b35;
+  --color-online: #1fa463;
+  --color-online-dark: #168a52;
+  --color-active: #1a7f4e;
+  --color-online-soft: #7ee0a8;
 
-  --color-logo-green: #0e361f;
-  --color-logo-red: #c6021a;
+  /* The two colours of the name BanglarMokh: green, then coral red */
+  --color-logo-green: #0a5c45;
+  --color-logo-red: #d13c28;
 
-  --color-night: #0f172a;
-  --color-night-2: #334155;
-  --color-night-3: #1e293b;
+  /* Dark screens (calls, story viewer) */
+  --color-night: #0b141a;
+  --color-night-2: #22323c;
+  --color-night-3: #13232f;
 
   /* Avatar tones: background / text pairs, picked from a user id so a person always has the same colour. */
-  --color-tone-0-bg: #fef3c7;
-  --color-tone-0-fg: #92400e;
-  --color-tone-1-bg: #f3e8ff;
-  --color-tone-1-fg: #7e22ce;
-  --color-tone-2-bg: #fee2e2;
-  --color-tone-2-fg: #b91c1c;
-  --color-tone-3-bg: #cffafe;
-  --color-tone-3-fg: #0e7490;
-  --color-tone-4-bg: #dbeafe;
-  --color-tone-4-fg: #1d4ed8;
-  --color-tone-5-bg: #d1fae5;
-  --color-tone-5-fg: #046a38;
+  --color-tone-0-bg: #f8e9c6;
+  --color-tone-0-fg: #7a5200;
+  --color-tone-1-bg: #e9e1f3;
+  --color-tone-1-fg: #5b3a86;
+  --color-tone-2-bg: #fbe0da;
+  --color-tone-2-fg: #a3321f;
+  --color-tone-3-bg: #d5eef0;
+  --color-tone-3-fg: #1f5f66;
+  --color-tone-4-bg: #dce8f5;
+  --color-tone-4-fg: #24507a;
+  --color-tone-5-bg: #d8eee4;
+  --color-tone-5-fg: #0a5c45;
+  /* A person without a photo or name gets this warm sand colour */
+  --color-avatar-blank: #eadfd0;
 
-  /* The design uses rounded-xl (12px), rounded-2xl (16px) and rounded-3xl (24px) */
+  /* Corners of the design: 12 for chips and fields, 16 for cards, 28 for sheets */
   --radius-chip: 12px;
   --radius-card: 16px;
-  --radius-sheet: 24px;
+  --radius-sheet: 28px;
 
-  --shadow-pop: 0 1px 3px rgba(15, 23, 42, 0.12);
+  --shadow-pop: 0 1px 3px rgba(21, 32, 27, 0.12);
   --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
@@ -139,7 +154,7 @@
   }
   body {
     margin: 0;
-    background: #cbd5e1;
+    background: #e3e7e5;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 15px;
@@ -152,7 +167,7 @@
   html[lang='bn'] body {
     line-height: 1.55;
   }
-  /* Tailwind 4 draws borders in the text colour by default. The design (Tailwind 3) uses a light grey. */
+  /* Tailwind 4 draws borders in the text colour by default. The design uses a light warm grey. */
   *,
   ::after,
   ::before,
@@ -215,16 +230,6 @@
   }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
-  }
-  /* The ring around a story circle: green, red and gold, like the flag and the sun in the design. */
-  .story-ring {
-    background: linear-gradient(45deg, #046a38, #da291c, #f59e0b);
-    padding: 2.5px;
-  }
-  /* A story that was already watched gets a quiet grey ring. */
-  .story-ring-seen {
-    background: var(--color-slate-300);
-    padding: 2.5px;
   }
 }
 

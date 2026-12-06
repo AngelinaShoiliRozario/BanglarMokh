@@ -39,7 +39,7 @@ function Incoming({ peer }: { peer: UserProfile }) {
   const line = [peer.relation === 'friends' ? t('calls.friend') : '', city].filter(Boolean).join(' · ');
 
   return (
-    <Screen tone="hero" className="on-dark overflow-hidden bg-brand-deep text-white">
+    <Screen tone="dark" className="on-dark overflow-hidden bg-brand-deep text-white">
       <Diamonds />
 
       {/*

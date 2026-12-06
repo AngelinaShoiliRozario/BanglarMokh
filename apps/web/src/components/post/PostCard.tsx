@@ -14,7 +14,7 @@ import { errorText } from '@/lib/error-text';
 import { clock, compactNumber } from '@/lib/format';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
-import { usePostMeta } from './parts';
+import { PostBadges, usePostMeta } from './parts';
 import { SharePostSheet } from './SharePostSheet';
 
 interface PostCardProps {
@@ -24,17 +24,10 @@ interface PostCardProps {
   detail?: boolean;
 }
 
-/** The small coloured label at the top right of a post (design: "🆘 NIF & AIMA Help", "🏠 Room / Seat Share", "🇵🇹 Community"). */
-function useTag(post: Post): { label: string; className: string } {
-  const { t } = useTranslation();
-  const topic = post.topic ? t(`common.topics.${post.topic}`) : null;
-  if (post.kind === 'help') return { label: `🆘 ${topic ?? t('post.askBadge')}`, className: 'border-red-200 bg-red-50 text-ptRed-600' };
-  if (post.topic === 'housing') return { label: `🏠 ${topic}`, className: 'border-amber-200 bg-amber-50 text-amber-700' };
-  if (topic) return { label: topic, className: 'border-purple-200 bg-purple-50 text-purple-700' };
-  return { label: `🇵🇹 ${t('post.community')}`, className: 'border-emerald-200 bg-emerald-50 text-ptGreen-700' };
-}
+/** The three buttons under a post: 44px high, share the row equally (design). */
+const ACTION = 'flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold transition hover:bg-slate-50';
 
-/** One post, drawn like the design: white band between two thin lines, 14px padding, three buttons under it. */
+/** One post, drawn like the design: a white card with round corners, the picture runs edge to edge, and three buttons under it. */
 export function PostCard({ post, className, detail = false }: PostCardProps) {
   const { t } = useTranslation();
   const meId = useSession((s) => s.me?.id);
@@ -44,47 +37,44 @@ export function PostCard({ post, className, detail = false }: PostCardProps) {
   const [share, setShare] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const meta = usePostMeta(post);
-  const tag = useTag(post);
   const isHelp = post.kind === 'help';
   const isMine = post.author.id === meId;
   const media = post.media;
   const src = media ? mediaSrc(media.url) : null;
   const liked = post.viewer.liked;
+  const profile = paths.profile(post.author.id, meId);
 
   return (
-    <article className={cn('space-y-2.5 border-y border-slate-200 bg-white p-3.5', className)}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link to={paths.profile(post.author.id, meId)} aria-label={t('post.openProfile', { name: post.author.name })} className="flex-none">
-            <Avatar user={post.author} size={40} className="rounded-full border border-slate-200" />
-          </Link>
-          <div className="min-w-0">
-            <h4 className="m-0 truncate text-sm font-bold text-slate-900">
-              <Link to={paths.profile(post.author.id, meId)}>{post.author.name}</Link>
-              {post.group && (
-                <>
-                  {' '}
-                  <span className="font-medium text-slate-500">{t('post.in')}</span> <Link to={paths.group(post.group.id)}>{post.group.name}</Link>
-                </>
-              )}
-            </h4>
-            <p className="m-0 truncate text-[11px] text-slate-500">{meta}</p>
-          </div>
+    <article className={cn('mx-3 overflow-hidden rounded-[20px] bg-white', className)}>
+      <div className="flex items-center gap-2.5 pb-2.5 pl-3.5 pr-1.5 pt-3">
+        <Link to={profile} aria-label={t('post.openProfile', { name: post.author.name })} className="flex-none">
+          <Avatar user={post.author} size={42} />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h4 className="m-0 truncate text-[15px] font-bold text-ink">
+            <Link to={profile}>{post.author.name}</Link>
+            {post.group && (
+              <>
+                {' '}
+                <span className="font-medium text-muted-2">{t('post.in')}</span> <Link to={paths.group(post.group.id)}>{post.group.name}</Link>
+              </>
+            )}
+          </h4>
+          <p className="m-0 truncate text-xs text-muted-2">{meta}</p>
         </div>
-        <div className="flex flex-none items-center gap-1">
-          <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold', tag.className)}>{tag.label}</span>
-          <button
-            type="button"
-            aria-label={t('post.options')}
-            onClick={() => setMenu(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
-          >
-            <Fa name="ellipsis" />
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label={t('post.options')}
+          onClick={() => setMenu(true)}
+          className="flex h-11 w-11 flex-none items-center justify-center rounded-full text-muted transition hover:bg-slate-100"
+        >
+          <Fa name="ellipsis" fill="currentColor" strokeWidth={0} className="text-xl" />
+        </button>
       </div>
 
-      <p className="m-0 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-800 sm:text-sm">
+      <PostBadges post={post} feed />
+
+      <p className="m-0 whitespace-pre-wrap break-words px-3.5 pb-3 text-[15px] leading-[22px] text-ink">
         {detail ? (
           post.text
         ) : (
@@ -97,34 +87,28 @@ export function PostCard({ post, className, detail = false }: PostCardProps) {
       {media?.type === 'image' &&
         src &&
         (detail ? (
-          <img src={src} alt={t('post.photoAlt', { name: post.author.name })} decoding="async" className="block max-h-[420px] w-full rounded-2xl border border-slate-100 object-cover" />
+          <img src={src} alt={t('post.photoAlt', { name: post.author.name })} decoding="async" className="block max-h-[420px] w-full object-cover" />
         ) : (
           <Link to={paths.post(post.id)} className="block">
-            <img src={src} alt={t('post.photoAlt', { name: post.author.name })} loading="lazy" decoding="async" className="block h-48 w-full rounded-2xl border border-slate-100 object-cover" />
+            <img src={src} alt={t('post.photoAlt', { name: post.author.name })} loading="lazy" decoding="async" className="block h-[300px] w-full object-cover" />
           </Link>
         ))}
       {media?.type === 'video' && src && (
-        <Link
-          to={paths.video(post.id)}
-          aria-label={t('post.video', { time: clock(media.durationSec ?? 0) })}
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200 bg-slate-900"
-        >
-          <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" className="h-48 w-full object-cover brightness-90 transition duration-300" />
-          <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/25">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-ptRed-600 shadow-lg transition group-hover:scale-110">
-              <Fa name="play" className="ml-0.5 text-lg" />
-            </span>
+        <Link to={paths.video(post.id)} aria-label={t('post.video', { time: clock(media.durationSec ?? 0) })} className="relative block h-[330px] bg-night-3">
+          <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" className="block h-full w-full object-cover" />
+          <span className="absolute left-1/2 top-1/2 -ml-8 -mt-8 flex h-16 w-16 items-center justify-center rounded-full bg-white/90 text-ptGreen-600">
+            <Fa name="play" className="text-[26px]" />
           </span>
-          {media.durationSec != null && <span className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">{clock(media.durationSec)}</span>}
+          {media.durationSec != null && (
+            <span className="absolute bottom-3 right-3 flex h-[26px] items-center rounded-[13px] bg-black/60 px-2.5 text-xs font-bold text-white">{clock(media.durationSec)}</span>
+          )}
         </Link>
       )}
 
       {!isHelp && (
         <>
-          <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
-            <span>
-              <Fa name="thumbs-up" className="mr-1 text-ptGreen-600" /> {t('common.count.helpful', { count: post.likeCount })}
-            </span>
+          <div className="flex items-center justify-between gap-3 px-3.5 pb-2 pt-2.5 text-[13px] text-muted-2">
+            <span>{t('common.count.helpful', { count: post.likeCount })}</span>
             {media?.type === 'video' ? (
               <span>{t('common.count.views', { value: compactNumber(post.viewCount) })}</span>
             ) : detail ? (
@@ -139,19 +123,14 @@ export function PostCard({ post, className, detail = false }: PostCardProps) {
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-1 border-t border-slate-100 pt-2 text-xs font-semibold">
-            <button
-              type="button"
-              aria-pressed={liked}
-              onClick={() => like.mutate({ id: post.id, liked })}
-              className={cn('flex items-center justify-center gap-1.5 rounded-xl py-1.5 transition', liked ? 'bg-emerald-50 text-ptGreen-600' : 'text-slate-600 hover:bg-slate-50')}
-            >
-              {liked ? <Fa name="thumbs-up" /> : <Fa name="thumbs-up" regular />}
+          <div className="flex border-t border-line-3 px-1.5 py-0.5">
+            <button type="button" aria-pressed={liked} onClick={() => like.mutate({ id: post.id, liked })} className={cn(ACTION, liked ? 'text-ptGreen-600' : 'text-muted')}>
+              <Fa name="thumbs-up" regular={!liked} className="text-xl" />
               {t('post.helpful')}
             </button>
             {media?.type === 'video' ? (
-              <Link to={paths.video(post.id)} className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-slate-600 hover:bg-slate-50">
-                <Fa name="comment" regular />
+              <Link to={paths.video(post.id)} className={cn(ACTION, 'text-muted')}>
+                <Fa name="comment" regular className="text-xl" />
                 {t('post.comment')}
               </Link>
             ) : (
@@ -159,14 +138,14 @@ export function PostCard({ post, className, detail = false }: PostCardProps) {
                 type="button"
                 aria-expanded={detail ? undefined : commenting}
                 onClick={() => (detail ? document.getElementById('reply-input')?.focus() : setCommenting((v) => !v))}
-                className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-slate-600 hover:bg-slate-50"
+                className={cn(ACTION, 'text-muted')}
               >
-                <Fa name="comment" regular />
+                <Fa name="comment" regular className="text-xl" />
                 {t('post.comment')}
               </button>
             )}
-            <button type="button" onClick={() => setShare(true)} className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-slate-600 hover:bg-slate-50">
-              <Fa name="share" />
+            <button type="button" onClick={() => setShare(true)} className={cn(ACTION, 'text-muted')}>
+              <Fa name="paper-plane" className="text-xl" />
               {t('post.share.button')}
             </button>
           </div>
@@ -175,20 +154,20 @@ export function PostCard({ post, className, detail = false }: PostCardProps) {
       )}
 
       {isHelp && !post.solved && (
-        <Link to={paths.post(post.id)} className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800">
+        <Link to={paths.post(post.id)} className="mx-3 mb-3 flex h-12 items-center justify-between rounded-[14px] bg-page px-3.5 text-sm font-bold text-ink">
           <span>{t('post.answersOpen', { count: post.replyCount })}</span>
-          <Fa name="chevron-right" className="text-slate-500" />
+          <Fa name="chevron-right" strokeWidth={2.4} className="text-lg text-muted" />
         </Link>
       )}
       {isHelp && post.solved && (
-        <Link to={paths.post(post.id)} className="flex flex-col gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+        <Link to={paths.post(post.id)} className="mx-3 mb-3.5 flex flex-col gap-1 rounded-[14px] border border-brand-edge bg-brand-tint-2 px-3.5 py-3">
           {post.solution ? (
             <>
-              <div className="text-[10px] font-extrabold uppercase text-ptGreen-700">{t('post.bestAnswer', { name: post.solution.author.name })}</div>
-              <div className="text-xs leading-relaxed text-slate-800">{post.solution.text}</div>
+              <div className="text-xs font-extrabold uppercase text-ptGreen-600">{t('post.bestAnswer', { name: post.solution.author.name })}</div>
+              <div className="text-sm leading-5 text-ink">{post.solution.text}</div>
             </>
           ) : (
-            <div className="text-xs font-bold text-slate-800">{t('post.answersSolved', { count: post.replyCount })}</div>
+            <div className="text-sm font-bold text-ink">{t('post.answersSolved', { count: post.replyCount })}</div>
           )}
         </Link>
       )}
@@ -217,7 +196,7 @@ function InlineComment({ postId, onDone }: { postId: string; onDone: () => void 
   };
   return (
     <form
-      className="flex gap-1.5 rounded-2xl bg-slate-50 p-2.5"
+      className="flex gap-2 px-3 pb-3 pt-1"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -233,12 +212,12 @@ function InlineComment({ postId, onDone }: { postId: string; onDone: () => void 
         maxLength={1000}
         autoFocus
         placeholder={t('post.commentPlaceholder')}
-        className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-ptGreen-600 focus:outline-hidden"
+        className="h-11 min-w-0 flex-1 rounded-[22px] border-0 bg-page px-4 text-sm text-ink outline-hidden placeholder:text-muted-2 focus-visible:ring-2 focus-visible:ring-ptGreen-600"
       />
       <button
         type="submit"
         disabled={!text.trim() || reply.isPending}
-        className="rounded-full bg-ptGreen-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+        className="h-11 rounded-[22px] bg-ptGreen-600 px-4 text-sm font-bold text-white disabled:opacity-50"
       >
         {t('common.send')}
       </button>
@@ -259,10 +238,10 @@ export function PostMenu({ post, mine, open, onClose, onReport, onDeleted }: { p
       {mine ? (
         confirm ? (
           <div className="flex flex-col gap-3">
-            <h3 className="m-0 pr-10 text-base font-bold text-slate-900" aria-hidden="true">
+            <h3 className="m-0 pr-12 text-[21px] font-extrabold text-ink" aria-hidden="true">
               {t('post.deleteTitle')}
             </h3>
-            <p className="m-0 text-xs leading-5 text-slate-600">{t('post.deleteBody')}</p>
+            <p className="m-0 text-sm leading-5 text-muted">{t('post.deleteBody')}</p>
             <div className="flex gap-2.5 pt-1">
               <Button variant="soft" size="lg" className="flex-1" onClick={close}>
                 {t('common.cancel')}

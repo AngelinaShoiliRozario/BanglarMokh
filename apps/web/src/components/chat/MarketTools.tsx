@@ -17,8 +17,8 @@ import { paths } from '@/lib/paths';
 export function MarketBanner({ chatId }: { chatId: string }) {
   const { t } = useTranslation();
   return (
-    <div role="note" className="flex flex-none items-start gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-snug text-amber-900">
-      <Fa name="triangle-exclamation" className="mt-0.5 flex-none text-amber-600" />
+    <div role="note" className="flex flex-none items-start gap-2.5 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold leading-[18px] text-amber-900">
+      <Fa name="triangle-exclamation" className="mt-0.5 flex-none text-sm text-amber-600" />
       <p className="m-0 min-w-0 flex-1">
         {t('chats.market.banner')}{' '}
         <Link to={paths.report('chat', chatId)} className="whitespace-nowrap font-bold underline">
@@ -39,13 +39,13 @@ export function CvChip({ chatId, name }: { chatId: string; name: string }) {
   const send = useSendMessage(chatId);
   const [ask, setAsk] = useState(false);
   const saved = cv.data?.cv ?? null;
-  const chip = 'shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-ptGreen-700 transition hover:bg-emerald-50';
+  const chip = 'flex h-9 shrink-0 items-center rounded-full bg-slate-100 px-3.5 text-[13px] font-extrabold text-ptGreen-600 transition hover:bg-slate-200';
 
   // Nothing to show until we know whether the person has a CV.
   if (!cv.data) return null;
 
   return (
-    <div className="no-scrollbar flex flex-none gap-2 overflow-x-auto border-t border-slate-200 bg-slate-50 px-3 py-1.5">
+    <div className="no-scrollbar flex flex-none gap-2 overflow-x-auto border-t border-line bg-white px-3 pb-0.5 pt-2.5">
       {saved ? (
         <button type="button" onClick={() => setAsk(true)} className={chip}>
           <span aria-hidden="true">📄 </span>

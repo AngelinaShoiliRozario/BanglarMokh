@@ -13,7 +13,6 @@ export const post = {
   unlike: 'Remove like',
   comment: 'Comment',
   helpful: 'Helpful',
-  community: 'Community',
   save: 'Save',
   saved: 'Saved',
   commentLabel: 'Write a comment',

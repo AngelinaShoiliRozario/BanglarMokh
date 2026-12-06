@@ -1,5 +1,5 @@
 import type { Post, UserProfile } from '@banglarmokh/contracts';
-import { Ellipsis, Flag, Lock, MessageCircle, Play, ShieldBan, UserCheck, UserMinus, type LucideIcon } from 'lucide-react';
+import { Ellipsis, Flag, Lock, Play, ShieldBan, UserCheck, UserMinus, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
@@ -7,10 +7,10 @@ import { brand } from '@/brand';
 import { Screen } from '@/components/layout/Screen';
 import { PaymentSheet, type PayItem } from '@/components/market/PaymentSheet';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { Fa } from '@/components/ui/Fa';
-import { BackButton, IconButton } from '@/components/ui/IconButton';
+import { BackButton, IconButton, IconLink } from '@/components/ui/IconButton';
 import { Sheet } from '@/components/ui/Sheet';
 import { EmptyState, ErrorState, Loading, Skeleton } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
@@ -28,6 +28,20 @@ import { CvBuilder } from './CvBuilder';
 
 type TabId = 'posts' | 'photos' | 'about';
 
+/** The quiet buttons of the profile page are a step darker grey than elsewhere (the design uses #E3E7E5 here). */
+const GREY = 'bg-slate-200 font-extrabold hover:bg-slate-300';
+/** The 44px square button with only an icon (settings, "more"). */
+const SQUARE = 'h-11 w-11 rounded-xl bg-slate-200 text-slate-900 hover:bg-slate-300';
+
+/** A bar with only a back button, for the moments when there is no profile to show yet (loading, error). */
+function PlainBack() {
+  return (
+    <header className="flex h-[68px] flex-none items-center pl-2 pr-3 pt-3">
+      <BackButton fallback="/" />
+    </header>
+  );
+}
+
 /** Another person's profile (/u/:id). A full screen with a back button. */
 export function Profile() {
   const { id } = useParams();
@@ -39,47 +53,57 @@ export function Profile() {
 
   if (profile.isPending || profile.isError) {
     return (
-      <Screen className="bg-slate-100">
-        <header className="flex flex-none items-center border-b border-slate-200 bg-white p-3">
-          <BackButton fallback="/" />
-        </header>
+      <Screen className="bg-page">
+        <PlainBack />
         {profile.isPending ? <Loading /> : <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />}
       </Screen>
     );
   }
   return (
-    <Screen className="bg-slate-100">
-      <ProfileView profile={profile.data} page />
+    <Screen className="bg-page">
+      <ProfileView profile={profile.data} />
     </Screen>
   );
 }
 
-/** My own profile (/profile): the "CV / Profile" tab of the bottom bar. */
+/** My own profile (/profile): it opens from the round photo at the top of the home screen. */
 export function MyProfile() {
   const me = useSession((s) => s.me);
   const profile = useProfile(me?.id);
   return (
-    <Screen className="bg-slate-100">
+    <Screen className="bg-page">
       {profile.isPending && (
-        <div role="status" aria-busy="true" className="space-y-3 p-3">
-          <Skeleton className="h-44 rounded-2xl" />
-          <Skeleton className="h-64 rounded-2xl" />
-        </div>
+        <>
+          <PlainBack />
+          <div role="status" aria-busy="true" className="flex flex-col gap-2.5">
+            <Skeleton className="h-36 rounded-none" />
+            <Skeleton className="h-64 rounded-none" />
+          </div>
+        </>
       )}
-      {profile.isError && <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />}
+      {profile.isError && (
+        <>
+          <PlainBack />
+          <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
+        </>
+      )}
       {profile.data && <ProfileView profile={profile.data} />}
     </Screen>
   );
 }
 
-function ProfileView({ profile, page = false }: { profile: UserProfile; page?: boolean }) {
+function ProfileView({ profile }: { profile: UserProfile }) {
   const { t } = useTranslation();
   const { hash } = useLocation();
   const [tab, setTab] = useState<TabId>('posts');
   const [sheet, setSheet] = useState<'menu' | 'block' | 'unfriend' | null>(null);
   const [pay, setPay] = useState<PayItem | null>(null);
+  // "View as others": a look at the page the way a visitor sees it. Nothing is sent anywhere.
+  const [preview, setPreview] = useState(false);
   const own = profile.relation === 'self';
   const full = own || profile.relation === 'friends';
+  /** My own page as I see it: only then are the edit buttons, the CV builder and the Pro card drawn. */
+  const mine = own && !preview;
 
   // "Build my CV" links to /profile#cv.
   useEffect(() => {
@@ -88,37 +112,46 @@ function ProfileView({ profile, page = false }: { profile: UserProfile; page?: b
 
   return (
     <>
-      <main className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pb-4">
-        <Header profile={profile} own={own} full={full} page={page} onPay={setPay} onMore={() => setSheet('menu')} />
-
-        {own && (
-          <>
-            <CvBuilder />
-            <ProCard onUpgrade={() => setPay('pro')} />
-          </>
-        )}
+      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-4">
+        <Header
+          profile={profile}
+          own={own}
+          mine={mine}
+          full={full}
+          preview={preview}
+          onPreview={() => setPreview((p) => !p)}
+          onPay={setPay}
+          onMore={() => setSheet('menu')}
+        />
 
         {profile.blockedByViewer ? (
           <BlockedCard profile={profile} />
         ) : (
-          <section className="mx-3 space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-            <div role="group" aria-label={t('profile.tabsLabel')} className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+          <section className="flex flex-none flex-col gap-3 bg-white px-3 pb-3.5 pt-2.5">
+            <div role="group" aria-label={t('profile.tabsLabel')} className="flex gap-1.5">
               {(['posts', 'photos', 'about'] as const).map((id) => (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={tab === id}
                   onClick={() => setTab(id)}
-                  className={cn('rounded-lg py-2 transition', tab === id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500')}
+                  className={cn('h-[42px] flex-1 rounded-xl text-sm font-extrabold transition-colors', tab === id ? 'bg-ptGreen-600 text-white' : 'bg-slate-100 text-slate-900 hover:bg-slate-200')}
                 >
                   {t(`profile.tabs.${id}`)}
                 </button>
               ))}
             </div>
-            {tab === 'posts' && <PostsPanel profile={profile} own={own} />}
+            {tab === 'posts' && <PostsPanel profile={profile} own={mine} />}
             {tab === 'photos' && <PhotosPanel profile={profile} />}
             {tab === 'about' && <AboutPanel profile={profile} full={full} />}
           </section>
+        )}
+
+        {mine && (
+          <>
+            <CvBuilder />
+            <ProCard onUpgrade={() => setPay('pro')} />
+          </>
         )}
       </main>
 
@@ -130,107 +163,116 @@ function ProfileView({ profile, page = false }: { profile: UserProfile; page?: b
 
 /* ---------- top of the page ---------- */
 
-/** The round 32px buttons of the design (same as the header buttons). */
-const ROUND_BTN = 'flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-700 transition hover:bg-slate-200';
-
 interface HeaderProps {
   profile: UserProfile;
+  /** This is my own page (also while I look at it as others). */
   own: boolean;
+  /** My own page, as I see it. */
+  mine: boolean;
   full: boolean;
-  /** A visitor's profile is a full screen, so the cover carries a back button. */
-  page: boolean;
+  preview: boolean;
+  onPreview: () => void;
   onPay: (item: PayItem) => void;
   onMore: () => void;
 }
 
-/** Cover, square picture, name and the line "148 friends • Lisbon" (design: tab "CV / Profile"). */
-function Header({ profile, own, full, page, onPay, onMore }: HeaderProps) {
+/** Cover photo, round picture, name, short text, the two place lines, the three number tiles and the buttons (design: Profile). */
+function Header({ profile, own, mine, full, preview, onPreview, onPay, onMore }: HeaderProps) {
   const { t } = useTranslation();
   const cover = mediaSrc(profile.coverUrl);
   const city = cityLabel(t, profile.city);
   const district = districtLabel(t, profile.district);
-  const line = [full ? t('common.count.friends', { count: profile.friendCount }) : '', city].filter(Boolean).join(' • ');
+  const place = 'flex items-center gap-[5px]';
 
   return (
-    <section className="border-b border-slate-200 bg-white pb-4">
-      <div className="relative h-24 overflow-hidden bg-linear-to-r from-ptGreen-700 via-ptGreen-600 to-ptRed-500">
-        {cover && <img src={cover} alt={t('profile.coverAlt', { name: profile.name })} className="absolute inset-0 h-full w-full object-cover" />}
-        {page && (
-          <div className="absolute left-2 top-2">
-            <BackButton tone="glass" fallback="/" />
-          </div>
-        )}
+    <section className="flex-none bg-white pb-4">
+      <div className="relative h-[168px] bg-linear-to-br from-ptGreen-700 to-ptGreen-600">
+        {cover && <img src={cover} alt={t('profile.coverAlt', { name: profile.name })} className="absolute inset-0 block h-full w-full object-cover" />}
+        <div className="absolute left-3 top-3.5">
+          <BackButton tone="glass" fallback="/" />
+        </div>
         {own && (
+          <button
+            type="button"
+            onClick={onPreview}
+            className="absolute right-3 top-3.5 h-10 rounded-full bg-night/65 px-3.5 text-[13px] font-extrabold text-white transition active:opacity-70"
+          >
+            {t(preview ? 'profile.viewingAsOthers' : 'profile.viewAsOthers')}
+          </button>
+        )}
+        {mine && (
           <button
             type="button"
             aria-label={t('cv.verifyLabel', { price: PRICE.verify })}
             onClick={() => onPay('verify')}
-            className="absolute bottom-2 right-3 rounded-full bg-black/50 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm transition hover:bg-black/70"
+            className="absolute bottom-3 right-3 flex h-8 items-center gap-1.5 rounded-full bg-night/65 px-3 text-xs font-extrabold text-white transition active:opacity-70"
           >
-            <Fa name="shield-halved" className="mr-1 text-emerald-300" />
+            <Fa name="shield-halved" className="text-sm text-emerald-300" />
             {t('cv.verifyPill', { price: PRICE.verify })}
           </button>
         )}
+        <Avatar user={profile} size={104} className="absolute -bottom-12 left-4 box-content rounded-full border-4 border-white bg-white" />
       </div>
 
-      <div className="relative -mt-10 px-4">
-        <div className="flex items-end justify-between gap-2">
-          <Avatar user={profile} size={80} shape="square" className="overflow-hidden rounded-2xl border-4 border-white bg-white shadow-md" />
-          {own && <OwnActions profile={profile} />}
-        </div>
-
-        <div className="mt-2">
-          <h1 className="m-0 break-words text-lg font-extrabold text-slate-900">{profile.name}</h1>
+      <div className="flex flex-col gap-2.5 px-4 pt-[58px]">
+        <div className="flex flex-col">
+          <h1 className="m-0 break-words text-2xl font-extrabold leading-[normal] tracking-[-0.4px] text-ink">{profile.name}</h1>
           {profile.nameBn && (
-            <p lang="bn" className="m-0 font-['Hind_Siliguri'] text-xs font-medium text-slate-600">
+            <p lang="bn" className="m-0 text-[15px] font-semibold leading-[normal] text-muted">
               {profile.nameBn}
             </p>
           )}
-          {line && <p className="m-0 text-xs font-medium text-slate-600">{line}</p>}
         </div>
 
-        {full && profile.bio && <p className="m-0 mt-2 whitespace-pre-line break-words text-xs leading-relaxed text-slate-700">{profile.bio}</p>}
-        {full && district && (
-          <p className="m-0 mt-1 text-[11px] font-medium text-slate-500">
-            <Fa name="house-user" className="mr-1" />
-            {t('profile.from', { district })}
-          </p>
+        {full && profile.bio && <p className="m-0 whitespace-pre-line break-words text-sm leading-[21px] text-ink">{profile.bio}</p>}
+
+        {(city || (full && district)) && (
+          <ul className="m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 p-0 text-[13px] font-semibold text-muted">
+            {city && (
+              <li className={place}>
+                <Fa name="location-dot" strokeWidth={2.2} className="text-[15px]" />
+                {t('profile.livesInCity', { city })}
+              </li>
+            )}
+            {full && district && (
+              <li className={place}>
+                <Fa name="house" strokeWidth={2.2} className="text-[15px]" />
+                {t('profile.from', { district })}
+              </li>
+            )}
+          </ul>
         )}
 
         {full ? (
-          <ul className="m-0 mt-3 grid list-none grid-cols-3 gap-2 p-0">
-            <Stat value={profile.friendCount} label={t('profile.stats.friends')} to={own ? paths.friends : undefined} />
-            <Stat value={profile.groupCount} label={t('profile.stats.groups')} to={own ? paths.groups : undefined} />
+          <ul className="m-0 mt-1 flex list-none gap-2 p-0">
+            <Stat value={profile.friendCount} label={t('profile.stats.friends')} to={mine ? paths.friends : undefined} />
+            <Stat value={profile.groupCount} label={t('profile.stats.groups')} to={mine ? paths.groups : undefined} />
             <Stat value={profile.helpedCount} label={t('profile.stats.helped')} highlight />
           </ul>
         ) : (
-          !profile.blockedByViewer && <p className="m-0 mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">{t('profile.limited', { name: profile.name })}</p>
+          !profile.blockedByViewer && <p className="m-0 rounded-[14px] bg-field p-3.5 text-[13px] leading-5 text-muted">{t('profile.limited', { name: profile.name })}</p>
         )}
 
-        {!own && (
-          <div className="mt-3">
-            <VisitorActions profile={profile} onMore={onMore} />
-          </div>
-        )}
+        {mine ? <OwnActions profile={profile} /> : own ? <PreviewActions /> : <VisitorActions profile={profile} onMore={onMore} />}
       </div>
     </section>
   );
 }
 
 function Stat({ value, label, highlight = false, to }: { value: number; label: string; highlight?: boolean; to?: string }) {
-  const box = cn('block rounded-xl border p-2.5 text-center', highlight ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50', to && 'transition hover:bg-slate-100');
+  const box = cn('block rounded-[14px] px-2 py-2.5 text-center', highlight ? 'bg-brand-tint' : 'bg-field', to && 'transition hover:bg-slate-100');
   const body = (
     <>
-      <span className={cn('block text-lg font-extrabold', highlight ? 'text-ptGreen-700' : 'text-slate-900')}>{value}</span>
-      <span className={cn('block text-[10px]', highlight ? 'font-bold text-ptGreen-700' : 'font-semibold text-slate-500')}>{label}</span>
+      <span className={cn('block text-lg font-extrabold leading-[normal]', highlight && 'text-ptGreen-600')}>{value}</span>
+      <span className={cn('block text-xs leading-[normal]', highlight ? 'font-bold text-ptGreen-600' : 'font-semibold text-muted')}>{label}</span>
     </>
   );
-  return <li>{to ? <Link to={to} className={box}>{body}</Link> : <span className={box}>{body}</span>}</li>;
+  return <li className="min-w-0 flex-1">{to ? <Link to={to} className={box}>{body}</Link> : <span className={box}>{body}</span>}</li>;
 }
 
 /* ---------- actions ---------- */
 
-/** "Employer Panel", then edit, share and settings as small round buttons. */
+/** Edit and share, then settings as a small square button. The employer portal has its own row under them. */
 function OwnActions({ profile }: { profile: UserProfile }) {
   const { t } = useTranslation();
   const share = async () => {
@@ -251,37 +293,53 @@ function OwnActions({ profile }: { profile: UserProfile }) {
     }
   };
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
-      <Link to={paths.company} className="rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-slate-800">
-        <span aria-hidden="true">🏢 </span>
+    <>
+      <div className="flex gap-2">
+        <ButtonLink to="/profile/edit" className="flex-1 font-extrabold">
+          {t('cv.edit')}
+        </ButtonLink>
+        <Button variant="soft" className={cn('flex-1', GREY)} onClick={() => void share()}>
+          {t('profile.share')}
+        </Button>
+        <IconLink to={paths.settings} label={t('cv.settings')} tone="tile" className={SQUARE}>
+          <Fa name="gear" className="text-xl" />
+        </IconLink>
+      </div>
+      <ButtonLink to={paths.company} variant="tile" full icon={<Fa name="building" className="text-lg" />} className="font-extrabold">
         {t('cv.employer')}
-      </Link>
-      <Link to="/profile/edit" aria-label={t('cv.edit')} className={ROUND_BTN}>
-        <Fa name="pen" />
-      </Link>
-      <button type="button" aria-label={t('profile.share')} onClick={() => void share()} className={ROUND_BTN}>
-        <Fa name="share" />
-      </button>
-      <Link to={paths.settings} aria-label={t('cv.settings')} className={ROUND_BTN}>
-        <Fa name="gear" />
-      </Link>
+      </ButtonLink>
+    </>
+  );
+}
+
+/** What the buttons look like to a visitor. Only a picture: nothing can be pressed and nothing is sent. */
+function PreviewActions() {
+  const { t } = useTranslation();
+  const base = 'flex h-11 flex-1 items-center justify-center rounded-xl text-sm font-extrabold';
+  return (
+    <div aria-hidden="true" className="flex gap-2">
+      <span className={cn(base, 'bg-ptGreen-600 text-white')}>{t('profile.friend.add')}</span>
+      <span className={cn(base, 'bg-slate-200 text-slate-900')}>{t('profile.message')}</span>
+      <span className={cn(SQUARE, 'flex flex-none items-center justify-center')}>
+        <Ellipsis size={18} aria-hidden="true" />
+      </span>
     </div>
   );
 }
 
-/** The dark "Pro" card of the design. Payments are not live yet, so the button only opens the "coming soon" pop-up. */
+/** The dark "Pro" card. Payments are not live yet, so the button only opens the "coming soon" pop-up. */
 function ProCard({ onUpgrade }: { onUpgrade: () => void }) {
   const { t } = useTranslation();
   return (
-    <section className="mx-3 flex items-center justify-between gap-3 rounded-2xl bg-linear-to-r from-slate-900 to-slate-800 p-4 text-white">
+    <section className="mx-3 flex flex-none items-center justify-between gap-3 rounded-2xl bg-night p-4 text-white">
       <div className="min-w-0">
-        <span className="text-[10px] font-bold uppercase text-amber-400">
+        <span className="text-[11px] font-extrabold uppercase tracking-wide text-amber-400">
           {brand.name} {t('cv.pro.tag')}
         </span>
-        <h4 className="m-0 text-sm font-bold">{t('cv.pro.title')}</h4>
-        <p className="m-0 mt-0.5 text-[11px] text-slate-300">{t('cv.pro.body')}</p>
+        <h2 className="m-0 text-[15px] font-extrabold leading-snug">{t('cv.pro.title')}</h2>
+        <p className="m-0 mt-0.5 text-xs leading-[18px] text-slate-300">{t('cv.pro.body')}</p>
       </div>
-      <button type="button" onClick={onUpgrade} className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-slate-900 transition hover:bg-amber-300">
+      <button type="button" onClick={onUpgrade} className="h-10 flex-none rounded-xl bg-amber-400 px-3.5 text-[13px] font-extrabold text-slate-900 transition hover:bg-amber-300 active:scale-[0.98]">
         {t('cv.pro.upgrade')}
       </button>
     </section>
@@ -301,9 +359,9 @@ function VisitorActions({ profile, onMore }: { profile: UserProfile; onMore: () 
 
   if (profile.blockedByViewer) {
     return (
-      <div className="flex gap-2.5">
-        <IconButton label={t('profile.more')} className="ml-auto h-11 w-11 rounded-xl bg-slate-100 text-slate-800" onClick={onMore}>
-          <Ellipsis size={20} aria-hidden="true" />
+      <div className="flex gap-2">
+        <IconButton label={t('profile.more')} tone="tile" className={cn(SQUARE, 'ml-auto')} onClick={onMore}>
+          <Ellipsis size={18} aria-hidden="true" />
         </IconButton>
       </div>
     );
@@ -315,7 +373,7 @@ function VisitorActions({ profile, onMore }: { profile: UserProfile; onMore: () 
       main = (
         <Button
           variant="soft"
-          className="flex-1"
+          className={cn('flex-1', GREY)}
           aria-pressed
           aria-label={t('profile.friend.requestedLabel', { name: profile.name })}
           disabled={busy || !profile.requestId}
@@ -328,10 +386,10 @@ function VisitorActions({ profile, onMore }: { profile: UserProfile; onMore: () 
     case 'request_received':
       main = (
         <>
-          <Button className="flex-1" disabled={busy || !profile.requestId} onClick={() => profile.requestId && accept.mutate(profile.requestId, { onError: fail })}>
+          <Button className="flex-1 font-extrabold" disabled={busy || !profile.requestId} onClick={() => profile.requestId && accept.mutate(profile.requestId, { onError: fail })}>
             {t('profile.friend.confirm')}
           </Button>
-          <Button variant="soft" className="flex-1" disabled={busy || !profile.requestId} onClick={() => profile.requestId && decline.mutate(profile.requestId, { onError: fail })}>
+          <Button variant="soft" className={cn('flex-1', GREY)} disabled={busy || !profile.requestId} onClick={() => profile.requestId && decline.mutate(profile.requestId, { onError: fail })}>
             {t('profile.friend.delete')}
           </Button>
         </>
@@ -339,14 +397,14 @@ function VisitorActions({ profile, onMore }: { profile: UserProfile; onMore: () 
       break;
     case 'friends':
       main = (
-        <Button variant="soft" className="flex-1" aria-label={t('profile.friend.friendsLabel', { name: profile.name })} icon={<UserCheck size={16} aria-hidden="true" />} onClick={onMore}>
+        <Button variant="soft" className={cn('flex-1', GREY)} aria-label={t('profile.friend.friendsLabel', { name: profile.name })} icon={<UserCheck size={16} aria-hidden="true" />} onClick={onMore}>
           {t('profile.friend.friends')}
         </Button>
       );
       break;
     default:
       main = (
-        <Button className="flex-1" loading={send.isPending} aria-label={t('profile.friend.addLabel', { name: profile.name })} onClick={() => send.mutate(profile.id, { onError: fail })}>
+        <Button className="flex-1 font-extrabold" loading={send.isPending} aria-label={t('profile.friend.addLabel', { name: profile.name })} onClick={() => send.mutate(profile.id, { onError: fail })}>
           {t('profile.friend.add')}
         </Button>
       );
@@ -358,16 +416,15 @@ function VisitorActions({ profile, onMore }: { profile: UserProfile; onMore: () 
       {profile.relation === 'friends' && (
         <Button
           variant="soft"
-          className="flex-1"
+          className={cn('flex-1', GREY)}
           loading={open.isPending}
-          icon={<MessageCircle size={16} aria-hidden="true" />}
           onClick={() => open.mutate(profile.id, { onSuccess: (chat) => navigate(paths.chat(chat.id)), onError: fail })}
         >
           {t('profile.message')}
         </Button>
       )}
-      <IconButton label={t('profile.more')} onClick={onMore} className="h-11 w-11 rounded-xl bg-slate-100 text-slate-800">
-        <Ellipsis size={20} aria-hidden="true" />
+      <IconButton label={t('profile.more')} tone="tile" onClick={onMore} className={SQUARE}>
+        <Ellipsis size={18} aria-hidden="true" />
       </IconButton>
     </div>
   );
@@ -385,7 +442,9 @@ function ProfileSheets({ profile, sheet, setSheet }: { profile: UserProfile; she
   return (
     <>
       <Sheet open={sheet === 'menu'} onClose={close} title={t('profile.menu.title', { name })}>
-        <h2 className="m-0 pb-2 pr-10 text-base font-bold text-slate-900">{t('profile.menu.title', { name })}</h2>
+        <h2 className="m-0 pb-2 pr-12 text-[21px] font-extrabold leading-snug text-slate-900" aria-hidden="true">
+          {t('profile.menu.title', { name })}
+        </h2>
         <ul className="m-0 list-none p-0">
           {profile.relation === 'friends' && (
             <MenuItem icon={UserMinus} onClick={() => setSheet('unfriend')}>
@@ -474,8 +533,12 @@ function ProfileSheets({ profile, sheet, setSheet }: { profile: UserProfile; she
 function MenuItem({ icon: Icon, danger = false, onClick, children }: { icon: LucideIcon; danger?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <li>
-      <button type="button" onClick={onClick} className={cn('flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left text-sm font-bold hover:bg-slate-50', danger ? 'text-ptRed-600' : 'text-slate-800')}>
-        <Icon size={20} aria-hidden="true" />
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn('flex min-h-14 w-full items-center gap-3.5 rounded-xl px-1 text-left text-[15px] font-bold transition-colors hover:bg-slate-50', danger ? 'text-ptRed-600' : 'text-slate-900')}
+      >
+        <Icon size={22} aria-hidden="true" />
         {children}
       </button>
     </li>
@@ -486,9 +549,9 @@ function BlockedCard({ profile }: { profile: UserProfile }) {
   const { t } = useTranslation();
   const block = useToggleBlock();
   return (
-    <section className="mx-3 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs">
-      <h2 className="m-0 text-sm font-extrabold text-slate-900">{t('profile.blocked.title', { name: profile.name })}</h2>
-      <p className="m-0 mb-3 mt-1.5 text-xs leading-relaxed text-slate-600">{t('profile.blocked.body', { name: profile.name })}</p>
+    <section className="flex-none bg-white px-4 py-6 text-center">
+      <h2 className="m-0 text-[17px] font-extrabold text-ink">{t('profile.blocked.title', { name: profile.name })}</h2>
+      <p className="m-0 mb-4 mt-2 text-sm leading-[21px] text-muted">{t('profile.blocked.body', { name: profile.name })}</p>
       <Button
         variant="outline"
         loading={block.isPending}
@@ -512,7 +575,7 @@ function PostsPanel({ profile, own }: { profile: UserProfile; own: boolean }) {
       {posts.isPending && <Loading className="py-8" />}
       {posts.isError && <ErrorState error={posts.error} onRetry={() => void posts.refetch()} />}
       {posts.isSuccess && items.length === 0 && <EmptyState body={own ? t('profile.noPostsOwn') : t('profile.noPosts')} className="py-8" />}
-      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {items.map((p) => (
           <PostRow key={p.id} post={p} />
         ))}
@@ -542,18 +605,18 @@ function PostRow({ post }: { post: Post }) {
 
   return (
     <li>
-      <Link to={post.media?.type === 'video' ? paths.video(post.id) : paths.post(post.id)} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:bg-slate-50">
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <Link to={post.media?.type === 'video' ? paths.video(post.id) : paths.post(post.id)} className="flex gap-3 rounded-2xl border border-line p-3.5 transition hover:bg-slate-50">
+        <span className="flex min-w-0 flex-1 flex-col gap-2">
           {help ? (
             <span className="flex flex-wrap gap-1.5">
-              <span className="rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-ptRed-600">🆘 {t('post.askBadge')}</span>
-              <span className="min-w-0 truncate rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">{[topic, time].filter(Boolean).join(' · ')}</span>
+              <span className="block h-[26px] rounded-[13px] bg-tone-4-bg px-2.5 text-xs font-extrabold leading-[26px] text-tone-4-fg">{t('post.askBadge')}</span>
+              {(topic || time) && <span className="block h-[26px] min-w-0 truncate rounded-[13px] bg-slate-100 px-2.5 text-xs font-bold leading-[26px] text-muted">{[topic, time].filter(Boolean).join(' · ')}</span>}
             </span>
           ) : (
-            <span className="text-[11px] font-semibold text-slate-500">{`${time} · ${t(`common.audience.${post.audience}`)}`}</span>
+            <span className="text-xs font-bold text-muted-2">{`${time} · ${t(`common.audience.${post.audience}`)}`}</span>
           )}
-          <span className="line-clamp-3 block break-words text-sm leading-snug text-slate-800">{text}</span>
-          <span className={cn('block text-[11px] font-bold', help && post.solved ? 'text-ptGreen-700' : 'text-slate-500')}>{footer}</span>
+          <span className="line-clamp-3 block break-words text-[15px] leading-[22px] text-ink">{text}</span>
+          <span className={cn('block text-[13px] font-bold', help && post.solved ? 'text-ptGreen-600' : 'text-muted')}>{footer}</span>
         </span>
         {thumb && <img src={thumb} alt="" loading="lazy" className="h-16 w-16 flex-none rounded-xl bg-slate-100 object-cover" />}
       </Link>
@@ -571,14 +634,14 @@ function PhotosPanel({ profile }: { profile: UserProfile }) {
       {photos.isPending && <Loading className="py-8" />}
       {photos.isError && <ErrorState error={photos.error} onRetry={() => void photos.refetch()} />}
       {photos.isSuccess && items.length === 0 && <EmptyState body={t('profile.noPhotos')} className="py-8" />}
-      <ul className="m-0 grid list-none grid-cols-3 gap-1 overflow-hidden rounded-xl p-0">
+      <ul className="m-0 grid list-none grid-cols-3 gap-1 overflow-hidden rounded-[14px] p-0">
         {items.map((p) => {
           const media = p.media;
           if (!media) return null;
           const video = media.type === 'video';
           return (
             <li key={p.id}>
-              <Link to={video ? paths.video(p.id) : paths.post(p.id)} className="relative block aspect-square bg-slate-900">
+              <Link to={video ? paths.video(p.id) : paths.post(p.id)} className="relative block h-[114px] bg-night">
                 {video ? (
                   <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-white">
                     <Play size={24} fill="currentColor" aria-hidden="true" />
@@ -618,8 +681,8 @@ function AboutPanel({ profile, full }: { profile: UserProfile; full: boolean }) 
         {full && <AboutRow label={t('profile.about.from')}>{district ? t('profile.about.fromValue', { district }) : none}</AboutRow>}
         {full && <AboutRow label={t('profile.about.speaks')}>{profile.speaks || none}</AboutRow>}
         <AboutRow label={t('profile.about.phone')}>
-          <span className="inline-flex items-center gap-1.5 text-slate-500">
-            <Lock size={13} aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5">
+            <Lock size={14} strokeWidth={2.4} aria-hidden="true" />
             {t('profile.about.private')}
           </span>
         </AboutRow>
@@ -630,9 +693,9 @@ function AboutPanel({ profile, full }: { profile: UserProfile; full: boolean }) 
 
 function AboutRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 py-2.5 text-xs last:border-b-0">
-      <dt className="flex-none font-semibold text-slate-500">{label}</dt>
-      <dd className="m-0 min-w-0 break-words text-right font-bold text-slate-900">{children}</dd>
+    <div className="flex items-baseline justify-between gap-3 border-b border-line-3 px-1 py-3 text-sm last:border-b-0">
+      <dt className="flex-none font-semibold text-muted">{label}</dt>
+      <dd className="m-0 min-w-0 break-words text-right font-bold text-ink">{children}</dd>
     </div>
   );
 }

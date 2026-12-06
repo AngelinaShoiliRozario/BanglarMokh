@@ -11,7 +11,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { useGroup, useGroupPosts, useToggleGroup } from '@/lib/api/hooks/groups';
 import { flatPosts } from '@/lib/api/hooks/posts';
 import { errorText } from '@/lib/error-text';
-import { groupMeta, groupName } from '@/lib/groups';
+import { groupMeta, groupName, groupTone } from '@/lib/groups';
 import { paths } from '@/lib/paths';
 
 /** One community group: a short header and the posts written in it. Only members can read the posts. */
@@ -48,7 +48,7 @@ export function GroupPage() {
       <TopBar title={groupName(t, g)} fallback="/groups" />
       <main className="min-h-0 flex-1 overflow-y-auto pb-6">
         <section className="flex items-center gap-3.5 bg-white px-3.5 py-4">
-          <MarkAvatar mark={g.mark} tone={g.tone} size={62} />
+          <MarkAvatar mark={g.mark} tone={groupTone(g)} size={62} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs text-muted-2">{groupMeta(t, g)}</div>
             <div className="mt-0.5 text-xs font-semibold text-muted">{t('common.count.members', { count: g.memberCount })}</div>

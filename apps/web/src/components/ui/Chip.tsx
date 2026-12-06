@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { Fa, type SolidIcon } from './Fa';
 
 interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> {
   selected: boolean;
@@ -7,7 +8,7 @@ interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onCli
   children: ReactNode;
 }
 
-/** A choice button with a clear selected state (cities, topics, districts). */
+/** A choice button with a clear selected state (cities, topics, districts). Round, 40px high, green when chosen (design). */
 export function Chip({ selected, onSelect, children, className, ...rest }: ChipProps) {
   return (
     <button
@@ -15,8 +16,8 @@ export function Chip({ selected, onSelect, children, className, ...rest }: ChipP
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        'inline-flex min-h-9 items-center justify-center rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors',
-        selected ? 'border-ptGreen-600 bg-ptGreen-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+        'inline-flex h-10 items-center justify-center gap-1.5 rounded-full border-[1.5px] px-4 text-sm font-bold transition-colors',
+        selected ? 'border-ptGreen-600 bg-ptGreen-600 text-white' : 'border-line-2 bg-white text-slate-900 hover:bg-slate-50',
         className,
       )}
       {...rest}
@@ -29,6 +30,8 @@ export function Chip({ selected, onSelect, children, className, ...rest }: ChipP
 interface PillOption<T extends string> {
   id: T;
   label: string;
+  /** A small picture before the words (for example the job type). It is decoration only: the words carry the meaning. */
+  icon?: SolidIcon;
 }
 
 interface FilterPillsProps<T extends string> {
@@ -37,12 +40,22 @@ interface FilterPillsProps<T extends string> {
   onChange: (id: T) => void;
   label: string;
   className?: string;
-  /** Extra classes for every pill. The design uses a slightly different size on each screen. */
+  /** Extra classes for every pill. */
   pillClassName?: string;
+  /** Look of the pills that are not chosen. Default is light grey, for white screens. On the grey feed use white. */
+  idleClassName?: string;
 }
 
-/** The small filter buttons (design: dark when chosen, light grey otherwise). */
-export function FilterPills<T extends string>({ options, value, onChange, label, className, pillClassName }: FilterPillsProps<T>) {
+/** The round filter tabs of the design (Requests, Suggestions, Your friends): green when chosen, light grey otherwise. */
+export function FilterPills<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  className,
+  pillClassName,
+  idleClassName = 'bg-slate-100 text-slate-900 hover:bg-slate-200',
+}: FilterPillsProps<T>) {
   return (
     <div role="group" aria-label={label} className={cn('no-scrollbar flex gap-2 overflow-x-auto', className)}>
       {options.map((o) => {
@@ -53,8 +66,9 @@ export function FilterPills<T extends string>({ options, value, onChange, label,
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.id)}
-            className={cn('min-h-8 flex-none rounded-lg px-3 py-1 text-[11px] transition-colors', on ? 'bg-slate-900 font-bold text-white' : 'bg-slate-100 font-semibold text-slate-600 hover:bg-slate-200', pillClassName)}
+            className={cn('inline-flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-extrabold transition-colors', on ? 'bg-ptGreen-600 text-white' : idleClassName, pillClassName)}
           >
+            {o.icon && <Fa name={o.icon} strokeWidth={2.2} className="text-base" />}
             {o.label}
           </button>
         );
@@ -70,10 +84,10 @@ interface SegmentedProps<T extends string> {
   label: string;
 }
 
-/** The white-on-grey tab control of the design (slate-100 track, white chosen tab). */
+/** The segmented tab control of the design: a grey track, the chosen tab is a white card with green letters. */
 export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+    <div role="group" aria-label={label} className="flex gap-1 rounded-[14px] bg-slate-100 p-[3px] text-sm">
       {options.map((o) => {
         const on = o.id === value;
         return (
@@ -82,8 +96,9 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.id)}
-            className={cn('flex-1 rounded-lg py-2 transition-colors', on ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500')}
+            className={cn('inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] px-1.5 py-1 text-center leading-tight transition-colors', on ? 'bg-white font-extrabold text-ptGreen-600 shadow-pop' : 'font-bold text-slate-600')}
           >
+            {o.icon && <Fa name={o.icon} strokeWidth={2.2} className="text-base" />}
             {o.label}
           </button>
         );

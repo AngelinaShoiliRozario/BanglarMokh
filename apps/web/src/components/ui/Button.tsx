@@ -4,7 +4,7 @@ import { Link, type LinkProps } from 'react-router';
 import { cn } from '@/lib/cn';
 
 type Variant = 'primary' | 'outline' | 'soft' | 'tile' | 'ghost' | 'danger' | 'light';
-type Size = 'sm' | 'md' | 'lg';
+type Size = 'sm' | 'md' | 'lg' | 'pill' | 'chip';
 
 interface Look {
   variant?: Variant;
@@ -12,21 +12,26 @@ interface Look {
   full?: boolean;
 }
 
-/** Colours of the design: green buttons with a soft shadow, slate-100 for the quiet ones. */
+/** Colours of the Culture bg design: flat green buttons, warm grey for the quiet ones, a thin green line for outlines. */
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-ptGreen-600 text-white shadow-xs hover:bg-ptGreen-700 disabled:opacity-50',
-  outline: 'border border-ptGreen-600 bg-transparent text-ptGreen-700 hover:bg-emerald-50 disabled:opacity-50',
-  soft: 'bg-slate-100 text-slate-800 hover:bg-slate-200 disabled:opacity-50',
-  tile: 'bg-slate-100 text-ptGreen-700 hover:bg-slate-200 disabled:opacity-50',
-  ghost: 'bg-transparent text-ptGreen-700 hover:bg-emerald-50 disabled:opacity-50',
-  danger: 'bg-ptRed-600 text-white shadow-xs hover:bg-ptRed-500 disabled:opacity-50',
-  light: 'bg-white text-ptGreen-700 shadow-xs hover:bg-emerald-50 disabled:opacity-60',
+  primary: 'bg-ptGreen-600 text-white hover:bg-ptGreen-700 disabled:opacity-50',
+  outline: 'border-[1.5px] border-ptGreen-600 bg-transparent text-ptGreen-600 hover:bg-ptGreen-50 disabled:opacity-50',
+  soft: 'bg-slate-100 text-slate-900 hover:bg-slate-200 disabled:opacity-50',
+  tile: 'bg-slate-100 text-ptGreen-600 hover:bg-slate-200 disabled:opacity-50',
+  ghost: 'bg-transparent text-ptGreen-600 hover:bg-ptGreen-50 disabled:opacity-50',
+  danger: 'bg-ptRed-600 text-white hover:bg-ptRed-500 disabled:opacity-50',
+  light: 'bg-white text-ptGreen-600 hover:bg-ptGreen-50 disabled:opacity-60',
 };
-/** The design's buttons are small bold type on rounded-xl. Heights stay at 36px or more, so they are easy to tap. */
+/**
+ * Sizes copied from the design. sm = 40px small button (r12, 13px), md = 44px (r12, 14px), lg = 56px main button (r16, 16px),
+ * pill = the 40px round action in a top bar (Post, Create), chip = a small round tab-like button (Mark all read).
+ */
 const SIZES: Record<Size, string> = {
-  sm: 'h-9 rounded-lg px-3 text-[11px] font-bold',
-  md: 'h-10 rounded-xl px-4 text-xs font-bold',
-  lg: 'h-12 rounded-2xl px-5 text-sm font-bold',
+  sm: 'h-10 rounded-xl px-3.5 text-[13px] font-bold',
+  md: 'h-11 rounded-xl px-4 text-sm font-bold',
+  lg: 'h-14 rounded-2xl px-5 text-base font-bold',
+  pill: 'h-10 rounded-full px-5 text-[15px] font-extrabold',
+  chip: 'h-10 rounded-full px-3 text-[13px] font-extrabold',
 };
 
 /** One place that decides how a button looks, so every button is at least 40px high and easy to tap. */

@@ -3,7 +3,10 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { brand } from '@/brand';
 import { Avatar, GroupAvatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
+import { Note } from '@/components/ui/Note';
+import { SearchField } from '@/components/ui/SearchField';
 import { Sheet } from '@/components/ui/Sheet';
 import { Loading } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
@@ -82,52 +85,38 @@ export function SharePostSheet({ post, onClose }: Props) {
 
   return (
     <Sheet open={open} onClose={onClose} title={t('post.share.title')}>
-      <h3 aria-hidden="true" className="m-0 pr-10 text-base font-bold text-slate-900">
+      <h3 aria-hidden="true" className="m-0 pr-12 text-[21px] font-extrabold leading-snug text-ink">
         {t('post.share.title')}
       </h3>
 
       {isPublic ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => void copy()} className="flex items-center justify-center gap-1.5 rounded-xl bg-ptGreen-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-ptGreen-700">
-            <Fa name="link" /> {t('post.share.copyLink')}
-          </button>
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Button icon={<Fa name="link" strokeWidth={2.2} className="text-base" />} onClick={() => void copy()}>
+            {t('post.share.copyLink')}
+          </Button>
           {canNativeShare && (
-            <button type="button" onClick={() => void nativeShare()} className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-200">
-              <Fa name="share" /> {t('post.share.moreApps')}
-            </button>
+            <Button variant="soft" icon={<Fa name="share" strokeWidth={2.2} className="text-base" />} onClick={() => void nativeShare()}>
+              {t('post.share.moreApps')}
+            </Button>
           )}
         </div>
       ) : (
-        <p className="m-0 mt-3 flex items-start gap-2 rounded-xl bg-amber-50 p-2.5 text-[11px] font-medium leading-snug text-amber-800">
-          <Fa name="lock" className="mt-0.5" />
+        <Note icon="lock" role={null} className="mt-4">
           {t('post.share.noLink')}
-        </p>
+        </Note>
       )}
 
-      <h4 className="m-0 mt-4 text-xs font-bold text-slate-800">{t('post.share.sendInChat')}</h4>
-      <div className="relative mt-2">
-        <Fa name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500" />
-        <label htmlFor="share-q" className="sr-only-label">
-          {t('post.share.search')}
-        </label>
-        <input
-          id="share-q"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t('post.share.search')}
-          maxLength={40}
-          className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs outline-none focus:border-ptGreen-600"
-        />
-      </div>
+      <h4 className="m-0 mb-2.5 mt-5 text-[13px] font-extrabold text-muted">{t('post.share.sendInChat')}</h4>
+      <SearchField value={q} onChange={setQ} label={t('post.share.search')} placeholder={t('post.share.search')} />
       <div className="-mx-2 mt-2 max-h-[34dvh] overflow-y-auto">
         {loading && <Loading className="py-6" />}
-        {!loading && groups.length === 0 && people.length === 0 && <p className="m-0 px-4 py-6 text-center text-xs leading-5 text-slate-600">{t('post.share.empty')}</p>}
+        {!loading && groups.length === 0 && people.length === 0 && <p className="m-0 px-4 py-6 text-center text-sm leading-5 text-muted">{t('post.share.empty')}</p>}
         <ul className="m-0 list-none p-0">
           {groups.map((c) => (
             <li key={c.id}>
-              <button type="button" disabled={busy} onClick={() => void sendTo(c.title, c.id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50">
-                <GroupAvatar photoUrl={c.photoUrl} members={c.preview} size={40} />
-                <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{c.title}</span>
+              <button type="button" disabled={busy} onClick={() => void sendTo(c.title, c.id)} className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50 disabled:opacity-60">
+                <GroupAvatar photoUrl={c.photoUrl} members={c.preview} size={44} />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-ink">{c.title}</span>
               </button>
             </li>
           ))}
@@ -137,10 +126,10 @@ export function SharePostSheet({ post, onClose }: Props) {
                 type="button"
                 disabled={busy}
                 onClick={() => void sendTo(f.user.name, openDirect.mutateAsync(f.user.id).then((c) => c.id))}
-                className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50"
+                className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50 disabled:opacity-60"
               >
-                <Avatar user={f.user} size={40} online={f.online} />
-                <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{f.user.name}</span>
+                <Avatar user={f.user} size={44} online={f.online} />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-ink">{f.user.name}</span>
               </button>
             </li>
           ))}
