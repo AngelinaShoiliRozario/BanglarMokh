@@ -48,6 +48,7 @@ export function notificationText(t: TFunction, n: Notification): string {
     case 'answer':
       return snippet ? t('notifications.text.answer', { snippet }) : t('notifications.text.answerPlain');
     case 'reply':
+      if (n.data.toComment) return snippet ? t('notifications.text.replyComment', { snippet }) : t('notifications.text.replyCommentPlain');
       return snippet ? t('notifications.text.reply', { snippet }) : t('notifications.text.replyPlain');
     case 'solution':
       return n.data.count ? t('notifications.text.solution', { count: n.data.count }) : t('notifications.text.solutionPlain');

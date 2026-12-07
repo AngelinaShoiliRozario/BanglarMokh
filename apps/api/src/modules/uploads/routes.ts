@@ -79,7 +79,7 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
       // A random 128-bit name: nobody can guess a link, and the original file name is never used.
       const name = `${randomHex(16)}.${ext}`;
       const url = await storage.put(name, data);
-      await db.uploads.insert({ id: newId(), ownerId: me, kind, url, bytes: data.length, createdAt: nowIso() });
+      await db.uploads.insert({ id: newId(), ownerId: me, kind, url, bytes: data.length, width, height, createdAt: nowIso() });
 
       const result: UploadResult = { url, kind, bytes: data.length, width, height };
       return reply.status(201).send(result);

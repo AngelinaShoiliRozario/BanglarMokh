@@ -1,5 +1,7 @@
 import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
-import type { DB, PostsTable } from '../schema.js';
+import type { DB, PostMediaTable, PostsTable } from '../schema.js';
+
+export type PostMediaRow = Selectable<PostMediaTable>;
 
 export type PostRow = Selectable<PostsTable> & {
   authorName: string;
@@ -7,6 +9,10 @@ export type PostRow = Selectable<PostsTable> & {
   authorCity: string | null;
   groupName: string | null;
 };
+
+/** "This post has a picture / a video." Used by the Videos chip of the feed and by the photos tab of a profile. */
+const hasMedia = (type: 'image' | 'video') =>
+  sql<boolean>`EXISTS (SELECT 1 FROM post_media pm WHERE pm.post_id = posts.id AND pm.type = ${type})`;
 
 /**
  * WHO CAN SEE A POST (one rule, used by every query):
@@ -48,6 +54,30 @@ export function createPostsRepo(db: Kysely<DB>) {
       await db.insertInto('posts').values(row).execute();
     },
 
+    /** Save the pictures of a new post (in order). Call it in the same transaction as insert. */
+    insertMedia: async (rows: Insertable<PostMediaTable>[]) => {
+      if (rows.length > 0) await db.insertInto('postMedia').values(rows).execute();
+    },
+
+    /** Is there any post with a picture or video yet? (The seed script uses it to know whether the demo pictures are already there.) */
+    async anyWithMedia(): Promise<boolean> {
+      const row = await db.selectFrom('postMedia').select('postId').limit(1).executeTakeFirst();
+      return !!row;
+    },
+
+    /** The pictures of many posts at once, in the author's order. */
+    async mediaOf(postIds: string[]): Promise<Map<string, PostMediaRow[]>> {
+      const out = new Map<string, PostMediaRow[]>();
+      if (postIds.length === 0) return out;
+      const rows = await db.selectFrom('postMedia').selectAll().where('postId', 'in', postIds).orderBy('postId').orderBy('position').execute();
+      for (const r of rows) {
+        const list = out.get(r.postId);
+        if (list) list.push(r);
+        else out.set(r.postId, [r]);
+      }
+      return out;
+    },
+
     /** The post only if this viewer is allowed to see it. */
     byIdVisible: (id: string, viewerId: string): Promise<PostRow | undefined> =>
       base().where('posts.id', '=', id).where(postVisibleTo(viewerId)).executeTakeFirst(),
@@ -67,13 +97,13 @@ export function createPostsRepo(db: Kysely<DB>) {
       if (o.cursor) q = q.where('posts.id', '<', o.cursor);
       if (o.kind) q = q.where('posts.kind', '=', o.kind);
       if (o.topic) q = q.where('posts.topic', '=', o.topic);
-      if (o.media) q = q.where('posts.mediaType', '=', o.media);
+      if (o.media) q = q.where(hasMedia(o.media));
       return q.orderBy('posts.id', 'desc').limit(o.limit + 1).execute();
     },
 
     async byAuthor(authorId: string, viewerId: string, o: { cursor?: string; limit: number; mediaOnly?: boolean }): Promise<PostRow[]> {
       let q = base().where('posts.authorId', '=', authorId).where(postVisibleTo(viewerId));
-      if (o.mediaOnly) q = q.where('posts.mediaType', '=', 'image');
+      if (o.mediaOnly) q = q.where(hasMedia('image'));
       if (o.cursor) q = q.where('posts.id', '<', o.cursor);
       return q.orderBy('posts.id', 'desc').limit(o.limit + 1).execute();
     },

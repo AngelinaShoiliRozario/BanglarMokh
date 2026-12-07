@@ -1,5 +1,6 @@
-import type { CreatePostBody, Post, Reply } from '@banglarmokh/contracts';
-import type { PostRow, ReplyRow } from '../../db/index.js';
+import type { CreatePostBody, Media, Post, Reply } from '@banglarmokh/contracts';
+import { maxReplyDepth } from '@banglarmokh/contracts/constants';
+import type { PostMediaRow, PostRow, ReplyRow } from '../../db/index.js';
 import { forbidden, notFound, unprocessable } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 import { containsSensitiveNumber } from '../../lib/sensitive.js';
@@ -13,6 +14,27 @@ const SENSITIVE_MSG = 'Please remove bank, card or passport numbers. Never share
 /** A post is hidden for review after this many different people report it. */
 export const AUTO_HIDE_REPORTS = 3;
 
+const toMedia = (m: PostMediaRow): Media => ({ type: m.type as Media['type'], url: m.url, durationSec: m.durationSec, width: m.width, height: m.height });
+
+/**
+ * Keep only comments whose whole chain of parents is still shown (a parent can be hidden, removed, or written by someone
+ * you blocked). A reply under a missing comment would make no sense and could quote words you chose not to see.
+ */
+function withoutOrphans(rows: ReplyRow[]): ReplyRow[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ok = new Map<string, boolean>();
+  const shown = (r: ReplyRow, guard = 0): boolean => {
+    if (!r.parentId) return true;
+    const known = ok.get(r.id);
+    if (known !== undefined) return known;
+    const parent = byId.get(r.parentId);
+    const result = !!parent && guard < 10 && shown(parent, guard + 1);
+    ok.set(r.id, result);
+    return result;
+  };
+  return rows.filter((r) => shown(r));
+}
+
 export function createPostsService(deps: Deps) {
   const { db } = deps;
 
@@ -21,11 +43,12 @@ export function createPostsService(deps: Deps) {
     const ids = rows.map((r) => r.id);
     const authorIds = [...new Set(rows.map((r) => r.authorId))];
     const solvedIds = rows.map((r) => r.solvedReplyId).filter((x): x is string => !!x);
-    const [liked, saved, following, solved] = await Promise.all([
+    const [liked, saved, following, solved, media] = await Promise.all([
       db.reactions.among(viewerId, 'post_like', ids),
       db.reactions.among(viewerId, 'post_save', ids),
       db.reactions.among(viewerId, 'follow', authorIds),
       db.replies.byIds(solvedIds),
+      db.posts.mediaOf(ids),
     ]);
     const solvedById = new Map(solved.map((r) => [r.id, r]));
     return rows.map((r) => {
@@ -39,7 +62,7 @@ export function createPostsService(deps: Deps) {
         group: r.groupId && r.groupName ? { id: r.groupId, name: r.groupName } : null,
         city: r.city,
         author: brief({ id: r.authorId, name: r.authorName, avatarUrl: r.authorAvatarUrl, city: r.authorCity }),
-        media: r.mediaType && r.mediaUrl ? { type: r.mediaType as 'image' | 'video', url: r.mediaUrl, durationSec: r.mediaDurationSec } : null,
+        media: (media.get(r.id) ?? []).map(toMedia),
         likeCount: r.likeCount,
         replyCount: r.replyCount,
         shareCount: r.shareCount,
@@ -75,32 +98,46 @@ export function createPostsService(deps: Deps) {
     }
     // Friends-only posts are semi-private. Everything else is seen by strangers, so no bank or card numbers.
     if (body.audience !== 'friends' && containsSensitiveNumber(body.text)) throw unprocessable('sensitive_data', SENSITIVE_MSG);
-    if (body.media) await assertOwnedMedia(deps, userId, [{ url: body.media.url, as: body.media.type }]);
+    const media = body.media ?? [];
+    // Every picture must be a file this person uploaded. (The body schema already limits the count and the mix.)
+    await assertOwnedMedia(deps, userId, media.map((m) => ({ url: m.url, as: m.type })));
+    // The size of each picture comes from our own upload record, never from the person's request.
+    const sizes = await db.uploads.sizesOf(userId, media.map((m) => m.url));
 
     const id = newId();
     const now = nowIso();
-    await db.posts.insert({
-      id,
-      authorId: userId,
-      kind: body.kind,
-      text: body.text,
-      topic: body.topic ?? null,
-      audience: body.audience,
-      groupId,
-      city: me.city,
-      mediaType: body.media?.type ?? null,
-      mediaUrl: body.media?.url ?? null,
-      mediaDurationSec: body.media?.durationSec ?? null,
-      likeCount: 0,
-      replyCount: 0,
-      shareCount: 0,
-      viewCount: 0,
-      solvedReplyId: null,
-      solvedAt: null,
-      status: 'visible',
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
+    await db.transaction(async (tx) => {
+      await tx.posts.insert({
+        id,
+        authorId: userId,
+        kind: body.kind,
+        text: body.text,
+        topic: body.topic ?? null,
+        audience: body.audience,
+        groupId,
+        city: me.city,
+        likeCount: 0,
+        replyCount: 0,
+        shareCount: 0,
+        viewCount: 0,
+        solvedReplyId: null,
+        solvedAt: null,
+        status: 'visible',
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      });
+      await tx.posts.insertMedia(
+        media.map((m, position) => ({
+          postId: id,
+          position,
+          type: m.type,
+          url: m.url,
+          durationSec: m.type === 'video' ? (m.durationSec ?? null) : null,
+          width: m.type === 'image' ? (sizes.get(m.url)?.width ?? null) : null,
+          height: m.type === 'image' ? (sizes.get(m.url)?.height ?? null) : null,
+        })),
+      );
     });
     return hydrateOne(await getVisible(id, userId), userId);
   }
@@ -151,6 +188,8 @@ export function createPostsService(deps: Deps) {
       helpfulCount: r.helpfulCount,
       viewerHelpful: helpful.has(r.id),
       isSolution: r.id === solvedReplyId,
+      parentId: r.parentId,
+      depth: r.depth,
       createdAt: r.createdAt,
     }));
     // Accepted answer first, then the most helpful, then the oldest.
@@ -161,18 +200,48 @@ export function createPostsService(deps: Deps) {
     const post = await getVisible(postId, userId);
     const hidden = await db.blocks.hiddenIds(userId);
     const rows = await db.replies.listByPost(postId, hidden);
-    return hydrateReplies(rows, post.solvedReplyId, userId);
+    return hydrateReplies(withoutOrphans(rows), post.solvedReplyId, userId);
   }
 
-  async function createReply(userId: string, postId: string, text: string): Promise<Reply> {
+  /**
+   * Write a comment under a post, or a reply to another comment (`parentId`).
+   * Replies can go two levels deep. Someone who answers a comment that is already at the last level is placed
+   * right next to it (same parent), so a long chat never turns into a staircase that is too narrow to read.
+   */
+  async function createReply(userId: string, postId: string, text: string, parentId?: string): Promise<Reply> {
     const post = await getVisible(postId, userId);
     if (post.audience !== 'friends' && containsSensitiveNumber(text)) throw unprocessable('sensitive_data', SENSITIVE_MSG);
+
+    let parent: ReplyRow | undefined;
+    if (parentId) {
+      parent = await db.replies.byId(parentId);
+      // "Not found" for a comment on another post, a removed comment, or a comment by someone who blocked you or whom you blocked:
+      // the answer never tells which of these it was.
+      const hidden = parent ? await db.blocks.hiddenIds(userId) : [];
+      if (!parent || parent.postId !== postId || hidden.includes(parent.authorId)) throw notFound('Comment not found');
+    }
+    const atLastLevel = !!parent && parent.depth >= maxReplyDepth;
+    const placedUnder = parent ? (atLastLevel ? parent.parentId : parent.id) : null;
+    const depth = parent ? Math.min(parent.depth + 1, maxReplyDepth) : 0;
+
     const id = newId();
     const now = nowIso();
     await db.transaction(async (tx) => {
-      await tx.replies.insert({ id, postId, authorId: userId, text, helpfulCount: 0, status: 'visible', createdAt: now, deletedAt: null });
+      await tx.replies.insert({ id, postId, authorId: userId, text, helpfulCount: 0, status: 'visible', parentId: placedUnder, depth, createdAt: now, deletedAt: null });
       await tx.posts.adjustReplies(postId, 1);
-      if (post.authorId !== userId) {
+      if (parent) {
+        // A reply to a comment tells the person who wrote that comment. The owner of the post is not told about every
+        // branch of every thread, only about comments written directly under their post.
+        if (parent.authorId !== userId) {
+          await notify(tx.notifications, {
+            userId: parent.authorId,
+            type: 'reply',
+            actorId: userId,
+            target: { type: 'post', id: postId },
+            data: { snippet: snippet(parent.text), toComment: 1 },
+          });
+        }
+      } else if (post.authorId !== userId) {
         await notify(tx.notifications, {
           userId: post.authorId,
           type: post.kind === 'help' ? 'answer' : 'reply',
@@ -208,6 +277,7 @@ export function createPostsService(deps: Deps) {
     if (post.kind !== 'help') throw unprocessable('not_a_question', 'Only questions can be marked as solved');
     const reply = await db.replies.byId(replyId);
     if (!reply || reply.postId !== postId) throw notFound('Answer not found');
+    if (reply.depth > 0) throw unprocessable('not_an_answer', 'Choose an answer to the question, not a reply to another answer');
     if (reply.authorId === userId) throw unprocessable('own_answer', 'You cannot choose your own answer');
     const now = nowIso();
     const ok = await db.transaction(async (tx) => {

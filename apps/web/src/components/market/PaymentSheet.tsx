@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { Note } from '@/components/ui/Note';
 import { Sheet } from '@/components/ui/Sheet';
 import { PRICE } from '@/lib/marketplace';
 
@@ -24,20 +26,20 @@ export function PaymentSheet({ item, onClose }: PaymentSheetProps) {
   return (
     <Sheet open={item !== null} onClose={onClose} title={title}>
       {item && (
-        <div className="space-y-4">
-          <div className="pr-10">
-            <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">{t('pay.tag')}</span>
-            <h2 className="m-0 mt-1 text-base font-extrabold text-slate-900">{title}</h2>
-            <p className="m-0 text-lg font-extrabold text-ptGreen-600">{price}</p>
+        <div className="flex flex-col gap-4">
+          <div className="pr-12">
+            <span className="inline-flex h-5 items-center rounded-md bg-tone-0-bg px-2 text-[11px] font-extrabold uppercase tracking-wide text-tone-0-fg">{t('pay.tag')}</span>
+            <h2 className="m-0 mt-1.5 text-[21px] font-extrabold leading-snug text-ink" aria-hidden="true">
+              {title}
+            </h2>
+            <p className="m-0 text-xl font-extrabold text-ptGreen-600">{price}</p>
           </div>
-          <p className="text-xs leading-relaxed text-slate-600">{t(`pay.items.${item}.body`)}</p>
-          <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold leading-snug text-amber-900">
-            {t('pay.soon')}
-          </p>
-          <button type="button" disabled className="w-full rounded-2xl bg-slate-300 py-3 text-sm font-bold text-white">
+          <p className="m-0 text-sm leading-[21px] text-muted">{t(`pay.items.${item}.body`)}</p>
+          <Note>{t('pay.soon')}</Note>
+          <Button size="lg" full disabled>
             {t('pay.button', { price })}
-          </button>
-          <p className="text-[11px] leading-snug text-slate-500">{t('pay.safe')}</p>
+          </Button>
+          <p className="m-0 text-xs leading-[18px] text-muted-2">{t('pay.safe')}</p>
         </div>
       )}
     </Sheet>

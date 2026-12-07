@@ -22,7 +22,7 @@ import { createUploadsRepo } from './sql/repos/uploads.js';
 import { createUsersRepo } from './sql/repos/users.js';
 
 export type { UserRow } from './sql/repos/users.js';
-export type { PostRow } from './sql/repos/posts.js';
+export type { PostMediaRow, PostRow } from './sql/repos/posts.js';
 export type { ReplyRow } from './sql/repos/replies.js';
 export type { StoryRow } from './sql/repos/stories.js';
 export type { GroupRow } from './sql/repos/groups.js';

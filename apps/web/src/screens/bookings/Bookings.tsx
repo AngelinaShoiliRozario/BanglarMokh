@@ -5,8 +5,11 @@ import { useNavigate } from 'react-router';
 import { Screen } from '@/components/layout/Screen';
 import { StarPicker, Stars } from '@/components/market/Stars';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
+import { Segmented } from '@/components/ui/Chip';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { Fa } from '@/components/ui/Fa';
+import { Note } from '@/components/ui/Note';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
 import { TopBar } from '@/components/ui/TopBar';
@@ -18,10 +21,11 @@ import { paths } from '@/lib/paths';
 
 type Role = 'customer' | 'provider';
 
+/** The little status tag, in the same soft colours as the other tags of the design. */
 const STATUS_LOOK: Record<BookingStatus, string> = {
-  requested: 'bg-amber-100 text-amber-800',
-  accepted: 'bg-blue-50 text-blue-700',
-  completed: 'bg-emerald-100 text-ptGreen-700',
+  requested: 'bg-tone-0-bg text-tone-0-fg',
+  accepted: 'bg-tone-4-bg text-tone-4-fg',
+  completed: 'bg-brand-tint text-ptGreen-600',
   declined: 'bg-slate-100 text-slate-600',
   cancelled: 'bg-slate-100 text-slate-600',
 };
@@ -34,34 +38,27 @@ export function Bookings() {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <Screen className="bg-slate-100">
+    <Screen className="bg-page">
       <TopBar title={t('bookings.title')} fallback={paths.services} />
-      <div className="border-b border-slate-100 bg-white px-3.5 py-2.5">
-        <div role="group" aria-label={t('bookings.tabs.label')} className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">
-          {(['customer', 'provider'] as const).map((r) => (
-            <button
-              key={r}
-              type="button"
-              aria-pressed={role === r}
-              onClick={() => setRole(r)}
-              className={cn('rounded-lg py-2 transition', role === r ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500')}
-            >
-              {t(`bookings.tabs.${r}`)}
-            </button>
-          ))}
-        </div>
+      <div className="flex-none border-b border-line bg-white px-4 pb-3 pt-1">
+        <Segmented
+          label={t('bookings.tabs.label')}
+          value={role}
+          onChange={setRole}
+          options={[
+            { id: 'customer', label: t('bookings.tabs.customer') },
+            { id: 'provider', label: t('bookings.tabs.provider') },
+          ]}
+        />
       </div>
 
-      <main className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-3 pb-6">
-        <p role="note" className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold leading-snug text-amber-900">
-          <Fa name="triangle-exclamation" className="mt-0.5 flex-none text-amber-600" />
-          <span>{t('bookings.safe')}</span>
-        </p>
+      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-6 pt-3 [&>*]:flex-none">
+        <Note icon="triangle-exclamation">{t('bookings.safe')}</Note>
 
         {list.isPending && (
-          <div className="space-y-3" role="status" aria-busy="true">
+          <div className="flex flex-col gap-3" role="status" aria-busy="true">
             {[0, 1].map((n) => (
-              <Skeleton key={n} className="h-36 rounded-2xl" />
+              <Skeleton key={n} className="h-36 rounded-[20px]" />
             ))}
           </div>
         )}
@@ -71,21 +68,18 @@ export function Bookings() {
           <BookingCard key={b.id} booking={b} role={role} />
         ))}
         {list.hasNextPage && (
-          <button
-            type="button"
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
+          <Button variant="soft" size="lg" full loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
             {t('bookings.showMore')}
-          </button>
+          </Button>
         )}
       </main>
     </Screen>
   );
 }
 
-const BTN = 'min-w-[110px] flex-1 rounded-xl py-2 text-xs font-bold transition disabled:opacity-50';
+/** The action buttons of a booking share the row: each is at least 110px wide, so on a small phone they wrap onto two lines. */
+const BTN = 'min-w-[110px] flex-1';
+const RED = 'bg-ptRed-50 text-ptRed-600 hover:bg-red-100';
 
 function BookingCard({ booking: b, role }: { booking: Booking; role: Role }) {
   const { t, i18n } = useTranslation();
@@ -118,26 +112,26 @@ function BookingCard({ booking: b, role }: { booking: Booking; role: Role }) {
   };
 
   return (
-    <article className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+    <article className="flex flex-col gap-3 rounded-[20px] bg-white p-4">
       <div className="flex items-start gap-3">
-        <Avatar user={other} size={44} shape="square" className="rounded-2xl border border-slate-200" />
+        <Avatar user={other} size={48} shape="square" className="rounded-2xl" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="m-0 truncate text-sm font-extrabold text-slate-900">{b.service.title}</h2>
-            <span className={cn('shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-bold', STATUS_LOOK[b.status])}>{t(`bookings.status.${b.status}`)}</span>
+            <h2 className="m-0 truncate text-[17px] font-extrabold leading-snug text-ink">{b.service.title}</h2>
+            <span className={cn('flex h-5 flex-none items-center rounded-md px-1.5 text-[11px] font-extrabold', STATUS_LOOK[b.status])}>{t(`bookings.status.${b.status}`)}</span>
           </div>
-          <p className="m-0 text-xs font-semibold text-slate-600">{t(`bookings.with.${role}`, { name: other.name })}</p>
-          <p className="m-0 mt-1 text-[11px] text-slate-500">
-            <Fa name="calendar-days" className="mr-1" />
+          <p className="m-0 text-[13px] font-bold text-slate-700">{t(`bookings.with.${role}`, { name: other.name })}</p>
+          <p className="m-0 mt-1 text-[13px] leading-[18px] text-muted">
+            <Fa name="calendar-days" strokeWidth={2.2} className="mr-1" />
             {t('bookings.when', { day: dayText(b.day, i18n.language), slot: t(`services.slots.${b.slot}`) })}
           </p>
           {b.address ? (
-            <p className="m-0 text-[11px] text-slate-500">
-              <Fa name="location-dot" className="mr-1 text-ptRed-500" />
+            <p className="m-0 text-[13px] leading-[18px] text-muted">
+              <Fa name="location-dot" strokeWidth={2.2} className="mr-1 text-ptRed-600" />
               {t('bookings.address', { address: b.address })}
             </p>
           ) : (
-            role === 'provider' && b.status === 'requested' && <p className="m-0 text-[11px] text-slate-500">{t('bookings.addressLater')}</p>
+            role === 'provider' && b.status === 'requested' && <p className="m-0 text-[13px] leading-[18px] text-muted">{t('bookings.addressLater')}</p>
           )}
         </div>
       </div>
@@ -145,55 +139,55 @@ function BookingCard({ booking: b, role }: { booking: Booking; role: Role }) {
       <div className="flex flex-wrap gap-2">
         {role === 'provider' && b.status === 'requested' && (
           <>
-            <button type="button" disabled={setStatus.isPending} onClick={() => change('accepted')} className={cn(BTN, 'bg-ptGreen-600 text-white hover:bg-ptGreen-700')}>
+            <Button className={BTN} disabled={setStatus.isPending} onClick={() => change('accepted')}>
               {t('bookings.accept')}
-            </button>
-            <button type="button" disabled={setStatus.isPending} onClick={() => setConfirm('declined')} className={cn(BTN, 'bg-red-50 text-ptRed-600 hover:bg-red-100')}>
+            </Button>
+            <Button variant="soft" className={cn(BTN, RED)} disabled={setStatus.isPending} onClick={() => setConfirm('declined')}>
               {t('bookings.decline')}
-            </button>
+            </Button>
           </>
         )}
         {role === 'provider' && b.status === 'accepted' && (
-          <button type="button" disabled={setStatus.isPending} onClick={() => change('completed')} className={cn(BTN, 'bg-ptGreen-600 text-white hover:bg-ptGreen-700')}>
+          <Button className={BTN} disabled={setStatus.isPending} onClick={() => change('completed')}>
             {t('bookings.complete')}
-          </button>
+          </Button>
         )}
         {(b.status === 'accepted' || (role === 'customer' && b.status === 'requested')) && (
-          <button type="button" disabled={setStatus.isPending} onClick={() => setConfirm('cancelled')} className={cn(BTN, 'bg-red-50 text-ptRed-600 hover:bg-red-100')}>
+          <Button variant="soft" className={cn(BTN, RED)} disabled={setStatus.isPending} onClick={() => setConfirm('cancelled')}>
             {t('bookings.cancel')}
-          </button>
+          </Button>
         )}
         {alive && (
-          <button
-            type="button"
+          <Button
+            variant="soft"
+            className={BTN}
+            icon={<Fa name="comment-dots" strokeWidth={2.2} className="text-base text-ptGreen-600" />}
             disabled={contact.isPending}
-            onClick={message}
             aria-label={t('bookings.messageLabel', { name: other.name, title: b.service.title })}
-            className={cn(BTN, 'flex items-center justify-center gap-1.5 bg-slate-100 text-slate-800 hover:bg-slate-200')}
+            onClick={message}
           >
-            <Fa name="comment-dots" className="text-ptGreen-600" />
             {t('bookings.message')}
-          </button>
+          </Button>
         )}
       </div>
 
       {b.status === 'completed' && (
-        <div className="space-y-1.5 rounded-2xl bg-slate-50 p-3">
+        <div className="flex flex-col gap-2 rounded-2xl bg-field p-3">
           {b.rating !== null ? (
-            <p className="flex items-center gap-2 text-xs font-bold text-slate-700">
+            <p className="m-0 flex items-center gap-2 text-[13px] font-bold text-slate-700">
               <Stars value={b.rating} />
               {t(role === 'customer' ? 'bookings.rate.yours' : 'bookings.rate.theirs', { count: b.rating })}
             </p>
           ) : role === 'customer' ? (
             <>
-              <p className="text-xs font-bold text-slate-700">{t('bookings.rate.title')}</p>
+              <p className="m-0 text-[13px] font-bold text-slate-700">{t('bookings.rate.title')}</p>
               <StarPicker
                 busy={rate.isPending}
                 onPick={(rating) => rate.mutate({ id: b.id, rating }, { onSuccess: () => toast.show(t('bookings.rate.thanks')), onError: (e) => toast.error(errorText(e)) })}
               />
             </>
           ) : (
-            <p className="text-xs text-slate-500">{t('bookings.rate.none')}</p>
+            <p className="m-0 text-[13px] text-muted-2">{t('bookings.rate.none')}</p>
           )}
         </div>
       )}

@@ -31,7 +31,7 @@ export function GroupInfo() {
   if (chat.isPending) {
     return (
       <Screen className="bg-page">
-        <TopBar title={t('chats.info.title')} fallback={id ? paths.chat(id) : '/chats'} line={false} className="pt-3" />
+        <TopBar title={t('chats.info.title')} fallback={id ? paths.chat(id) : '/chats'} line={false} className="bg-white pt-3" />
         <Loading />
       </Screen>
     );
@@ -39,7 +39,7 @@ export function GroupInfo() {
   if (chat.isError) {
     return (
       <Screen className="bg-page">
-        <TopBar title={t('chats.info.title')} fallback={id ? paths.chat(id) : '/chats'} line={false} className="pt-3" />
+        <TopBar title={t('chats.info.title')} fallback={id ? paths.chat(id) : '/chats'} line={false} className="bg-white pt-3" />
         <ErrorState error={chat.error} onRetry={() => void chat.refetch()} />
       </Screen>
     );
@@ -112,7 +112,7 @@ function Details({ chat }: { chat: ChatDetail }) {
 
   return (
     <Screen className="bg-page">
-      <TopBar title={t('chats.info.title')} fallback={paths.chat(chat.id)} line={false} className="pt-3" />
+      <TopBar title={t('chats.info.title')} fallback={paths.chat(chat.id)} line={false} className="bg-white pt-3" />
       <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-5">
         <section className="flex flex-none flex-col items-center gap-3 bg-white px-4 pb-[18px] pt-2">
           <div className="relative h-28 w-28">

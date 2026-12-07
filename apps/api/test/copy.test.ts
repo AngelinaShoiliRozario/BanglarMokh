@@ -61,7 +61,7 @@ describe('sqlite -> postgres copy (runs only with TEST_DATABASE_URL=postgres://.
       for (const [id, name] of [[ids.u1, 'Rafi Ahmed'], [ids.u2, 'Tanvir Hasan']] as const) {
         await sqlite.kysely.insertInto('users').values({ id, phoneHash: `hash-${id}`, phoneCountry: 'PT', name, nameLower: name.toLowerCase(), nameBn: 'রাফি আহমেদ', bio: "It's \"quoted\"", city: 'lisbon', district: null, area: null, speaks: null, avatarUrl: null, coverUrl: null, uiLang: 'bn', helpedCount: 3, status: 'active', lastSeenAt: null, createdAt: now, updatedAt: now, deletedAt: null }).execute();
       }
-      await sqlite.kysely.insertInto('posts').values({ id: ids.p1, authorId: ids.u1, kind: 'post', text: 'Salam from Lisbon', topic: null, audience: 'public', groupId: null, city: 'lisbon', mediaType: null, mediaUrl: null, mediaDurationSec: null, likeCount: 2, replyCount: 0, shareCount: 0, viewCount: 9, solvedReplyId: null, solvedAt: null, status: 'visible', createdAt: now, updatedAt: now, deletedAt: null }).execute();
+      await sqlite.kysely.insertInto('posts').values({ id: ids.p1, authorId: ids.u1, kind: 'post', text: 'Salam from Lisbon', topic: null, audience: 'public', groupId: null, city: 'lisbon', likeCount: 2, replyCount: 0, shareCount: 0, viewCount: 9, solvedReplyId: null, solvedAt: null, status: 'visible', createdAt: now, updatedAt: now, deletedAt: null }).execute();
       await sqlite.close();
     });
 

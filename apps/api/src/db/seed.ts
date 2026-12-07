@@ -8,6 +8,7 @@ import { buildApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { buildDeps } from '../deps.js';
 import { hmacHex } from '../lib/crypto.js';
+import { demoPicture, type Scene } from './seed-images.js';
 
 type Call = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, body?: unknown) => Promise<any>;
 interface Person {
@@ -21,6 +22,7 @@ interface Person {
   bio: string;
   speaks?: string;
   id?: string;
+  token?: string;
   call?: Call;
 }
 
@@ -50,13 +52,17 @@ async function main(): Promise<void> {
     for (const p of PEOPLE) console.log(`  ${p.name.padEnd(16)} ${p.country === 'PT' ? '+351' : '+880'} ${p.number}`);
   };
   // Already seeded? Then there is nothing to do (and asking for new login codes would be refused for a minute).
+  // A database seeded before pictures existed only gets the new picture posts added ("top up"); nothing else is touched.
   const first = await deps.db.users.byPhoneHash(hmacHex(config.keys.phone, `+351${PEOPLE[0]!.number}`));
-  if (first && (await deps.db.friends.count(first.id)) > 0) {
+  const baseDone = !!first && (await deps.db.friends.count(first.id)) > 0;
+  const picturesDone = baseDone && (await deps.db.posts.anyWithMedia());
+  if (baseDone && picturesDone) {
     console.log('Demo data is already there. To start again, delete the database file and run the seed again.');
     printPeople();
     await deps.db.close();
     return;
   }
+  if (baseDone) console.log('Demo people and posts are already there. Adding the sample posts with pictures...');
 
   const app = await buildApp(deps);
   await app.ready();
@@ -81,13 +87,14 @@ async function main(): Promise<void> {
     const ver = await app.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { ...body, challengeId, code: devCode } });
     const data = ver.json();
     p.id = data.user.id;
+    p.token = data.accessToken;
     p.call = caller(data.accessToken);
     if (data.isNewUser) await p.call('PATCH', '/v1/me', { name: p.name, nameBn: p.nameBn, city: p.city, district: p.district, bio: p.bio, speaks: p.speaks });
   }
   for (const p of PEOPLE) await signIn(p);
   const P = Object.fromEntries(PEOPLE.map((p) => [p.key, p])) as Record<string, Required<Person>>;
 
-  {
+  if (!baseDone) {
     // Friends of Rafi, and two waiting requests
     const befriend = async (a: Required<Person>, b: Required<Person>) => {
       const sent = await a.call('POST', '/v1/friends/requests', { userId: b.id });
@@ -158,6 +165,8 @@ async function main(): Promise<void> {
     console.log('Demo data created.');
   }
 
+  if (!picturesDone) await seedPictures(app, P);
+
   // The seed logged every person in through the real login flow. Forget those one-time codes now, otherwise the
   // 60-second wait would block you when you log in as a demo person right after seeding.
   await deps.db.auth.otp.purgeOlderThan(new Date(Date.now() + 60_000).toISOString());
@@ -165,6 +174,85 @@ async function main(): Promise<void> {
   printPeople();
   await app.close();
   await deps.db.close();
+}
+
+
+type Seeded = Record<string, Required<Person>>;
+type App = Awaited<ReturnType<typeof buildApp>>;
+
+/** Upload one demo picture through the real upload route, as this person. Returns its safe address. */
+async function uploadDemo(app: App, p: Required<Person>, scene: Scene, width: number, height: number, seed: number): Promise<string> {
+  const png = await demoPicture(scene, width, height, seed);
+  const boundary = `----seed${Math.random().toString(16).slice(2)}`;
+  const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="demo.png"\r\nContent-Type: image/png\r\n\r\n`);
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/uploads?kind=image',
+    payload: Buffer.concat([head, png, tail]),
+    headers: { authorization: `Bearer ${p.token}`, 'content-type': `multipart/form-data; boundary=${boundary}` },
+  });
+  if (res.statusCode !== 201) throw new Error(`demo upload for ${p.name} failed: ${res.statusCode} ${res.body}`);
+  return (res.json() as { url: string }).url;
+}
+
+/**
+ * Posts with 1, 2, 3, 4, 5 and 8 pictures (wide, tall and square), so every layout of the photo grid can be seen,
+ * and comments that branch (comment, reply, reply to the reply). All pictures are drawn by seed-images.ts.
+ */
+async function seedPictures(app: App, P: Seeded): Promise<void> {
+  type Shot = [Scene, number, number];
+  const wide = (s: Scene): Shot => [s, 1200, 800];
+  const tall = (s: Scene): Shot => [s, 800, 1000];
+  const square = (s: Scene): Shot => [s, 1000, 1000];
+
+  const publish = async (who: Required<Person>, text: string, shots: Shot[], extra: Record<string, unknown> = {}) => {
+    const media = [];
+    for (const [i, [scene, w, h]] of shots.entries()) media.push({ type: 'image', url: await uploadDemo(app, who, scene, w, h, i + 1 + text.length) });
+    return who.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text, media, ...extra });
+  };
+  const reply = (who: Required<Person>, postId: string, text: string, parentId?: string) =>
+    who.call('POST', `/v1/posts/${postId}/replies`, { text, ...(parentId ? { parentId } : {}) });
+
+  const groups = (await P.rafi!.call('GET', '/v1/groups')).items as Array<{ id: string; slug: string }>;
+
+  // 1 picture
+  const sunset = await publish(P.rafi!, 'Sunset by the river after work. Lisbon never gets old.', [wide('sunset')]);
+  // 2 pictures (wide: stacked), about a room for rent
+  await publish(P.nusrat!, 'The room near Martim Moniz: living room and window. Message me if you want to visit. Please never pay a deposit before you see the room.', [wide('room'), wide('rooftops')], { topic: 'housing' });
+  // 3 pictures (first one wide)
+  const fair = await publish(P.jannat!, 'Bangla book fair this Saturday! Families welcome. Here is a look at the stalls.', [wide('books'), square('bunting'), tall('shapla')]);
+  // 4 pictures
+  const dinner = await publish(P.tanvir!, 'Eid dinner with friends. Thank you everyone who came!', [square('dinner'), square('dinner'), square('azulejo'), square('shapla')]);
+  // 5 pictures
+  await publish(P.imran!, 'Weekend in the Algarve with the hotel team.', [wide('coast'), wide('hills'), square('sunset'), square('rooftops'), wide('coast')]);
+  // 8 pictures (the grid shows 5 and "+3")
+  await publish(P.farhana!, 'Getting ready for the 16 December programme. Flags, posters and a lot of tea.', [
+    wide('bunting'), square('bunting'), tall('shapla'), wide('dinner'), square('books'), wide('classroom'), square('azulejo'), tall('bunting'),
+  ]);
+  // 3 pictures, first one tall (big picture on the left)
+  await publish(P.rahim!, 'Sunday football in Amadora. New players are always welcome.', [tall('pitch'), square('pitch'), square('pitch')]);
+  // 2 pictures (tall: side by side), in a group
+  await publish(P.sumaiya!, 'Bangla class for children: this week we learned the alphabet with drawings.', [tall('classroom'), tall('books')], {
+    audience: 'group',
+    groupId: groups.find((g) => g.slug === 'portuguese')?.id,
+  });
+
+  // Comments that branch
+  const c1 = await reply(P.tanvir!, sunset.id, 'Beautiful! Which bridge is this?');
+  const r1 = await reply(P.nusrat!, sunset.id, 'The 25 de Abril. You can see it from Almada too.', c1.id);
+  const r2 = await reply(P.rafi!, sunset.id, 'Yes, from the viewpoint in Almada it is even better.', r1.id);
+  await reply(P.tanvir!, sunset.id, 'Thanks, I will go this weekend!', r2.id); // answers a last-level reply: placed next to it
+  const c2 = await reply(P.jannat!, sunset.id, 'Please post more photos like this.');
+  await reply(P.rafi!, sunset.id, 'I will!', c2.id);
+  await P.jannat!.call('POST', `/v1/replies/${c1.id}/helpful`);
+  await P.farhana!.call('POST', `/v1/replies/${c1.id}/helpful`);
+
+  const f1 = await reply(P.rafi!, fair.id, 'Is there a parking place close by?');
+  await reply(P.jannat!, fair.id, 'Yes, behind the school. It is free on Saturday.', f1.id);
+  await reply(P.farhana!, fair.id, 'We will come with the children!');
+  await reply(P.nusrat!, dinner.id, 'Everything looks so good. Save some for me next time!');
+  console.log('Demo posts with pictures created.');
 }
 
 main().catch((err) => {

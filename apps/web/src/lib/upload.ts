@@ -64,6 +64,25 @@ export function readVideoDuration(file: Blob): Promise<number | null> {
   });
 }
 
+/** Width and height of a picture in whole pixels, read in the browser from a temporary address (nothing is sent anywhere). null when it cannot be read. */
+export function readImageSize(url: string): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    let done = false;
+    const finish = (value: { width: number; height: number } | null) => {
+      if (done) return;
+      done = true;
+      img.onload = null;
+      img.onerror = null;
+      resolve(value);
+    };
+    img.onload = () => finish(img.naturalWidth > 0 && img.naturalHeight > 0 ? { width: img.naturalWidth, height: img.naturalHeight } : null);
+    img.onerror = () => finish(null);
+    setTimeout(() => finish(null), 5000);
+    img.src = url;
+  });
+}
+
 /** A temporary address for showing a chosen picture or video before it is uploaded. Cleaned up automatically. */
 export function useObjectUrl(blob: Blob | null): string | null {
   const [url, setUrl] = useState<string | null>(null);

@@ -1,9 +1,10 @@
 import type { Job } from '@banglarmokh/contracts';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { AREA } from '@/components/market/Field';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
+import { Note } from '@/components/ui/Note';
 import { Sheet } from '@/components/ui/Sheet';
 import { ErrorState, Loading } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
@@ -52,42 +53,42 @@ function ApplyBody({ job, onClose }: { job: Job; onClose: () => void }) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="pr-10">
-        <span className="rounded-sm bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ptGreen-700">{t('jobs.apply.tag')}</span>
-        <h2 className="m-0 mt-1 text-base font-extrabold text-slate-900">{job.title}</h2>
-        <p className="m-0 text-xs text-slate-500">{t('jobs.apply.at', { company: job.company.name, place })}</p>
+    <div className="flex flex-col gap-4">
+      <div className="pr-12">
+        <span className="inline-flex h-5 items-center rounded-md bg-brand-tint px-2 text-[11px] font-extrabold uppercase tracking-wide text-ptGreen-600">{t('jobs.apply.tag')}</span>
+        <h2 className="m-0 mt-1.5 text-[21px] font-extrabold leading-snug text-ink">{job.title}</h2>
+        <p className="m-0 mt-0.5 text-[13px] leading-[18px] text-muted">{t('jobs.apply.at', { company: job.company.name, place })}</p>
       </div>
 
       {cv.isPending && <Loading className="py-6" />}
       {cv.isError && <ErrorState error={cv.error} onRetry={() => void cv.refetch()} className="py-4" />}
 
       {cv.data && !cv.data.cv && (
-        <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
-          <p className="text-xs font-semibold leading-snug text-amber-900">{t('jobs.apply.noCv')}</p>
-          <Link to={paths.cv} onClick={onClose} className="inline-block rounded-xl bg-ptGreen-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-ptGreen-700">
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-note p-4 text-center">
+          <p className="m-0 text-sm font-semibold leading-snug text-note-ink">{t('jobs.apply.noCv')}</p>
+          <ButtonLink to={paths.cv} onClick={onClose}>
             {t('jobs.apply.buildCv')}
-          </Link>
+          </ButtonLink>
         </div>
       )}
 
       {cv.data?.cv && (
         <>
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-ptRed-50 text-ptRed-500">
-                <Fa name="file-pdf" className="text-lg" />
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-field p-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-ptRed-50 text-xl text-ptRed-600">
+                <Fa name="file-pdf" />
               </span>
               <div className="min-w-0">
-                <p className="m-0 truncate text-xs font-bold text-slate-800">{t('jobs.apply.cvTitle', { name: cv.data.cv.fullName })}</p>
-                <p className="m-0 text-[11px] font-medium leading-snug text-ptGreen-700">{t('jobs.apply.cvShared')}</p>
+                <p className="m-0 truncate text-sm font-extrabold text-ink">{t('jobs.apply.cvTitle', { name: cv.data.cv.fullName })}</p>
+                <p className="m-0 text-xs leading-snug text-ptGreen-600">{t('jobs.apply.cvShared')}</p>
               </div>
             </div>
-            <Fa name="circle-check" className="flex-none text-lg text-emerald-500" />
+            <Fa name="circle-check" strokeWidth={2.2} className="flex-none text-[22px] text-ptGreen-600" />
           </div>
 
-          <div className="text-xs">
-            <label htmlFor={noteId} className="mb-1 block font-semibold text-slate-600">
+          <div>
+            <label htmlFor={noteId} className="mb-1.5 block text-xs font-bold text-muted">
               {t('jobs.apply.note')}
             </label>
             <textarea
@@ -98,27 +99,18 @@ function ApplyBody({ job, onClose }: { job: Job; onClose: () => void }) {
               onChange={(e) => setNote(e.target.value)}
               placeholder={t('jobs.apply.notePlaceholder')}
               aria-describedby={`${noteId}-hint`}
-              className={`${AREA} resize-none bg-white`}
+              className={`${AREA} resize-none`}
             />
-            <p id={`${noteId}-hint`} className="m-0 mt-1 text-[11px] text-slate-500">
+            <p id={`${noteId}-hint`} className="m-0 mt-1.5 text-xs text-muted-2">
               {t('jobs.apply.noteHint')}
             </p>
           </div>
 
-          <p role="note" className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold leading-snug text-amber-900">
-            <Fa name="triangle-exclamation" className="mt-0.5 flex-none text-amber-600" />
-            <span>{t('jobs.apply.scam')}</span>
-          </p>
+          <Note icon="triangle-exclamation">{t('jobs.apply.scam')}</Note>
 
-          <button
-            type="button"
-            onClick={send}
-            disabled={apply.isPending}
-            aria-busy={apply.isPending || undefined}
-            className="w-full rounded-2xl bg-ptGreen-600 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-ptGreen-700 disabled:opacity-60"
-          >
+          <Button size="lg" full loading={apply.isPending} onClick={send}>
             {t('jobs.apply.confirm')}
-          </button>
+          </Button>
         </>
       )}
     </div>

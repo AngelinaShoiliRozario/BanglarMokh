@@ -18,3 +18,13 @@ export function groupMeta(t: TFunction, g: Pick<Group, 'slug' | 'about' | 'kind'
   const about = groupAbout(t, g);
   return about ? `${kind} · ${about}` : kind;
 }
+
+/**
+ * The colour of a group badge. The eight groups that come with the app get the colours of the design
+ * (Lisbon green, Porto blue, Algarve warm yellow, ...). Any other group keeps the colour number from the server.
+ */
+const DESIGN_TONE: Record<Known, number> = { lisbon: 5, porto: 4, algarve: 0, alentejo: 2, papers: 1, housing: 3, health: 2, portuguese: 5 };
+
+export function groupTone(g: Pick<Group, 'slug' | 'tone'>): number {
+  return DESIGN_TONE[g.slug as Known] ?? g.tone;
+}

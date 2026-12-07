@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { befriend, createTestApp, signUp, type Person, type TestApp } from './helpers.js';
+import { befriend, createTestApp, makePng, signUp, upload, uploadImage, type Person, type TestApp } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -32,7 +32,8 @@ describe('creating posts', () => {
     expect((await mk(a, { kind: 'help' })).status).toBe(400); // a question needs a topic
     expect((await mk(a, { audience: 'group' })).status).toBe(400); // a group post needs a group
     expect((await mk(a, { audience: 'everyone' })).status).toBe(400);
-    expect((await mk(a, { media: { type: 'image', url: 'https://evil.example/x.png' } })).status).toBe(400);
+    expect((await mk(a, { media: [{ type: 'image', url: 'https://evil.example/x.png' }] })).status).toBe(400);
+    expect((await mk(a, { media: { type: 'image', url: `/uploads/${'b'.repeat(32)}.webp` } })).status).toBe(400); // it must be a list
   });
 
   it('refuses bank, card and passport numbers in public posts (but not in friends-only posts)', async () => {
@@ -52,7 +53,7 @@ describe('creating posts', () => {
 
   it('only lets you attach pictures that you uploaded yourself', async () => {
     const a = await signUp(t);
-    const res = await mk(a, { media: { type: 'image', url: `/uploads/${'b'.repeat(32)}.webp` } });
+    const res = await mk(a, { media: [{ type: 'image', url: `/uploads/${'b'.repeat(32)}.webp` }] });
     expect(res.status).toBe(422);
     expect(res.json.error.code).toBe('bad_media');
   });
@@ -261,5 +262,198 @@ describe('questions and answers', () => {
     expect((await asker.call('GET', `/v1/posts/${q.id}/replies`)).json.items).toHaveLength(1);
     await asker.call('POST', `/v1/users/${helper.id}/block`);
     expect((await asker.call('GET', `/v1/posts/${q.id}/replies`)).json.items).toHaveLength(0);
+  });
+});
+
+describe('posts with many pictures', () => {
+  const shot = async (p: Person, width: number, height: number) => {
+    const res = await upload(t, p, 'image', await makePng(width, height), { filename: 'a.png', mime: 'image/png' });
+    return res.json.url as string;
+  };
+  const image = (url: string) => ({ type: 'image', url });
+
+  it('keeps up to ten pictures in the order the author chose, with their size', async () => {
+    const a = await signUp(t);
+    const urls = [await shot(a, 120, 80), await shot(a, 80, 120), await shot(a, 100, 100)];
+    const res = await mk(a, { text: 'Three photos', media: [urls[2]!, urls[0]!, urls[1]!].map(image) });
+    expect(res.status).toBe(201);
+    expect(res.json.media).toEqual([
+      { type: 'image', url: urls[2], durationSec: null, width: 100, height: 100 },
+      { type: 'image', url: urls[0], durationSec: null, width: 120, height: 80 },
+      { type: 'image', url: urls[1], durationSec: null, width: 80, height: 120 },
+    ]);
+    const again = (await a.call('GET', `/v1/posts/${res.json.id}`)).json;
+    expect(again.media.map((m: { url: string }) => m.url)).toEqual([urls[2], urls[0], urls[1]]);
+    const inFeed = (await signUp(t).then((v) => v.call('GET', '/v1/feed'))).json.items.find((x: { id: string }) => x.id === res.json.id);
+    expect(inFeed.media).toHaveLength(3);
+  });
+
+  it('a normal post can be only pictures (like Facebook), but a question or an empty post cannot', async () => {
+    const a = await signUp(t);
+    const only = await mk(a, { text: '', media: [image(await uploadImage(t, a))] });
+    expect(only.status).toBe(201);
+    expect(only.json.text).toBe('');
+    expect(only.json.media).toHaveLength(1);
+    // spaces count as no words
+    expect((await mk(a, { text: '   ', media: [image(await uploadImage(t, a))] })).status).toBe(201);
+    // nothing at all, or an empty list of pictures: refused
+    expect((await mk(a, { text: '' })).status).toBe(400);
+    expect((await mk(a, { text: '', media: [] })).status).toBe(400);
+    // a question needs words, even with a picture
+    expect((await mk(a, { kind: 'help', topic: 'housing', text: '', media: [image(await uploadImage(t, a))] })).status).toBe(400);
+    // a picture-only post is read back and listed like any other
+    const again = (await a.call('GET', `/v1/posts/${only.json.id}`)).json;
+    expect(again.text).toBe('');
+    const listed = (await signUp(t).then((v) => v.call('GET', '/v1/feed'))).json.items.find((x: { id: string }) => x.id === only.json.id);
+    expect(listed.media).toHaveLength(1);
+  });
+
+  it('a post with no pictures has an empty list', async () => {
+    const a = await signUp(t);
+    expect((await mk(a, { text: 'words only' })).json.media).toEqual([]);
+  });
+
+  it('accepts ten pictures, refuses eleven', async () => {
+    const a = await signUp(t);
+    const urls: string[] = [];
+    for (let i = 0; i < 10; i++) urls.push(await uploadImage(t, a));
+    expect((await mk(a, { media: urls.map(image) })).status).toBe(201);
+    urls.push(await uploadImage(t, a));
+    expect((await mk(a, { media: urls.map(image) })).status).toBe(400);
+  });
+
+  it('does not mix a video with pictures, or take two videos, or the same file twice', async () => {
+    const a = await signUp(t);
+    const pic = await uploadImage(t, a);
+    const pic2 = await uploadImage(t, a);
+    const v = (n: string) => ({ type: 'video', url: `/uploads/${n.repeat(32)}.mp4`, durationSec: 5 });
+    expect((await mk(a, { media: [image(pic), v('c')] })).status).toBe(400);
+    expect((await mk(a, { media: [v('c'), v('d')] })).status).toBe(400);
+    expect((await mk(a, { media: [image(pic), image(pic)] })).status).toBe(400);
+    expect((await mk(a, { media: [image(pic), image(pic2)] })).status).toBe(201);
+  });
+
+  it('refuses the whole post when even one picture belongs to somebody else', async () => {
+    const a = await signUp(t);
+    const b = await signUp(t);
+    const mine = await uploadImage(t, a);
+    const theirs = await uploadImage(t, b);
+    const res = await mk(a, { media: [image(mine), image(theirs)] });
+    expect(res.status).toBe(422);
+    expect(res.json.error.code).toBe('bad_media');
+    // nothing was half-saved
+    expect((await a.call('GET', `/v1/users/${a.id}/posts`)).json.items).toEqual([]);
+  });
+
+  it('a picture cannot be used as a video, or a video as a picture', async () => {
+    const a = await signUp(t);
+    const pic = await uploadImage(t, a);
+    expect((await mk(a, { media: [{ type: 'video', url: pic }] })).status).toBe(422);
+    expect((await mk(a, { media: [{ type: 'image', url: `/uploads/${'e'.repeat(32)}.mp4` }] })).status).toBe(422);
+  });
+
+  it('finds posts by the kind of media they hold', async () => {
+    const a = await signUp(t);
+    const viewer = await signUp(t);
+    const two = (await mk(a, { text: 'two photos', media: [image(await uploadImage(t, a)), image(await uploadImage(t, a))] })).json.id;
+    const words = (await mk(a, { text: 'no photos' })).json.id;
+    // the photos tab of a profile lists posts that have at least one picture, once each
+    expect(ids(await viewer.call('GET', `/v1/users/${a.id}/photos`))).toEqual([two]);
+    expect(ids(await viewer.call('GET', `/v1/users/${a.id}/posts`))).toEqual([words, two]);
+    expect(ids(await viewer.call('GET', '/v1/feed?media=video'))).not.toContain(two);
+  });
+
+  it('deleting a post makes its pictures disappear from every list', async () => {
+    const a = await signUp(t);
+    const post = (await mk(a, { media: [image(await uploadImage(t, a))] })).json.id;
+    await a.call('DELETE', `/v1/posts/${post}`);
+    expect((await a.call('GET', `/v1/users/${a.id}/photos`)).json.items).toEqual([]);
+  });
+});
+
+describe('comments that branch', () => {
+  async function thread() {
+    const author = await signUp(t, { name: 'Post Author' });
+    const ann = await signUp(t, { name: 'Ann' });
+    const bob = await signUp(t, { name: 'Bob' });
+    const post = (await mk(author, { text: 'What is your favourite Bangla song?' })).json;
+    const c1 = (await ann.call('POST', `/v1/posts/${post.id}/replies`, { text: 'Top comment by Ann' })).json;
+    return { author, ann, bob, post, c1 };
+  }
+  const reply = (p: Person, postId: string, text: string, parentId?: string) => p.call('POST', `/v1/posts/${postId}/replies`, { text, ...(parentId ? { parentId } : {}) });
+
+  it('a comment under the post is at level 0 with no parent', async () => {
+    const { c1 } = await thread();
+    expect(c1).toMatchObject({ parentId: null, depth: 0 });
+  });
+
+  it('a reply to a comment, and a reply to that reply, go one level deeper each time', async () => {
+    const { ann, bob, post, c1 } = await thread();
+    const r1 = (await reply(bob, post.id, 'Bob answers Ann', c1.id)).json;
+    expect(r1).toMatchObject({ parentId: c1.id, depth: 1 });
+    const r2 = (await reply(ann, post.id, 'Ann answers Bob', r1.id)).json;
+    expect(r2).toMatchObject({ parentId: r1.id, depth: 2 });
+    const list = (await bob.call('GET', `/v1/posts/${post.id}/replies`)).json.items;
+    expect(list).toHaveLength(3);
+    expect(list.find((r: { id: string }) => r.id === r2.id)).toMatchObject({ parentId: r1.id, depth: 2 });
+    expect((await ann.call('GET', `/v1/posts/${post.id}`)).json.replyCount).toBe(3); // replies count as comments
+  });
+
+  it('an answer to a last-level reply is placed next to it, not deeper', async () => {
+    const { ann, bob, post, c1 } = await thread();
+    const r1 = (await reply(bob, post.id, 'level one', c1.id)).json;
+    const r2 = (await reply(ann, post.id, 'level two', r1.id)).json;
+    const r3 = (await reply(bob, post.id, 'answer to level two', r2.id)).json;
+    expect(r3).toMatchObject({ parentId: r1.id, depth: 2 }); // same parent as r2: a sibling
+    const r4 = (await reply(ann, post.id, 'and again', r3.id)).json;
+    expect(r4).toMatchObject({ parentId: r1.id, depth: 2 });
+  });
+
+  it('refuses a parent that is not on this post, does not exist, or belongs to somebody blocked', async () => {
+    const { ann, bob, author, post, c1 } = await thread();
+    const other = (await mk(author, { text: 'another post' })).json;
+    expect((await reply(bob, other.id, 'wrong post', c1.id)).status).toBe(404);
+    expect((await reply(bob, post.id, 'ghost', crypto.randomUUID())).status).toBe(404);
+    expect((await reply(bob, post.id, 'not an id', 'nope' as string)).status).toBe(400);
+    await bob.call('POST', `/v1/users/${ann.id}/block`);
+    expect((await reply(bob, post.id, 'to a blocked person', c1.id)).status).toBe(404);
+    expect((await reply(ann, post.id, 'from a blocked person', c1.id)).status).toBe(201); // Ann can still reply to her own comment
+  });
+
+  it('tells the person who wrote the comment, not the owner of the post', async () => {
+    const { author, ann, bob, post, c1 } = await thread();
+    const before = (await author.call('GET', '/v1/notifications')).json.items.length;
+    await reply(bob, post.id, 'Hello Ann', c1.id);
+    const annNotes = (await ann.call('GET', '/v1/notifications')).json.items;
+    expect(annNotes[0]).toMatchObject({ type: 'reply', actor: { id: bob.id }, data: { toComment: 1 }, target: { type: 'post', id: post.id } });
+    expect((await author.call('GET', '/v1/notifications')).json.items).toHaveLength(before); // the post owner heard nothing new
+    await reply(ann, post.id, 'Talking to myself', c1.id);
+    expect((await ann.call('GET', '/v1/notifications')).json.items).toHaveLength(annNotes.length); // not told about your own words
+  });
+
+  it('only a direct answer can be chosen as the solution of a question', async () => {
+    const asker = await signUp(t);
+    const helper = await signUp(t);
+    const q = (await mk(asker, { kind: 'help', topic: 'papers', text: 'Where do I book AIMA?' })).json;
+    const answer = (await reply(helper, q.id, 'Use the website')).json;
+    const follow = (await reply(asker, q.id, 'Which website?', answer.id)).json;
+    const nested = (await reply(helper, q.id, 'The official one', follow.id)).json;
+    expect((await asker.call('POST', `/v1/posts/${q.id}/solution`, { replyId: nested.id })).json.error.code).toBe('not_an_answer');
+    expect((await asker.call('POST', `/v1/posts/${q.id}/solution`, { replyId: answer.id })).status).toBe(200);
+  });
+
+  it('hides replies when the comment above them is hidden from you', async () => {
+    const { ann, bob, author, post, c1 } = await thread();
+    await reply(bob, post.id, 'a branch under Ann', c1.id);
+    expect((await author.call('GET', `/v1/posts/${post.id}/replies`)).json.items).toHaveLength(2);
+    await author.call('POST', `/v1/users/${ann.id}/block`);
+    // Ann's comment is gone for the author, and so is everything that hangs under it
+    expect((await author.call('GET', `/v1/posts/${post.id}/replies`)).json.items).toEqual([]);
+  });
+
+  it('safety rules still apply to replies', async () => {
+    const { bob, post, c1 } = await thread();
+    expect((await reply(bob, post.id, 'send money to PT50 0002 0123 1234 5678 9015 4', c1.id)).status).toBe(422);
+    expect((await reply(bob, post.id, '   ', c1.id)).status).toBe(400);
   });
 });

@@ -3,7 +3,9 @@ import { cities, isValidPtTaxId } from '@banglarmokh/contracts/constants';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AREA, FIELD, Field } from '@/components/market/Field';
+import { Button } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
+import { Note } from '@/components/ui/Note';
 import { Sheet } from '@/components/ui/Sheet';
 import { toast } from '@/components/ui/Toast';
 import { useCreateCompany, useUpdateCompany } from '@/lib/api/hooks/jobs';
@@ -46,7 +48,7 @@ function CompanyFields({ initial, submitLabel, busy, note, onSubmit }: FieldsPro
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2.5 text-xs">
+    <form onSubmit={submit} className="flex flex-col gap-3.5">
       <Field label={t('company.create.name')}>
         {(p) => <input {...p} value={v.name} maxLength={80} autoComplete="organization" onChange={(e) => set('name')(e.target.value)} placeholder={t('company.create.namePlaceholder')} className={FIELD} />}
       </Field>
@@ -67,20 +69,10 @@ function CompanyFields({ initial, submitLabel, busy, note, onSubmit }: FieldsPro
       <Field label={t('company.create.nipc')} hint={t('company.create.nipcHint')} error={nipcBad ? t('company.create.nipcInvalid') : null}>
         {(p) => <input {...p} value={v.nipc} inputMode="numeric" maxLength={14} autoComplete="off" onChange={(e) => set('nipc')(e.target.value)} placeholder="5XXXXXXXX" className={FIELD} />}
       </Field>
-      {note && (
-        <p role="note" className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-semibold leading-snug text-amber-900">
-          <Fa name="circle-info" className="mt-0.5 flex-none text-amber-600" />
-          <span>{note}</span>
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={!ready || busy}
-        aria-busy={busy || undefined}
-        className="w-full rounded-xl bg-ptGreen-600 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-ptGreen-700 disabled:opacity-50"
-      >
+      {note && <Note icon="circle-info">{note}</Note>}
+      <Button type="submit" size="lg" full disabled={!ready} loading={busy}>
         {submitLabel}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -91,13 +83,13 @@ export function CreateCompany() {
   const create = useCreateCompany();
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+    <section className="flex flex-col gap-4 rounded-[20px] bg-white p-4">
       <div>
-        <h2 className="m-0 flex items-center gap-2 text-sm font-extrabold text-slate-900">
-          <Fa name="building" className="text-ptGreen-600" />
+        <h2 className="m-0 flex items-center gap-2 text-[17px] font-extrabold leading-snug text-ink">
+          <Fa name="building" strokeWidth={2.2} className="text-xl text-ptGreen-600" />
           {t('company.create.title')}
         </h2>
-        <p className="m-0 mt-1 text-xs leading-relaxed text-slate-600">{t('company.create.intro')}</p>
+        <p className="m-0 mt-1 text-sm leading-[21px] text-muted">{t('company.create.intro')}</p>
       </div>
       <CompanyFields
         initial={{ name: '', city: 'Lisbon', about: '', nipc: '' }}
@@ -155,8 +147,10 @@ function EditBody({ company, onClose }: { company: MyCompany; onClose: () => voi
   };
 
   return (
-    <div className="space-y-3">
-      <h2 className="pr-10 text-base font-bold text-slate-900">{t('company.edit.title')}</h2>
+    <div className="flex flex-col gap-4">
+      <h2 className="m-0 pr-12 text-[21px] font-extrabold leading-snug text-ink" aria-hidden="true">
+        {t('company.edit.title')}
+      </h2>
       <CompanyFields initial={initial} submitLabel={t('company.edit.save')} busy={update.isPending} note={company.verified ? t('company.edit.changeNote') : undefined} onSubmit={save} />
     </div>
   );

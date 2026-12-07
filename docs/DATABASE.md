@@ -34,6 +34,7 @@ DATABASE_URL=postgres://banglarmokh:password@localhost:5432/banglarmokh   # late
 | `npm run db:migrate` and `npm run seed` on an empty PostgreSQL database | pass (20 tables, demo data) |
 | The real API started on PostgreSQL: login with a code, feed, friends, chats, story rail, 401 without a token | pass |
 | `npm run db:copy` of the demo database (SQLite to PostgreSQL), then login as the same person | pass: not a new user, friends, chats and stories are all there |
+| Posts with up to 10 photos and replies to replies (migration `004_media_and_branching`): every API test on PostgreSQL 16.15 (including the SQLite to PostgreSQL copy test), then `db:migrate` and `seed` on an empty database | pass: 212 tests; demo posts with 1, 2, 3, 4, 5 and 8 photos and replies down to level 2 |
 
 To repeat the PostgreSQL test yourself:
 

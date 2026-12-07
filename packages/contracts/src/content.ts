@@ -6,6 +6,7 @@ import {
   storyColorSchema,
   topicSchema,
 } from './common.js';
+import { maxPostImages } from './constants.js';
 import { userBriefSchema } from './users.js';
 
 /* ---------- posts ---------- */
@@ -14,10 +15,17 @@ export const postKindSchema = z.enum(['post', 'help']);
 export const audienceSchema = z.enum(['public', 'friends', 'group']);
 export type Audience = z.infer<typeof audienceSchema>;
 
+/**
+ * One picture or video of a post. `width` and `height` are the size of the stored picture (the server measures it, the client
+ * cannot choose it). They let the app choose a photo-grid layout and reserve the space before the picture has loaded.
+ * They are null for videos and for very old pictures.
+ */
 export const mediaSchema = z.object({
   type: z.enum(['image', 'video']),
   url: z.string(),
   durationSec: z.number().int().nullable(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
 });
 export type Media = z.infer<typeof mediaSchema>;
 
@@ -30,7 +38,8 @@ export const postSchema = z.object({
   group: z.object({ id: idSchema, name: z.string() }).nullable(),
   city: z.string().nullable(),
   author: userBriefSchema,
-  media: mediaSchema.nullable(),
+  /** In the order the author chose. Empty for a text-only post. Either up to ten pictures, or one video. */
+  media: z.array(mediaSchema),
   likeCount: z.number().int(),
   replyCount: z.number().int(),
   shareCount: z.number().int(),
@@ -46,20 +55,32 @@ export type Post = z.infer<typeof postSchema>;
 export const createPostBodySchema = z
   .object({
     kind: postKindSchema,
-    text: z.string().trim().min(1).max(2000),
+    // Words may be empty only for a normal post that has a photo or a video (see the refine below).
+    text: z.string().trim().max(2000),
     topic: topicSchema.optional(),
     audience: audienceSchema,
     groupId: idSchema.optional(),
     media: z
-      .object({
-        type: z.enum(['image', 'video']),
-        url: mediaUrlSchema,
-        durationSec: z.number().int().min(0).max(3600).optional(),
-      })
+      .array(
+        z.object({
+          type: z.enum(['image', 'video']),
+          url: mediaUrlSchema,
+          durationSec: z.number().int().min(0).max(3600).optional(),
+        }),
+      )
+      .max(maxPostImages)
       .optional(),
   })
+  // Like Facebook: a photo or a video can be posted without words. A question for help always needs words.
+  .refine((v) => v.text.length > 0 || (v.kind === 'post' && (v.media?.length ?? 0) > 0), { message: 'Write something, or add a photo or a video', path: ['text'] })
   .refine((v) => v.audience !== 'group' || !!v.groupId, { message: 'groupId is required for group posts', path: ['groupId'] })
-  .refine((v) => v.kind !== 'help' || !!v.topic, { message: 'topic is required for help posts', path: ['topic'] });
+  .refine((v) => v.kind !== 'help' || !!v.topic, { message: 'topic is required for help posts', path: ['topic'] })
+  // One video, or pictures. Never both, never two videos, never the same file twice.
+  .refine((v) => !v.media || v.media.filter((m) => m.type === 'video').length === 0 || v.media.length === 1, {
+    message: 'A post can have up to 10 photos or one video, not both',
+    path: ['media'],
+  })
+  .refine((v) => !v.media || new Set(v.media.map((m) => m.url)).size === v.media.length, { message: 'The same file was added twice', path: ['media'] });
 export type CreatePostBody = z.infer<typeof createPostBodySchema>;
 
 export const feedQuerySchema = z.object({
@@ -81,11 +102,19 @@ export const replySchema = z.object({
   helpfulCount: z.number().int(),
   viewerHelpful: z.boolean(),
   isSolution: z.boolean(),
+  /** The comment this one answers. null for a comment written directly under the post. */
+  parentId: idSchema.nullable(),
+  /** 0 = under the post, 1 = a reply to a comment, 2 = a reply to a reply. Never deeper (see maxReplyDepth). */
+  depth: z.number().int().min(0),
   createdAt: isoDateSchema,
 });
 export type Reply = z.infer<typeof replySchema>;
 
-export const createReplyBodySchema = z.object({ text: z.string().trim().min(1).max(1000) });
+export const createReplyBodySchema = z.object({
+  text: z.string().trim().min(1).max(1000),
+  /** The comment you are answering. Leave it out to comment on the post itself. */
+  parentId: idSchema.optional(),
+});
 export const markSolutionBodySchema = z.object({ replyId: idSchema });
 
 /* ---------- stories ---------- */

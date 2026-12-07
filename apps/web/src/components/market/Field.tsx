@@ -2,22 +2,22 @@ import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /**
- * The look of every form box in the Jobs and Services portals (design: rounded-xl, slate border, slate-50 fill, small bold text).
- * These are exactly the design's 12px letters. (On an iPhone, styles/index.css makes every box 16px,
- * because iOS zooms the whole page when you tap a box with smaller letters.)
+ * The look of every form box in the Jobs and Services portals, the same as the boxes of the Culture bg design
+ * (48px high, 12px corners, a thin warm-grey line, a white fill, 14px semibold letters). The line turns green when the box is in use.
+ * (On an iPhone, styles/index.css makes every box 16px, because iOS zooms the whole page when you tap a box with smaller letters.)
  */
 export const FIELD =
-  'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-500 focus:border-ptGreen-600 focus:outline-hidden focus:ring-1 focus:ring-ptGreen-600 disabled:opacity-60';
+  'h-12 w-full rounded-xl border border-line-2 bg-white px-3.5 text-sm font-semibold text-ink placeholder:font-medium placeholder:text-placeholder focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-60';
 
-/** The same box for a text area: tall boxes need the normal padding on every size. */
-export const AREA = cn(FIELD, 'py-2 leading-snug');
+/** The same box for a text area: a tall box has no fixed height, and it needs room above and below the letters. */
+export const AREA = cn(FIELD, 'h-auto py-3 leading-snug');
 
-/** A white box (the design uses it inside pop-ups). */
-export const FIELD_WHITE = cn(FIELD, 'bg-white');
+/** A white box. Every box is white now, the name is kept for the pop-ups that already use it. */
+export const FIELD_WHITE = FIELD;
 
-/** The pill-shaped box of the question rows (ask a question, write an answer). Same letters as FIELD. */
+/** The pill-shaped box of the question rows (ask a question, write an answer). */
 export const ROUND_FIELD =
-  'min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-500 focus:border-ptGreen-600 focus:outline-hidden focus:ring-1 focus:ring-ptGreen-600';
+  'h-11 min-w-0 flex-1 rounded-full border border-line-2 bg-white px-4 text-sm font-medium text-ink placeholder:text-placeholder focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand';
 
 interface InputProps {
   id: string;
@@ -29,7 +29,7 @@ interface FieldProps {
   label: string;
   /** The design shows some boxes with only a placeholder. The label is then kept for screen readers only. */
   hideLabel?: boolean;
-  /** Less space between the label and the box (the CV card of the design uses mb-0.5 instead of mb-1). */
+  /** Less space between the label and the box (used in the two-column forms). */
   tight?: boolean;
   hint?: string;
   error?: string | null;
@@ -45,12 +45,12 @@ export function Field({ label, hideLabel = false, tight = false, hint, error, cl
   const note = error || hint;
   return (
     <div className={className}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only-label' : cn('block font-semibold text-slate-600', tight ? 'mb-0.5' : 'mb-1')}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only-label' : cn('block text-xs font-bold text-muted', tight ? 'mb-1' : 'mb-1.5')}>
         {label}
       </label>
       {children({ id, 'aria-describedby': note ? noteId : undefined, 'aria-invalid': error ? true : undefined })}
       {note && (
-        <p id={noteId} role={error ? 'alert' : undefined} className={cn('mt-1 text-[11px] leading-snug', error ? 'font-semibold text-ptRed-600' : 'text-slate-500')}>
+        <p id={noteId} role={error ? 'alert' : undefined} className={cn('mt-1.5 text-xs leading-snug', error ? 'font-semibold text-ptRed-600' : 'text-muted-2')}>
           {note}
         </p>
       )}

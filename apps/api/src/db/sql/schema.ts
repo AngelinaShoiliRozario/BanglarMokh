@@ -55,6 +55,9 @@ export interface UploadsTable {
   kind: string; // image | video | audio
   url: string;
   bytes: number;
+  /** Size of the stored picture (set by the server after it re-draws the picture). null for video and audio. */
+  width: number | null;
+  height: number | null;
   createdAt: string;
 }
 
@@ -67,9 +70,6 @@ export interface PostsTable {
   audience: string; // public | friends | group
   groupId: string | null;
   city: string | null;
-  mediaType: string | null; // image | video
-  mediaUrl: string | null;
-  mediaDurationSec: number | null;
   likeCount: number;
   replyCount: number;
   shareCount: number;
@@ -82,6 +82,17 @@ export interface PostsTable {
   deletedAt: string | null;
 }
 
+/** The pictures (or the one video) of a post, in the order the author chose. */
+export interface PostMediaTable {
+  postId: string;
+  position: number;
+  type: string; // image | video
+  url: string;
+  durationSec: number | null;
+  width: number | null;
+  height: number | null;
+}
+
 export interface RepliesTable {
   id: string;
   postId: string;
@@ -89,6 +100,10 @@ export interface RepliesTable {
   text: string;
   helpfulCount: number;
   status: string;
+  /** The comment this one answers (same post), or null for a comment under the post. */
+  parentId: string | null;
+  /** 0 = under the post, 1 = reply to a comment, 2 = reply to a reply. */
+  depth: number;
   createdAt: string;
   deletedAt: string | null;
 }
@@ -320,6 +335,7 @@ export interface DB {
   sessions: SessionsTable;
   uploads: UploadsTable;
   posts: PostsTable;
+  postMedia: PostMediaTable;
   replies: RepliesTable;
   reactions: ReactionsTable;
   stories: StoriesTable;

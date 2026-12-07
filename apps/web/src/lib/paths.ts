@@ -8,8 +8,11 @@ export const paths = {
   company: '/company',
   /** Bookings made with you, and bookings you made. */
   bookings: '/bookings',
+  /** My own profile (the round photo at the top of the home screen opens it). */
+  myProfile: '/profile',
   /** My own profile, scrolled to the CV builder. */
   cv: '/profile#cv',
+  search: '/search',
   groups: '/groups',
   friends: '/friends',
   notifications: '/notifications',

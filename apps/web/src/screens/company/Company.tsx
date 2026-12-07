@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '@/components/layout/Screen';
 import { PaymentSheet, type PayItem } from '@/components/market/PaymentSheet';
+import { Button } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { useCompanyOverview, useMyCompany } from '@/lib/api/hooks/jobs';
@@ -20,12 +21,12 @@ import { PostJobForm } from './PostJobForm';
 export function Company() {
   const mine = useMyCompany();
   return (
-    <Screen className="bg-slate-100">
-      <main className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5 pb-10">
+    <Screen className="bg-page">
+      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-10 pt-3 [&>*]:flex-none">
         {mine.isPending && (
-          <div className="space-y-3" role="status" aria-busy="true">
-            <Skeleton className="h-44 rounded-2xl" />
-            <Skeleton className="h-64 rounded-2xl" />
+          <div className="flex flex-col gap-3" role="status" aria-busy="true">
+            <Skeleton className="h-44 rounded-[20px]" />
+            <Skeleton className="h-64 rounded-[20px]" />
           </div>
         )}
         {mine.isError && <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />}
@@ -68,46 +69,49 @@ function Header({ company, stats, onBoost, onEdit }: HeaderProps) {
 
   const tiles: Array<{ label: string; value: string; tone: string }> = [
     { label: t('company.kpi.activeJobs'), value: number(stats?.activeJobs), tone: 'text-white' },
-    { label: t('company.kpi.applicants'), value: number(stats?.applicants), tone: 'text-emerald-400' },
+    { label: t('company.kpi.applicants'), value: number(stats?.applicants), tone: 'text-emerald-300' },
     { label: t('company.kpi.views'), value: number(stats?.views), tone: 'text-amber-400' },
   ];
 
   return (
-    <section className="space-y-3 rounded-2xl bg-slate-900 p-4 text-white shadow-md">
-      <div className="flex items-center justify-between gap-2">
+    <section className="flex flex-col gap-3 rounded-[20px] bg-night p-4 text-white">
+      <span
+        className={cn(
+          'self-start rounded-md px-2 py-0.5 text-[11px] font-extrabold',
+          company.verified ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-400/20 text-amber-300',
+        )}
+      >
+        {nipc} • {company.verified ? t('company.head.verified') : t('company.head.pending')}
+      </span>
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <span
-            className={cn(
-              'rounded-sm border px-2 py-0.5 text-[10px] font-bold',
-              company.verified ? 'border-emerald-500/30 bg-emerald-500/20 text-emerald-300' : 'border-amber-400/30 bg-amber-400/20 text-amber-300',
-            )}
-          >
-            {nipc} • {company.verified ? t('company.head.verified') : t('company.head.pending')}
-          </span>
-          <h2 className="m-0 mt-1 truncate text-base font-extrabold">{company.name}</h2>
-          <p className="m-0 text-xs text-slate-400">{t('company.head.sub', { city: cityLabel(t, company.city) })}</p>
+          <h2 className="m-0 truncate text-lg font-extrabold leading-snug">{company.name}</h2>
+          <p className="m-0 text-[13px] text-slate-300">{t('company.head.sub', { city: cityLabel(t, company.city) })}</p>
         </div>
-        <button type="button" onClick={onBoost} className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-900 transition hover:bg-amber-300">
-          <span aria-hidden="true">⚡ </span>
+        <button
+          type="button"
+          onClick={onBoost}
+          className="inline-flex h-10 flex-none items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 text-[13px] font-extrabold text-slate-900 transition hover:bg-amber-300 active:scale-[0.98]"
+        >
+          <Fa name="bolt" strokeWidth={2.4} className="text-base" />
           {t('company.head.boost')}
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 pt-1">
+      <div className="grid grid-cols-3 gap-2">
         {tiles.map((tile) => (
-          <div key={tile.label} className="rounded-xl bg-slate-800 p-2.5 text-center">
-            <p className={cn('m-0 text-lg font-extrabold', tile.tone)}>{tile.value}</p>
-            <p className="m-0 text-[10px] text-slate-400">{tile.label}</p>
+          <div key={tile.label} className="rounded-2xl bg-white/10 px-2 py-3 text-center">
+            <p className={cn('m-0 text-xl font-extrabold leading-none', tile.tone)}>{tile.value}</p>
+            <p className="m-0 mt-1.5 text-xs leading-4 text-slate-300">{tile.label}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex items-start gap-3 border-t border-slate-800 pt-2.5">
-        {!company.verified && <p className="m-0 min-w-0 flex-1 text-[11px] leading-snug text-slate-400">{t('company.head.verifyHow')}</p>}
-        <button type="button" onClick={onEdit} className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 transition hover:bg-slate-700">
-          <Fa name="pen" />
+      <div className="flex items-start gap-3 border-t border-white/10 pt-3">
+        {!company.verified && <p className="m-0 min-w-0 flex-1 text-xs leading-[18px] text-slate-300">{t('company.head.verifyHow')}</p>}
+        <Button variant="soft" size="sm" className="ml-auto flex-none bg-white/10 text-white hover:bg-white/20" icon={<Fa name="pen" strokeWidth={2.2} className="text-base" />} onClick={onEdit}>
           {t('company.head.edit')}
-        </button>
+        </Button>
       </div>
     </section>
   );

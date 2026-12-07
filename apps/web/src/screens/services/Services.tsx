@@ -2,13 +2,14 @@ import type { Service } from '@banglarmokh/contracts';
 import { serviceCategories } from '@banglarmokh/contracts/constants';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { Screen } from '@/components/layout/Screen';
-import { Fa } from '@/components/ui/Fa';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { FilterPills } from '@/components/ui/Chip';
+import { Fa, type SolidIcon } from '@/components/ui/Fa';
+import { Note } from '@/components/ui/Note';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { useServices } from '@/lib/api/hooks/services';
-import { cn } from '@/lib/cn';
-import { SERVICE_EMOJI } from '@/lib/marketplace';
+import { SERVICE_ICON } from '@/lib/marketplace';
 import { paths } from '@/lib/paths';
 import { BookSheet } from './BookSheet';
 import { PostServiceSheet } from './PostServiceSheet';
@@ -27,75 +28,55 @@ export function Services() {
   const services = useServices({ category: category || undefined, scope: mine ? 'mine' : 'all' });
   const items = services.data?.pages.flatMap((p) => p.items) ?? [];
 
-  const pills: ReadonlyArray<{ id: Category; label: string }> = [
+  const pills: ReadonlyArray<{ id: Category; label: string; icon?: SolidIcon }> = [
     { id: '', label: t('services.categories.all') },
-    ...serviceCategories.map((id) => ({ id, label: t(`services.categories.${id}`) })),
+    ...serviceCategories.map((id) => ({ id, label: t(`services.categories.${id}`), icon: SERVICE_ICON[id] })),
   ];
 
   return (
-    <Screen className="bg-slate-100">
-      <main className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-3 pb-6">
-        <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between gap-2">
+    <Screen className="bg-page">
+      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-6 pt-3 [&>*]:flex-none">
+        <section className="flex flex-col gap-3 rounded-[20px] bg-white p-4">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="m-0 text-sm font-extrabold text-slate-900">{t('services.header.title')}</h1>
-              <p className="m-0 mt-0.5 text-[11px] text-slate-500">{t('services.header.sub')}</p>
+              <h1 className="m-0 text-base font-extrabold leading-snug text-ink">{t('services.header.title')}</h1>
+              <p className="m-0 mt-0.5 text-[13px] leading-[18px] text-muted">{t('services.header.sub')}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setPosting(true)}
-              className="flex shrink-0 items-center gap-1 rounded-xl bg-ptRed-500 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-ptRed-600"
-            >
-              <Fa name="plus" />
+            <Button variant="danger" size="sm" className="flex-none" icon={<Fa name="plus" strokeWidth={2.4} className="text-base" />} onClick={() => setPosting(true)}>
               {t('services.header.post')}
-            </button>
+            </Button>
           </div>
-          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-2.5 text-[11px] font-bold">
-            <Link to={paths.bookings} className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-slate-700 transition hover:bg-slate-200">
-              <Fa name="calendar-check" />
+          <div className="flex flex-wrap gap-2 border-t border-line-3 pt-3">
+            <ButtonLink to={paths.bookings} variant="soft" size="sm" icon={<Fa name="calendar-check" strokeWidth={2.2} className="text-base" />}>
               {t('services.header.bookings')}
-            </Link>
-            <button
-              type="button"
+            </ButtonLink>
+            <Button
+              variant={mine ? 'primary' : 'soft'}
+              size="sm"
               aria-pressed={mine}
+              icon={<Fa name="screwdriver-wrench" strokeWidth={2.2} className="text-base" />}
               onClick={() => setMine((v) => !v)}
-              className={cn('flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition', mine ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')}
             >
-              <Fa name="screwdriver-wrench" />
               {t('services.header.mine')}
-            </button>
+            </Button>
           </div>
         </section>
 
-        <div role="group" aria-label={t('services.categories.label')} className="no-scrollbar flex gap-2 overflow-x-auto">
-          {pills.map((pill) => {
-            const on = pill.id === category;
-            return (
-              <button
-                key={pill.id || 'all'}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setCategory(pill.id)}
-                className={cn('shrink-0 rounded-xl px-3 py-1.5 text-xs', on ? 'bg-ptGreen-600 font-bold text-white' : 'border border-slate-200 bg-white font-semibold text-slate-600')}
-              >
-                {pill.id && <span aria-hidden="true">{SERVICE_EMOJI[pill.id]} </span>}
-                {pill.label}
-              </button>
-            );
-          })}
-        </div>
+        <FilterPills
+          label={t('services.categories.label')}
+          value={category}
+          onChange={setCategory}
+          options={pills}
+          pillClassName="h-[38px]"
+          idleClassName="bg-white text-slate-900 hover:bg-slate-50"
+        />
 
-        {category === 'legal' && (
-          <p role="note" className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold leading-snug text-amber-900">
-            <Fa name="triangle-exclamation" className="mt-0.5 flex-none text-amber-600" />
-            <span>{t('services.legalNote')}</span>
-          </p>
-        )}
+        {category === 'legal' && <Note icon="triangle-exclamation">{t('services.legalNote')}</Note>}
 
         {services.isPending && (
-          <div className="space-y-3" role="status" aria-busy="true">
+          <div className="flex flex-col gap-3" role="status" aria-busy="true">
             {[0, 1, 2].map((n) => (
-              <Skeleton key={n} className="h-40 rounded-2xl" />
+              <Skeleton key={n} className="h-40 rounded-[20px]" />
             ))}
           </div>
         )}
@@ -107,14 +88,9 @@ export function Services() {
           <ServiceCard key={s.id} service={s} onBook={setBooking} />
         ))}
         {services.hasNextPage && (
-          <button
-            type="button"
-            disabled={services.isFetchingNextPage}
-            onClick={() => void services.fetchNextPage()}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
+          <Button variant="soft" size="lg" full loading={services.isFetchingNextPage} onClick={() => void services.fetchNextPage()}>
             {t('services.showMore')}
-          </button>
+          </Button>
         )}
       </main>
 

@@ -37,7 +37,7 @@ export function ToastHost() {
       {message && (
         <div
           key={message}
-          className={`bm-fade-in pointer-events-auto flex max-w-full items-center gap-2 rounded-[22px] px-4 py-2.5 text-center text-xs font-semibold leading-snug text-white shadow-xl ${kind === 'error' ? 'bg-ptRed-600' : 'bg-slate-900/95'}`}
+          className={`bm-fade-in pointer-events-auto flex max-w-full items-center gap-2 rounded-[22px] px-4 py-2.5 text-center text-[13px] font-bold leading-snug text-white shadow-xl ${kind === 'error' ? 'bg-ptRed-600' : 'bg-slate-900/95'}`}
         >
           {message}
         </div>

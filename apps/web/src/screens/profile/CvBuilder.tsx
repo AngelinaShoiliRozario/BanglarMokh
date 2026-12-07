@@ -3,11 +3,11 @@ import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { FIELD, Field } from '@/components/market/Field';
+import { Button } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
 import { useCv, usePutCv } from '@/lib/api/hooks/jobs';
-import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { cityLabel } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -23,9 +23,6 @@ const PHONE = /^\+?[0-9 ()-]{6,20}$/;
 
 type Values = PutCvBody;
 type Checked = 'fullName' | 'phone' | 'city' | 'skills';
-
-/** A box of the CV card: the design uses px-2.5 and bold letters here. */
-const CV_FIELD = cn(FIELD, 'px-2.5 py-1.5 font-semibold');
 
 /** Which boxes are not good yet. Mirrors the checks of the server, so a saved CV is never refused for a reason shown nowhere. */
 function problems(v: Values): Record<Checked, boolean> {
@@ -47,13 +44,13 @@ export function CvBuilder() {
   const cv = useCv();
 
   return (
-    <section id="cv" aria-labelledby="cv-heading" className="mx-3 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+    <section id="cv" aria-labelledby="cv-heading" className="flex-none space-y-3.5 bg-white px-4 py-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 id="cv-heading" className="m-0 flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
+        <h2 id="cv-heading" className="m-0 flex items-center gap-2 text-[17px] font-extrabold leading-snug text-ink">
           <Fa name="wand-magic-sparkles" className="text-ptGreen-600" />
           {t('cv.heading')}
-        </h3>
-        <span className="shrink-0 rounded-sm bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-ptGreen-700">{t('cv.live')}</span>
+        </h2>
+        <span className="flex h-6 flex-none items-center rounded-chip bg-brand-tint px-2.5 text-[11px] font-extrabold text-ptGreen-600">{t('cv.live')}</span>
       </div>
       {cv.isPending && (
         <div role="status" aria-busy="true" className="space-y-2">
@@ -120,53 +117,43 @@ function CvForm({ saved }: { saved: PutCvBody | null }) {
 
   return (
     <>
-      <form onSubmit={save} noValidate className="space-y-3">
-        <div className="space-y-2 text-xs">
-          <div className="grid grid-cols-2 gap-2">
+      <form onSubmit={save} noValidate className="space-y-3.5">
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-2.5">
             <Field label={t('cv.fields.fullName')} tight error={error('fullName')}>
-              {(p) => <input {...p} value={v.fullName} maxLength={60} autoComplete="name" onChange={(e) => set('fullName')(e.target.value)} onBlur={blur('fullName')} placeholder={t('cv.placeholders.fullName')} className={CV_FIELD} />}
+              {(p) => <input {...p} value={v.fullName} maxLength={60} autoComplete="name" onChange={(e) => set('fullName')(e.target.value)} onBlur={blur('fullName')} placeholder={t('cv.placeholders.fullName')} className={FIELD} />}
             </Field>
             <Field label={t('cv.fields.phone')} tight error={error('phone')}>
-              {(p) => <input {...p} type="tel" inputMode="tel" value={v.phone} maxLength={20} autoComplete="tel" onChange={(e) => set('phone')(e.target.value)} onBlur={blur('phone')} placeholder={t('cv.placeholders.phone')} className={CV_FIELD} />}
+              {(p) => <input {...p} type="tel" inputMode="tel" value={v.phone} maxLength={20} autoComplete="tel" onChange={(e) => set('phone')(e.target.value)} onBlur={blur('phone')} placeholder={t('cv.placeholders.phone')} className={FIELD} />}
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <Field label={t('cv.fields.legalStatus')} tight>
-              {(p) => <input {...p} value={v.legalStatus} maxLength={60} autoComplete="off" onChange={(e) => set('legalStatus')(e.target.value)} placeholder={t('cv.placeholders.legalStatus')} className={CV_FIELD} />}
+              {(p) => <input {...p} value={v.legalStatus} maxLength={60} autoComplete="off" onChange={(e) => set('legalStatus')(e.target.value)} placeholder={t('cv.placeholders.legalStatus')} className={FIELD} />}
             </Field>
             <Field label={t('cv.fields.city')} tight error={error('city')}>
-              {(p) => <input {...p} value={v.city} maxLength={60} autoComplete="address-level2" onChange={(e) => set('city')(e.target.value)} onBlur={blur('city')} placeholder={t('cv.placeholders.city')} className={CV_FIELD} />}
+              {(p) => <input {...p} value={v.city} maxLength={60} autoComplete="address-level2" onChange={(e) => set('city')(e.target.value)} onBlur={blur('city')} placeholder={t('cv.placeholders.city')} className={FIELD} />}
             </Field>
           </div>
           <Field label={t('cv.fields.skills')} tight error={error('skills')}>
-            {(p) => <input {...p} value={v.skills} maxLength={200} autoComplete="off" onChange={(e) => set('skills')(e.target.value)} onBlur={blur('skills')} placeholder={t('cv.placeholders.skills')} className={CV_FIELD} />}
+            {(p) => <input {...p} value={v.skills} maxLength={200} autoComplete="off" onChange={(e) => set('skills')(e.target.value)} onBlur={blur('skills')} placeholder={t('cv.placeholders.skills')} className={FIELD} />}
           </Field>
         </div>
 
         <Preview v={v} />
 
-        <p className="flex gap-1.5 text-[11px] leading-snug text-slate-600">
-          <Fa name="lock" className="mt-0.5 flex-none text-slate-500" />
+        <p className="flex gap-2 text-xs leading-[18px] text-muted">
+          <Fa name="lock" className="mt-0.5 flex-none text-sm text-muted-2" />
           <span>{t('cv.privacy')}</span>
         </p>
 
-        <div className="space-y-2">
-          <button
-            type="submit"
-            disabled={put.isPending}
-            aria-busy={put.isPending || undefined}
-            className="w-full rounded-xl bg-ptGreen-600 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-ptGreen-700 disabled:opacity-60"
-          >
+        <div className="space-y-2.5">
+          <Button type="submit" size="lg" full loading={put.isPending}>
             {t('cv.save')}
-          </button>
-          <button
-            type="button"
-            onClick={print}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-ptGreen-600 bg-white py-2.5 text-xs font-bold text-ptGreen-700 transition hover:bg-emerald-50"
-          >
-            <Fa name="file-pdf" />
+          </Button>
+          <Button variant="outline" size="lg" full icon={<Fa name="file-pdf" className="text-lg" />} onClick={print}>
             {t('cv.download')}
-          </button>
+          </Button>
         </div>
       </form>
       <PrintCopy v={v} />
@@ -180,28 +167,28 @@ function Preview({ v }: { v: Values }) {
   const place = [v.city.trim() && `📍 ${v.city.trim()}`, v.phone.trim() && `📞 ${v.phone.trim()}`].filter(Boolean).join(' • ');
   const empty = !v.fullName.trim() && !place && !v.legalStatus.trim() && !v.skills.trim();
   return (
-    <div className="space-y-1.5 rounded-2xl border-2 border-dashed border-ptGreen-600/40 bg-slate-50 p-3.5 text-xs" aria-live="polite">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1.5">
-        <span className="text-[10px] font-extrabold uppercase tracking-wider text-ptGreen-700">
+    <div className="space-y-2 rounded-2xl border-[1.5px] border-dashed border-brand-edge bg-field p-3.5 text-xs" aria-live="polite">
+      <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-ptGreen-600">
           <span aria-hidden="true">🇵🇹 </span>
           {t('cv.preview.title')}
         </span>
-        <span className="shrink-0 text-[10px] font-bold text-slate-500">{t('cv.preview.tag')}</span>
+        <span className="flex-none text-[11px] font-bold text-muted-2">{t('cv.preview.tag')}</span>
       </div>
       {empty ? (
-        <p className="text-[11px] text-slate-500">{t('cv.preview.empty')}</p>
+        <p className="m-0 text-xs text-muted-2">{t('cv.preview.empty')}</p>
       ) : (
         <>
-          <h4 className="break-words text-sm font-extrabold text-slate-900">{v.fullName.trim()}</h4>
-          {place && <p className="break-words text-[11px] text-slate-600">{place}</p>}
+          <h3 className="m-0 break-words text-[17px] font-extrabold leading-snug text-ink">{v.fullName.trim()}</h3>
+          {place && <p className="m-0 break-words text-[13px] text-muted">{place}</p>}
           {v.legalStatus.trim() && (
-            <p className="break-words text-[11px] font-bold text-ptGreen-700">
+            <p className="m-0 break-words text-[13px] font-bold text-ptGreen-600">
               <span aria-hidden="true">✓ </span>
               {PT.legal}: {v.legalStatus.trim()}
             </p>
           )}
           {v.skills.trim() && (
-            <p className="break-words pt-1 text-[11px] text-slate-700">
+            <p className="m-0 break-words pt-1 text-[13px] text-ink">
               <strong>{PT.skills}:</strong> {v.skills.trim()}
             </p>
           )}

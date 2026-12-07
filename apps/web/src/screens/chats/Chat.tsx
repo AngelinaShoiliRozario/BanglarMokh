@@ -7,6 +7,7 @@ import { MarketBanner, CvChip } from '@/components/chat/MarketTools';
 import { MessageBubble } from '@/components/chat/MessageBubble';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
+import { Avatar, GroupAvatar } from '@/components/ui/Avatar';
 import { Fa } from '@/components/ui/Fa';
 import { BackButton, IconLink } from '@/components/ui/IconButton';
 import { ErrorState, Loading } from '@/components/ui/States';
@@ -64,20 +65,16 @@ export function Chat() {
 
   if (chat.isError || history.isError) {
     return (
-      <Screen className="bg-slate-50">
-        <div className="flex-none border-b border-slate-200 bg-white p-3">
-          <BackButton fallback="/chats" />
-        </div>
+      <Screen className="bg-chat">
+        <PlainBar />
         <ErrorState error={chat.error ?? history.error} onRetry={() => void Promise.all([chat.refetch(), history.refetch()])} />
       </Screen>
     );
   }
   if (!chat.data || history.isPending) {
     return (
-      <Screen className="bg-slate-50">
-        <div className="flex-none border-b border-slate-200 bg-white p-3">
-          <BackButton fallback="/chats" />
-        </div>
+      <Screen className="bg-chat">
+        <PlainBar />
         <Loading />
       </Screen>
     );
@@ -89,7 +86,7 @@ export function Chat() {
   const market = c.context === 'marketplace';
 
   return (
-    <Screen className="bg-slate-50">
+    <Screen className="bg-chat">
       <Header chat={c} meId={me.id} />
       {market && <MarketBanner chatId={c.id} />}
       {group && <CallStrip chatId={c.id} />}
@@ -102,24 +99,25 @@ export function Chat() {
         aria-label={t('chats.chat.messagesLabel')}
         aria-live="polite"
         aria-relevant="additions"
-        className="no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5 text-xs"
-
+        className={cn('no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2.5 pt-3 text-xs', group ? 'gap-2.5' : 'gap-2')}
       >
+        {/* A short chat sits at the bottom, next to the message box, like the design. A long chat fills the space and scrolls. */}
+        {messages.length > 0 && <div aria-hidden="true" className="min-h-0 flex-1" />}
         {history.hasNextPage && (
           <div className="flex justify-center pb-1">
-            <Button variant="soft" size="sm" className="rounded-full text-[11px]" loading={history.isFetchingNextPage} onClick={loadOlder}>
+            <Button variant="soft" size="chip" className="h-9 bg-white" loading={history.isFetchingNextPage} onClick={loadOlder}>
               {t('chats.chat.older')}
             </Button>
           </div>
         )}
-        {messages.length === 0 && <p className="m-auto max-w-[260px] text-center text-xs leading-relaxed text-slate-600">{t('chats.chat.empty')}</p>}
+        {messages.length === 0 && <p className="m-auto max-w-[260px] text-center text-sm leading-[21px] text-muted">{t('chats.chat.empty')}</p>}
         {messages.map((m, i) => {
           const prev = messages[i - 1];
           const next = messages[i + 1];
           const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
           return (
             <Fragment key={m.id}>
-              {newDay && <div className="flex-none self-center rounded-full bg-slate-200 px-3 py-1 text-[11px] font-semibold text-slate-600">{dayLabel(m.createdAt, t, i18n.language)}</div>}
+              {newDay && <div className="flex h-[26px] flex-none items-center self-center rounded-[13px] bg-day px-3 text-xs font-bold text-muted">{dayLabel(m.createdAt, t, i18n.language)}</div>}
               <MessageBubble message={m} meId={me.id} group={group} showSender={startsRun(prev, m, newDay)} showAvatar={endsRun(m, next)} adminIds={adminIds} />
             </Fragment>
           );
@@ -146,11 +144,20 @@ function endsRun(m: Message, next: Message | undefined): boolean {
 function CallStrip({ chatId }: { chatId: string }) {
   const { t } = useTranslation();
   return (
-    <Link to={paths.call.group(chatId)} className="flex flex-none items-center gap-2.5 border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-ptGreen-700">
-      <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full bg-emerald-500" />
+    <Link to={paths.call.group(chatId)} className="flex h-12 flex-none items-center gap-2.5 bg-ptGreen-600 pl-4 pr-3 text-[13px] font-bold text-white">
+      <span aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full bg-online-soft" />
       <span className="min-w-0 flex-1 truncate">{t('chats.chat.callStrip')}</span>
-      <span className="flex-none rounded-full bg-ptGreen-600 px-3 py-1 text-[11px] font-extrabold text-white">{t('chats.chat.callStart')}</span>
+      <span className="flex h-8 flex-none items-center rounded-2xl bg-white px-3.5 font-extrabold text-ptGreen-600">{t('chats.chat.callStart')}</span>
     </Link>
+  );
+}
+
+/** The thin white bar with only a back button, for the moments when the chat is not there yet (loading, error). */
+function PlainBar() {
+  return (
+    <header className="flex h-[68px] flex-none items-center border-b border-line bg-white pl-2 pr-3 pt-3">
+      <BackButton fallback="/chats" />
+    </header>
   );
 }
 
@@ -172,30 +179,35 @@ function Header({ chat, meId }: { chat: ChatDetail; meId: string }) {
   const titleLink = group ? paths.chatInfo(chat.id) : peer ? paths.profile(peer.id, meId) : paths.chatInfo(chat.id);
   const voiceTo = group ? paths.call.group(chat.id) : peer ? paths.call.voice(peer.id) : null;
   const videoTo = group ? paths.call.group(chat.id) : peer ? paths.call.video(peer.id) : null;
-  const callBtn = 'h-8 w-8 bg-emerald-50 text-xs text-ptGreen-600 hover:bg-emerald-100';
+  const online = chat.peerOnline && !group;
 
-  // The design: back arrow, name and a small green line on the left, a phone and a video button on the right.
+  // The design: back arrow, the picture, the name with a small line under it, then a phone and a video button in green.
   return (
-    <header className="flex flex-none items-center justify-between gap-2 border-b border-slate-200 bg-white p-3">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <BackButton fallback="/chats" />
-        <Link to={titleLink} aria-label={group ? t('chats.chat.groupInfo') : undefined} className="flex min-w-0 flex-col">
-          <h1 className="m-0 truncate text-sm font-bold text-slate-900">{chat.title}</h1>
-          {subtitle && <span className={cn('truncate text-[11px] font-medium', chat.peerOnline && !group ? 'text-emerald-600' : 'text-slate-500')}>{subtitle}</span>}
-        </Link>
-      </div>
-      <div className="flex flex-none gap-1.5">
-        {voiceTo && (
-          <IconLink to={voiceTo} label={group ? t('chats.chat.groupVoiceCall') : t('chats.chat.voiceCall')} className={callBtn}>
-            <Fa name="phone" />
-          </IconLink>
+    <header className={cn('flex h-[68px] flex-none items-center gap-1.5 bg-white pl-2 pr-2 pt-3', !group && 'border-b border-line')}>
+      <BackButton fallback="/chats" />
+      <Link to={titleLink} aria-label={group ? t('chats.chat.groupInfo') : undefined} className="flex min-w-0 flex-1 items-center gap-2.5">
+        {group ? (
+          <GroupAvatar photoUrl={chat.photoUrl} members={chat.preview} size={40} square />
+        ) : peer ? (
+          <Avatar user={peer} size={40} online={chat.peerOnline} />
+        ) : (
+          <Avatar user={{ id: chat.id, name: chat.title }} size={40} />
         )}
-        {videoTo && (
-          <IconLink to={videoTo} label={group ? t('chats.chat.groupVideoCall') : t('chats.chat.videoCall')} className={callBtn}>
-            <Fa name="video" />
-          </IconLink>
-        )}
-      </div>
+        <div className="flex min-w-0 flex-col">
+          <h1 className="m-0 truncate text-base font-extrabold leading-[normal] text-ink">{chat.title}</h1>
+          {subtitle && <span className={cn('truncate text-xs leading-[normal]', online ? 'font-semibold text-active' : 'text-muted')}>{subtitle}</span>}
+        </div>
+      </Link>
+      {voiceTo && (
+        <IconLink to={voiceTo} label={group ? t('chats.chat.groupVoiceCall') : t('chats.chat.voiceCall')} className="text-ptGreen-600">
+          <Fa name="phone" strokeWidth={2.1} className="text-[21px]" />
+        </IconLink>
+      )}
+      {videoTo && (
+        <IconLink to={videoTo} label={group ? t('chats.chat.groupVideoCall') : t('chats.chat.videoCall')} className="text-ptGreen-600">
+          <Fa name="video" strokeWidth={2.1} className="text-[23px]" />
+        </IconLink>
+      )}
     </header>
   );
 }

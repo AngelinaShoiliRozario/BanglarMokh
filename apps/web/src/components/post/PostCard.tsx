@@ -1,249 +1,228 @@
 import type { Post } from '@banglarmokh/contracts';
-import { useState } from 'react';
+import { ThumbsUp } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Avatar } from '@/components/ui/Avatar';
+import { CommentsSheet } from '@/components/comments/CommentsSheet';
 import { Button } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
 import { Sheet } from '@/components/ui/Sheet';
 import { toast } from '@/components/ui/Toast';
 import { mediaSrc } from '@/lib/api/http';
-import { useCreateReply, useDeletePost, useToggleLike } from '@/lib/api/hooks/posts';
+import { useDeletePost, useToggleLike } from '@/lib/api/hooks/posts';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { clock, compactNumber } from '@/lib/format';
+import { gridLayout, postImages, postVideo } from '@/lib/media';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
-import { usePostMeta } from './parts';
+import { MediaGrid, PictureStack, type GridPicture } from './MediaGrid';
+import { PostAuthorRow, PostBadges } from './parts';
 import { SharePostSheet } from './SharePostSheet';
+
+/** Pictures and video that are not on the server yet (the preview of a new post). They are blob: addresses made by this browser. */
+export interface PreviewMedia {
+  pictures: GridPicture[];
+  video: { src: string; width: number | null; height: number | null; durationSec: number | null } | null;
+}
 
 interface PostCardProps {
   post: Post;
   className?: string;
-  /** On the post page itself: the text and photo are not links, and "Comment" jumps to the reply box. */
+  /** On the post page itself: the text and photos are not links, every photo is shown in full, and "Comment" jumps to the comment bar. */
   detail?: boolean;
+  /** The post as it will look, built from what is on the create-post screen. The caller makes it unclickable (`inert`). */
+  preview?: PreviewMedia;
 }
 
-/** The small coloured label at the top right of a post (design: "🆘 NIF & AIMA Help", "🏠 Room / Seat Share", "🇵🇹 Community"). */
-function useTag(post: Post): { label: string; className: string } {
-  const { t } = useTranslation();
-  const topic = post.topic ? t(`common.topics.${post.topic}`) : null;
-  if (post.kind === 'help') return { label: `🆘 ${topic ?? t('post.askBadge')}`, className: 'border-red-200 bg-red-50 text-ptRed-600' };
-  if (post.topic === 'housing') return { label: `🏠 ${topic}`, className: 'border-amber-200 bg-amber-50 text-amber-700' };
-  if (topic) return { label: topic, className: 'border-purple-200 bg-purple-50 text-purple-700' };
-  return { label: `🇵🇹 ${t('post.community')}`, className: 'border-emerald-200 bg-emerald-50 text-ptGreen-700' };
-}
+/** The three buttons under a post, like Facebook's: equal width, 40px high, a grey label with a line icon, square-ish 6px corners. */
+const ACTION =
+  'flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-1 text-[15px] font-semibold leading-5 transition-colors hover:bg-slate-100 active:bg-slate-200';
 
-/** One post, drawn like the design: white band between two thin lines, 14px padding, three buttons under it. */
-export function PostCard({ post, className, detail = false }: PostCardProps) {
+/**
+ * One post, drawn like a Facebook post: a white box that runs edge to edge (the grey page shows between two posts),
+ * the person on top, the words, the photos in a grid that touches the edges, the counts, a thin line and three equal buttons.
+ * The green of the app replaces Facebook's blue.
+ */
+export function PostCard({ post, className, detail = false, preview }: PostCardProps) {
   const { t } = useTranslation();
   const meId = useSession((s) => s.me?.id);
   const navigate = useNavigate();
   const like = useToggleLike();
   const [menu, setMenu] = useState(false);
   const [share, setShare] = useState(false);
-  const [commenting, setCommenting] = useState(false);
-  const meta = usePostMeta(post);
-  const tag = useTag(post);
+  /** The comments panel: opened to read ("N comments") or to write (the "Comment" button, which puts the cursor in the bar). */
+  const [comments, setComments] = useState<'read' | 'write' | null>(null);
+
   const isHelp = post.kind === 'help';
   const isMine = post.author.id === meId;
-  const media = post.media;
-  const src = media ? mediaSrc(media.url) : null;
   const liked = post.viewer.liked;
+  const video = postVideo(post.media);
+
+  const pictures: GridPicture[] = preview
+    ? preview.pictures
+    : postImages(post.media).flatMap((m) => {
+        const src = mediaSrc(m.url);
+        return src ? [{ src, width: m.width, height: m.height }] : [];
+      });
+  const videoSrc = video ? mediaSrc(video.url) : null;
+  const videoView = preview ? preview.video : video && videoSrc ? { src: videoSrc, width: video.width, height: video.height, durationSec: video.durationSec } : null;
+  const withVideo = videoView !== null;
+
+  const counts: ReactNode[] = [];
+  if (withVideo && post.viewCount > 0) counts.push(<span key="views">{t('common.count.views', { value: compactNumber(post.viewCount) })}</span>);
+  if (post.replyCount > 0) {
+    const text = t('common.count.comments', { count: post.replyCount });
+    counts.push(
+      detail ? (
+        <span key="comments">{text}</span>
+      ) : (
+        <button key="comments" type="button" onClick={() => setComments('read')} className="hover:underline">
+          {text}
+        </button>
+      ),
+    );
+  }
+  if (post.shareCount > 0) counts.push(<span key="shares">{t('common.count.shares', { count: post.shareCount })}</span>);
+  const showCounts = !isHelp && (post.likeCount > 0 || counts.length > 0);
 
   return (
-    <article className={cn('space-y-2.5 border-y border-slate-200 bg-white p-3.5', className)}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link to={paths.profile(post.author.id, meId)} aria-label={t('post.openProfile', { name: post.author.name })} className="flex-none">
-            <Avatar user={post.author} size={40} className="rounded-full border border-slate-200" />
-          </Link>
-          <div className="min-w-0">
-            <h4 className="m-0 truncate text-sm font-bold text-slate-900">
-              <Link to={paths.profile(post.author.id, meId)}>{post.author.name}</Link>
-              {post.group && (
-                <>
-                  {' '}
-                  <span className="font-medium text-slate-500">{t('post.in')}</span> <Link to={paths.group(post.group.id)}>{post.group.name}</Link>
-                </>
-              )}
-            </h4>
-            <p className="m-0 truncate text-[11px] text-slate-500">{meta}</p>
-          </div>
-        </div>
-        <div className="flex flex-none items-center gap-1">
-          <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold', tag.className)}>{tag.label}</span>
+    <article className={cn('bg-white', className)}>
+      <PostAuthorRow
+        post={post}
+        trailing={
           <button
             type="button"
             aria-label={t('post.options')}
             onClick={() => setMenu(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+            className="flex h-10 w-10 flex-none items-center justify-center rounded-full text-muted-2 transition-colors hover:bg-slate-100"
           >
-            <Fa name="ellipsis" />
+            <Fa name="ellipsis" fill="currentColor" strokeWidth={0} className="text-xl" />
           </button>
-        </div>
-      </div>
+        }
+      />
 
-      <p className="m-0 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-800 sm:text-sm">
-        {detail ? (
-          post.text
-        ) : (
-          <Link to={paths.post(post.id)} className="block">
-            {post.text}
-          </Link>
-        )}
-      </p>
+      <PostBadges post={post} />
 
-      {media?.type === 'image' &&
-        src &&
+      {post.text && (
+        <p className={cn('m-0 whitespace-pre-wrap break-words px-3 text-[15px] leading-5 text-ink', pictures.length > 0 || withVideo ? 'pb-3' : 'pb-3.5')}>
+          {detail ? (
+            post.text
+          ) : (
+            <Link to={paths.post(post.id)} className="block">
+              {post.text}
+            </Link>
+          )}
+        </p>
+      )}
+
+      {pictures.length > 0 &&
         (detail ? (
-          <img src={src} alt={t('post.photoAlt', { name: post.author.name })} decoding="async" className="block max-h-[420px] w-full rounded-2xl border border-slate-100 object-cover" />
+          <PictureStack pictures={pictures} author={post.author.name} />
         ) : (
-          <Link to={paths.post(post.id)} className="block">
-            <img src={src} alt={t('post.photoAlt', { name: post.author.name })} loading="lazy" decoding="async" className="block h-48 w-full rounded-2xl border border-slate-100 object-cover" />
+          <Link to={paths.post(post.id)} aria-label={t('post.openPhotos', { count: pictures.length })} className="block">
+            <MediaGrid pictures={pictures} author={post.author.name} />
           </Link>
         ))}
-      {media?.type === 'video' && src && (
-        <Link
-          to={paths.video(post.id)}
-          aria-label={t('post.video', { time: clock(media.durationSec ?? 0) })}
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200 bg-slate-900"
-        >
-          <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" className="h-48 w-full object-cover brightness-90 transition duration-300" />
-          <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/25">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-ptRed-600 shadow-lg transition group-hover:scale-110">
-              <Fa name="play" className="ml-0.5 text-lg" />
-            </span>
+
+      {videoView && (
+        <Link to={paths.video(post.id)} aria-label={t('post.video', { time: clock(videoView.durationSec ?? 0) })} className="relative block overflow-hidden bg-night-3" style={{ aspectRatio: String(videoRatio(videoView)) }}>
+          <video src={`${videoView.src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" className="absolute inset-0 block h-full w-full object-cover" />
+          <span className="absolute left-1/2 top-1/2 -ml-8 -mt-8 flex h-16 w-16 items-center justify-center rounded-full bg-white/90 text-ptGreen-600">
+            <Fa name="play" className="text-[26px]" />
           </span>
-          {media.durationSec != null && <span className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">{clock(media.durationSec)}</span>}
-        </Link>
-      )}
-
-      {!isHelp && (
-        <>
-          <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
-            <span>
-              <Fa name="thumbs-up" className="mr-1 text-ptGreen-600" /> {t('common.count.helpful', { count: post.likeCount })}
-            </span>
-            {media?.type === 'video' ? (
-              <span>{t('common.count.views', { value: compactNumber(post.viewCount) })}</span>
-            ) : detail ? (
-              <span>
-                {t('post.commentsShares', {
-                  comments: t('common.count.comments', { count: post.replyCount }),
-                  shares: t('common.count.shares', { count: post.shareCount }),
-                })}
-              </span>
-            ) : (
-              <Link to={paths.post(post.id)}>{t('common.count.comments', { count: post.replyCount })}</Link>
-            )}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1 border-t border-slate-100 pt-2 text-xs font-semibold">
-            <button
-              type="button"
-              aria-pressed={liked}
-              onClick={() => like.mutate({ id: post.id, liked })}
-              className={cn('flex items-center justify-center gap-1.5 rounded-xl py-1.5 transition', liked ? 'bg-emerald-50 text-ptGreen-600' : 'text-slate-600 hover:bg-slate-50')}
-            >
-              {liked ? <Fa name="thumbs-up" /> : <Fa name="thumbs-up" regular />}
-              {t('post.helpful')}
-            </button>
-            {media?.type === 'video' ? (
-              <Link to={paths.video(post.id)} className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-slate-600 hover:bg-slate-50">
-                <Fa name="comment" regular />
-                {t('post.comment')}
-              </Link>
-            ) : (
-              <button
-                type="button"
-                aria-expanded={detail ? undefined : commenting}
-                onClick={() => (detail ? document.getElementById('reply-input')?.focus() : setCommenting((v) => !v))}
-                className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-slate-600 hover:bg-slate-50"
-              >
-                <Fa name="comment" regular />
-                {t('post.comment')}
-              </button>
-            )}
-            <button type="button" onClick={() => setShare(true)} className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-slate-600 hover:bg-slate-50">
-              <Fa name="share" />
-              {t('post.share.button')}
-            </button>
-          </div>
-          {commenting && <InlineComment postId={post.id} onDone={() => setCommenting(false)} />}
-        </>
-      )}
-
-      {isHelp && !post.solved && (
-        <Link to={paths.post(post.id)} className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800">
-          <span>{t('post.answersOpen', { count: post.replyCount })}</span>
-          <Fa name="chevron-right" className="text-slate-500" />
-        </Link>
-      )}
-      {isHelp && post.solved && (
-        <Link to={paths.post(post.id)} className="flex flex-col gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
-          {post.solution ? (
-            <>
-              <div className="text-[10px] font-extrabold uppercase text-ptGreen-700">{t('post.bestAnswer', { name: post.solution.author.name })}</div>
-              <div className="text-xs leading-relaxed text-slate-800">{post.solution.text}</div>
-            </>
-          ) : (
-            <div className="text-xs font-bold text-slate-800">{t('post.answersSolved', { count: post.replyCount })}</div>
+          {videoView.durationSec != null && (
+            <span className="absolute bottom-3 right-3 flex h-[26px] items-center rounded-[13px] bg-black/60 px-2.5 text-xs font-bold text-white">{clock(videoView.durationSec)}</span>
           )}
         </Link>
       )}
 
-      <SharePostSheet post={share ? post : null} onClose={() => setShare(false)} />
-      <PostMenu post={post} mine={isMine} open={menu} onClose={() => setMenu(false)} onReport={() => navigate(paths.report('post', post.id))} />
+      {showCounts && (
+        <div className="flex items-center justify-between gap-3 px-3 py-2.5 text-[14px] leading-5 text-muted-2">
+          <span className="min-w-0">
+            {post.likeCount > 0 && (
+              <span role="img" aria-label={t('common.count.helpful', { count: post.likeCount })} className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="flex h-[18px] w-[18px] flex-none items-center justify-center rounded-full bg-ptGreen-600 text-white">
+                  <ThumbsUp size={10} strokeWidth={3} fill="currentColor" />
+                </span>
+                <span aria-hidden="true">{compactNumber(post.likeCount)}</span>
+              </span>
+            )}
+          </span>
+          <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5">
+            {counts.map((node, i) => (
+              <Fragment key={i}>
+                {i > 0 && <span aria-hidden="true">·</span>}
+                {node}
+              </Fragment>
+            ))}
+          </span>
+        </div>
+      )}
+
+      {!isHelp && (
+        <div className={cn('mx-3 flex gap-1 border-t border-line-2 py-0.5', !showCounts && 'mt-0.5')}>
+          <button type="button" aria-pressed={liked} onClick={() => like.mutate({ id: post.id, liked })} className={cn(ACTION, liked ? 'text-ptGreen-600' : 'text-muted-2')}>
+            <Fa name="thumbs-up" regular={!liked} className="text-xl" />
+            <span className="truncate">{t('post.helpful')}</span>
+          </button>
+          <button
+            type="button"
+            aria-haspopup={detail ? undefined : 'dialog'}
+            onClick={() => (detail ? document.getElementById('reply-input')?.focus() : setComments('write'))}
+            className={cn(ACTION, 'text-muted-2')}
+          >
+            <Fa name="comment" regular className="text-xl" />
+            <span className="truncate">{t('post.comment')}</span>
+          </button>
+          <button type="button" aria-haspopup="dialog" onClick={() => setShare(true)} className={cn(ACTION, 'text-muted-2')}>
+            <Fa name="paper-plane" className="text-xl" />
+            <span className="truncate">{t('post.share.button')}</span>
+          </button>
+        </div>
+      )}
+
+      {isHelp && !detail && (
+        <div className="px-3 pb-3">
+          {post.solved && post.solution ? (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setComments('read')}
+              className="flex w-full flex-col gap-0.5 rounded-lg border border-brand-edge bg-brand-tint-2 px-3 py-2.5 text-left"
+            >
+              <span className="text-[12px] font-semibold uppercase leading-4 text-ptGreen-700">{t('post.bestAnswer', { name: post.solution.author.name })}</span>
+              <span className="text-[14px] leading-5 text-ink">{post.solution.text}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setComments('read')}
+              className="flex h-11 w-full items-center justify-between gap-2 rounded-lg bg-slate-100 px-3 text-left text-[15px] font-semibold text-ink transition-colors hover:bg-slate-200"
+            >
+              <span>{post.solved ? t('post.answersSolved', { count: post.replyCount }) : t('post.answersOpen', { count: post.replyCount })}</span>
+              <Fa name="chevron-right" strokeWidth={2.4} className="text-lg text-muted-2" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {!preview && (
+        <>
+          <CommentsSheet post={comments ? post : null} write={comments === 'write'} onClose={() => setComments(null)} />
+          <SharePostSheet post={share ? post : null} onClose={() => setShare(false)} />
+          <PostMenu post={post} mine={isMine} open={menu} onClose={() => setMenu(false)} onReport={() => navigate(paths.report('post', post.id))} />
+        </>
+      )}
     </article>
   );
 }
 
-function InlineComment({ postId, onDone }: { postId: string; onDone: () => void }) {
-  const { t } = useTranslation();
-  const [text, setText] = useState('');
-  const reply = useCreateReply(postId);
-  const submit = () => {
-    const value = text.trim();
-    if (!value || reply.isPending) return;
-    reply.mutate(value, {
-      onSuccess: () => {
-        toast.show(t('post.commentSent'));
-        setText('');
-        onDone();
-      },
-      onError: (e) => toast.error(errorText(e)),
-    });
-  };
-  return (
-    <form
-      className="flex gap-1.5 rounded-2xl bg-slate-50 p-2.5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <label htmlFor={`c-${postId}`} className="sr-only-label">
-        {t('post.commentLabel')}
-      </label>
-      <input
-        id={`c-${postId}`}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        maxLength={1000}
-        autoFocus
-        placeholder={t('post.commentPlaceholder')}
-        className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-ptGreen-600 focus:outline-hidden"
-      />
-      <button
-        type="submit"
-        disabled={!text.trim() || reply.isPending}
-        className="rounded-full bg-ptGreen-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
-      >
-        {t('common.send')}
-      </button>
-    </form>
-  );
+/** The shape of a video in the feed: its own shape, but never taller than 5:4 or wider than about 2:1, like a single photo. */
+function videoRatio(v: { width: number | null; height: number | null }): number {
+  const layout = gridLayout([v]);
+  return layout?.kind === 'single' ? layout.ratio : 4 / 3;
 }
 
 export function PostMenu({ post, mine, open, onClose, onReport, onDeleted }: { post: Post; mine: boolean; open: boolean; onClose: () => void; onReport: () => void; onDeleted?: () => void }) {
@@ -259,10 +238,10 @@ export function PostMenu({ post, mine, open, onClose, onReport, onDeleted }: { p
       {mine ? (
         confirm ? (
           <div className="flex flex-col gap-3">
-            <h3 className="m-0 pr-10 text-base font-bold text-slate-900" aria-hidden="true">
+            <h3 className="m-0 pr-12 text-[21px] font-extrabold text-ink" aria-hidden="true">
               {t('post.deleteTitle')}
             </h3>
-            <p className="m-0 text-xs leading-5 text-slate-600">{t('post.deleteBody')}</p>
+            <p className="m-0 text-sm leading-5 text-muted">{t('post.deleteBody')}</p>
             <div className="flex gap-2.5 pt-1">
               <Button variant="soft" size="lg" className="flex-1" onClick={close}>
                 {t('common.cancel')}

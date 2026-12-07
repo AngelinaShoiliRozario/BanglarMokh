@@ -27,7 +27,7 @@ function post(over: Partial<Post> = {}): Post {
     group: null,
     city: 'Lisbon',
     author: { id: 'person-0009', name: 'Sumaiya Akter', avatarUrl: null, city: 'Lisbon' },
-    media: null,
+    media: [],
     likeCount: 2,
     replyCount: 1,
     shareCount: 0,

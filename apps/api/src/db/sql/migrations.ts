@@ -462,9 +462,71 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     },
   };
 
+  /**
+   * 004: many pictures per post, and comments that can branch.
+   *  - post_media holds the pictures (or the one video) of a post. Old single pictures are copied over, then the three old
+   *    columns on posts are removed, so there is only ever one place that says what a post shows.
+   *  - uploads remember the size of the picture, so a post can say how big each picture is.
+   *  - replies get parent_id and depth. parent_id has no foreign key on purpose (same as posts.solved_reply_id): the service
+   *    checks that the parent is on the same post, and a reply whose parent is gone is simply not shown.
+   */
+  const m004: Migration = {
+    async up(db: Kysely<any>) {
+      const s = db.schema;
+
+      await s
+        .createTable('post_media')
+        .addColumn('post_id', ID, (c) => c.notNull().references('posts.id').onDelete('cascade'))
+        .addColumn('position', 'integer', (c) => c.notNull())
+        .addColumn('type', 'text', (c) => c.notNull())
+        .addColumn('url', 'text', (c) => c.notNull())
+        .addColumn('duration_sec', 'integer')
+        .addColumn('width', 'integer')
+        .addColumn('height', 'integer')
+        .addPrimaryKeyConstraint('pk_post_media', ['post_id', 'position'])
+        .addCheckConstraint('ck_post_media_type', sql`type in ('image','video')`)
+        .addCheckConstraint('ck_post_media_position', sql`position >= 0 and position < 10`)
+        .execute();
+      await sql`
+        insert into post_media (post_id, position, type, url, duration_sec)
+        select id, 0, media_type, media_url, media_duration_sec from posts where media_type is not null and media_url is not null
+      `.execute(db);
+      await s.alterTable('posts').dropColumn('media_type').execute();
+      await s.alterTable('posts').dropColumn('media_url').execute();
+      await s.alterTable('posts').dropColumn('media_duration_sec').execute();
+
+      await s.alterTable('uploads').addColumn('width', 'integer').execute();
+      await s.alterTable('uploads').addColumn('height', 'integer').execute();
+
+      await s.alterTable('replies').addColumn('parent_id', ID).execute();
+      await s.alterTable('replies').addColumn('depth', 'integer', (c) => c.notNull().defaultTo(0)).execute();
+      await s.createIndex('idx_replies_parent').on('replies').column('parent_id').execute();
+    },
+    async down(db: Kysely<any>) {
+      const s = db.schema;
+      await s.dropIndex('idx_replies_parent').execute();
+      await s.alterTable('replies').dropColumn('depth').execute();
+      await s.alterTable('replies').dropColumn('parent_id').execute();
+      await s.alterTable('uploads').dropColumn('height').execute();
+      await s.alterTable('uploads').dropColumn('width').execute();
+
+      await s.alterTable('posts').addColumn('media_type', 'text').execute();
+      await s.alterTable('posts').addColumn('media_url', 'text').execute();
+      await s.alterTable('posts').addColumn('media_duration_sec', 'integer').execute();
+      // The old design had room for one picture: keep the first one of each post.
+      await sql`
+        update posts set
+          media_type = (select type from post_media pm where pm.post_id = posts.id and pm.position = 0),
+          media_url = (select url from post_media pm where pm.post_id = posts.id and pm.position = 0),
+          media_duration_sec = (select duration_sec from post_media pm where pm.post_id = posts.id and pm.position = 0)
+      `.execute(db);
+      await s.dropTable('post_media').execute();
+    },
+  };
+
   return {
     async getMigrations() {
-      return { '001_init': m001, '002_seed_groups': m002, '003_jobs_services': m003 };
+      return { '001_init': m001, '002_seed_groups': m002, '003_jobs_services': m003, '004_media_and_branching': m004 };
     },
   };
 }

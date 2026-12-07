@@ -17,11 +17,11 @@ A mobile-first social app for the **Bangla community in Portugal**. People ask q
 | Shared types and rules | `packages/contracts` | zod |
 | Database | `apps/api/src/db` | SQLite now, PostgreSQL later ([docs/DATABASE.md](docs/DATABASE.md)) |
 
-**Screens:** welcome, login with phone and code, profile setup, feed, help questions with answers, post and reply, **share a post** (copy the link, the phone's share menu, or send it in a chat), chats and group chats, group info, friends and requests, groups, profile and edit profile, notifications, settings, stories (create and view), report, and the call screens (incoming, voice, video, group).
+**Screens:** welcome, login with phone and code, profile setup, feed, help questions with answers, post (with up to 10 photos or one video, and a **preview** before posting) and reply (**comments can have replies**, and the **Comment** button opens only the comments), **share a post** (copy the link, the phone's share menu, or send it in a chat), chats and group chats, group info, friends and requests, groups, profile and edit profile, notifications, settings, stories (create and view), report, and the call screens (incoming, voice, video, group).
 
 **Jobs and services:** a job list with search, filters, details, apply with your CV, public questions and answers, and a message to the employer. An **employer portal** to create a company, post jobs, answer questions and manage applicants (new, seen, interview, hired, not selected). A service list (electrician, cleaner, driver ...), booking a day and a time, **My bookings** and **My services** with accept, decline, finish, cancel and a star rating. A **one-click Portuguese CV** (live preview, save, print as PDF) on the profile. Payments (verified badge, Pro, boost a job) are only a **"coming soon" screen** for now. How scams are kept out is in [docs/SECURITY.md](docs/SECURITY.md#4-jobs-services-and-bookings-the-marketplace).
 
-**Look:** the boxes, spacing, borders and colours follow the team's **UI prototype** ("Probashipt Portugal Bengali expat super app"), with a bottom bar of five tabs: **Home, Jobs, Services, Chat, CV/Profile**. Where we chose a different value, and why, is listed in **[docs/DESIGN.md](docs/DESIGN.md)**. The logo is in `apps/web/public/brand`. Credit for the icons and fonts is in [third-party-notices.txt](apps/web/public/third-party-notices.txt).
+**Look:** every screen follows the **"Culture bg" design** (flat white cards on a soft grey page, deep green and coral red, thin line icons, Plus Jakarta Sans and Hind Siliguri fonts). The home screen has a header with three tabs (**Community, Jobs, Services**) and a bottom bar of five buttons: **Home, Groups, Post, Chat, Friends**. The post box, the groups and friends strip, the post cards and the tags use Facebook's standard box shapes, in the app's own green. Where we chose a different value than the design, and why, is listed in **[docs/DESIGN.md](docs/DESIGN.md)**. The logo is in `apps/web/public/brand`. Credit for the icons and fonts is in [third-party-notices.txt](apps/web/public/third-party-notices.txt).
 
 ## Start in 5 minutes
 
@@ -49,9 +49,8 @@ Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portu
 | `npm run seed` | demo data (refuses to run in production) |
 | `npm run db:copy -- --from sqlite:... --to postgres://...` | one-time copy of the data when you switch to PostgreSQL |
 | `npm run staff:verify-company -w @banglarmokh/api -- <company-id> [--remove]` | **staff only:** gives a company the green Verified check, or takes it away (there is no web route for this on purpose) |
-| `npm run icons -w @banglarmokh/web` | rebuilds the inline Font Awesome icons after you add an icon name in `apps/web/scripts/build-icons.mjs` |
 
-**Tests:** 623 automatic tests (433 for the web app, 190 for the API), plus 1 API check that runs only on PostgreSQL. The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations, and the jobs, services, bookings, employer portal, CV, share and report screens. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads, jobs, services, bookings and the security rules around them.
+**Tests:** 737 automatic tests (526 for the web app, 211 for the API), plus 1 API check that runs only on PostgreSQL. The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations, and the jobs, services, bookings, employer portal, CV, share and report screens, and the post card, photo grid, comments with replies, and create-post with preview. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads, jobs, services, bookings and the security rules around them.
 
 ```bash
 # Run the SAME API tests on PostgreSQL (needs a PostgreSQL server):
@@ -69,11 +68,11 @@ apps/api/src
   plugins/      security headers, CORS, rate limits, login check
 apps/web/src
   screens/      one folder per area (auth, feed, chats, friends, groups, profile, stories, calls, jobs, services, bookings, company ...)
-  components/   buttons, sheets, layout (header and the five-tab bottom bar), market/ (parts for jobs and services), post/ (share sheet), the logo
+  components/   buttons, sheets, layout (home header with its three tabs, and the five-button bottom bar), market/ (parts for jobs and services), post/ (post card, photo grid, preview, share sheet), comments/ (the comment list and the comments panel), the logo
   lib/          API client, session, links, upload checks, formatting
   i18n/         texts in English, Bangla and Portuguese
 packages/contracts   the shapes of every request and answer (shared by web and API)
-docs/                DATABASE.md, SECURITY.md, DESIGN.md, brand/ (logo source and the script that makes the icons)
+docs/                DATABASE.md, SECURITY.md, DESIGN.md, brand/ (logo source and the script that makes the logo files)
 ```
 
 ## Settings (environment variables)
@@ -133,8 +132,9 @@ These are real gaps, not details. Please do them before you invite people.
 - Notification types for story links and calls exist in the screens but the API never creates them yet.
 - Friend lists show at most 300 people. There is no mutual-friends count.
 - **Jobs and services:** there is no word filter for "pay first" scams, so the warning banner in every job chat and the report button do that work. Chat messages are not scanned for phone numbers. A service's finished-jobs count can be pushed up by two friends booking each other. Employers cannot delete a public question, only answer it. The "views" number on the employer panel counts people who had the job in their list, not people who opened it. Payments are not live.
-- The older "Heritage" look of the first design (H1 to H4) is not built. The new look follows the UI prototype, see [docs/DESIGN.md](docs/DESIGN.md).
-- The look was checked in headless Chrome against the prototype, **not** on a real iPhone or in Safari. Please test on a real phone before you launch.
+- The look follows the "Culture bg" design, see [docs/DESIGN.md](docs/DESIGN.md). The design has no Jobs, Services, company, bookings or CV screens, so those use the same parts and the same look.
+- The look was checked in headless Chrome against the design's pictures, **not** on a real iPhone or in Safari. Please test on a real phone before you launch.
+- The language button is no longer in the top bar (the design has no room for it). Choose the language on the Welcome screen or in Settings.
 - Link previews (og:image) are not set, because they need your real public domain.
 - No OpenAPI page for the API yet.
 - `better-sqlite3` and `sharp` are native modules. They come with ready-made files for Windows, macOS and Linux (x64 and arm64), and `.npmrc` turns npm install scripts off on purpose (safer), so you do **not** need C++ build tools. Only on an unusual system, run `npm rebuild better-sqlite3 --ignore-scripts=false` once (this one needs a compiler).
@@ -143,19 +143,19 @@ These are real gaps, not details. Please do them before you invite people.
 
 Texts live in `apps/web/src/i18n/locales/{en,bn,pt}`. English is the master: Bangla and Portuguese must have exactly the same keys, and a missing key is a **compile error** (and a test fails). To add a text, add it to all three files.
 
-## Logo and icons
+## Logo files
 
-The logo source is `docs/brand/logo-original.png` (393 px wide). All icons are made from it by one script:
+The logo source is `docs/brand/logo-original.png` (393 px wide). The favicon, the home-screen icons and the other logo files are made from it by one script:
 
 ```bash
 pip install pillow numpy
 python3 docs/brand/make-assets.py docs/brand/logo-original.png apps/web/public/brand
 ```
 
-For sharper icons, replace the source with a larger PNG and run the script again.
+For sharper logo files, replace the source with a larger PNG and run the script again.
 
 ## Licence
 
 No licence has been chosen yet, so by default all rights are reserved. Add a `LICENSE` file when you decide.
 
-**Other people's work that we use:** the icons are Font Awesome Free 6.7.2 (CC BY 4.0, credit required) and the fonts are Inter and Hind Siliguri (SIL OFL 1.1). The credit text is in [apps/web/public/third-party-notices.txt](apps/web/public/third-party-notices.txt), and the website serves it at `/third-party-notices.txt`. Keep that file when you deploy.
+**Other people's work that we use:** the icons are Feather (MIT) with a few from Lucide (ISC), and the fonts are Plus Jakarta Sans and Hind Siliguri (SIL OFL 1.1). The credit text is in [apps/web/public/third-party-notices.txt](apps/web/public/third-party-notices.txt), and the website serves it at `/third-party-notices.txt`. Keep that file when you deploy.

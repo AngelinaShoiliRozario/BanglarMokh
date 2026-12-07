@@ -125,7 +125,7 @@ export function useDeletePost() {
 export function useCreateReply(postId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) => postsApi.reply(postId, text),
+    mutationFn: ({ text, parentId }: { text: string; parentId?: string }) => postsApi.reply(postId, text, parentId),
     onSuccess: (reply) => {
       qc.setQueryData<Items<Reply>>(postKeys.replies(postId), (old) => ({ items: [...(old?.items ?? []), reply] }));
       patchPost(qc, postId, (p) => ({ ...p, replyCount: p.replyCount + 1 }));

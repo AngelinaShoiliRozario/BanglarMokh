@@ -3,28 +3,29 @@ import { Bookmark, Heart, MessageSquare, Pause, Play, Send, Volume2, VolumeX } f
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
+import { CommentsSheet } from '@/components/comments/CommentsSheet';
 import { Screen } from '@/components/layout/Screen';
 import { SharePostSheet } from '@/components/post/SharePostSheet';
 import { usePostMeta } from '@/components/post/parts';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { BackButton } from '@/components/ui/IconButton';
-import { Sheet } from '@/components/ui/Sheet';
 import { EmptyState, ErrorState, Loading } from '@/components/ui/States';
 import { toast } from '@/components/ui/Toast';
 import { postsApi } from '@/lib/api/endpoints';
 import { mediaSrc } from '@/lib/api/http';
-import { useCreateReply, usePost, useReplies, useToggleFollow, useToggleLike, useToggleSave } from '@/lib/api/hooks/posts';
+import { useCreateReply, usePost, useToggleFollow, useToggleLike, useToggleSave } from '@/lib/api/hooks/posts';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
-import { clock, compactNumber, relativeTime } from '@/lib/format';
+import { clock, compactNumber } from '@/lib/format';
+import { postVideo } from '@/lib/media';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
 
 /** Screen 9: full-screen video with Like, Comments, Send, Save, Follow and a comment box. */
 export function VideoPlayer() {
   const { id } = useParams();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const me = useSession((s) => s.me);
   const post = usePost(id);
   const like = useToggleLike();
@@ -57,7 +58,8 @@ export function VideoPlayer() {
     );
   }
   const p = post.data;
-  if (post.isError || !me || !p || p.media?.type !== 'video') {
+  const media = p ? postVideo(p.media) : null;
+  if (post.isError || !me || !p || !media) {
     return (
       <Screen className="bg-white">
         <div className="p-2">
@@ -68,8 +70,8 @@ export function VideoPlayer() {
     );
   }
 
-  const src = mediaSrc(p.media.url);
-  const total = length || p.media.durationSec || 0;
+  const src = mediaSrc(media.url);
+  const total = length || media.durationSec || 0;
   const mine = p.author.id === me.id;
 
   const toggle = () => {
@@ -95,7 +97,7 @@ export function VideoPlayer() {
     e.preventDefault();
     const text = draft.trim();
     if (!text || reply.isPending) return;
-    reply.mutate(text, {
+    reply.mutate({ text }, {
       onSuccess: () => {
         setDraft('');
         toast.show(t('post.commentSent'));
@@ -184,7 +186,7 @@ export function VideoPlayer() {
             </button>
           )}
         </div>
-        <p className="m-0 mt-2.5 line-clamp-3 whitespace-pre-wrap break-words text-[14px] leading-5">{p.text}</p>
+        {p.text && <p className="m-0 mt-2.5 line-clamp-3 whitespace-pre-wrap break-words text-[14px] leading-5">{p.text}</p>}
 
         <div className="mt-3 flex items-center gap-2.5">
           <button
@@ -231,7 +233,7 @@ export function VideoPlayer() {
       </section>
 
       <SharePostSheet post={share ? p : null} onClose={() => setShare(false)} />
-      <CommentsSheet postId={p.id} open={comments} onClose={() => setComments(false)} lang={i18n.language} />
+      <CommentsSheet post={comments ? p : null} onClose={() => setComments(false)} />
     </Screen>
   );
 }
@@ -247,35 +249,5 @@ function Action({ children, label, name, pressed, onClick }: { children: ReactNo
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-night/55">{children}</span>
       {label}
     </button>
-  );
-}
-
-function CommentsSheet({ postId, open, onClose, lang }: { postId: string; open: boolean; onClose: () => void; lang: string }) {
-  const { t } = useTranslation();
-  const replies = useReplies(open ? postId : undefined);
-  return (
-    <Sheet open={open} onClose={onClose} title={t('post.player.comments')}>
-      <h2 className="m-0 mb-3 text-[18px] font-extrabold text-ink" aria-hidden="true">
-        {t('post.player.comments')}
-      </h2>
-      <div className="max-h-[50dvh] overflow-y-auto text-ink">
-        {replies.isPending && <Loading />}
-        {replies.isError && <ErrorState error={replies.error} onRetry={() => void replies.refetch()} />}
-        {replies.isSuccess && replies.data.items.length === 0 && <p className="m-0 py-6 text-center text-[14px] text-muted">{t('post.detail.none')}</p>}
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {(replies.data?.items ?? []).map((r) => (
-            <li key={r.id} className="flex gap-2.5">
-              <Avatar user={r.author} size={34} />
-              <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-bold">
-                  {r.author.name} <span className="font-medium text-muted-2">· {relativeTime(r.createdAt, t, lang)}</span>
-                </div>
-                <p className="m-0 whitespace-pre-wrap break-words text-[14px] leading-5">{r.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Sheet>
   );
 }

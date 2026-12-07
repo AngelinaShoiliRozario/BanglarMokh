@@ -26,11 +26,14 @@ export function createRepliesRepo(db: Kysely<DB>) {
       if (ids.length === 0) return [];
       return base().where('replies.id', 'in', ids).execute();
     },
-    /** All answers of one post, oldest first. The service puts the best ones on top. */
+    /**
+     * All comments of one post (every level), oldest first. The service puts the best ones on top.
+     * 300 is a safety limit: it keeps one huge thread from making the page slow.
+     */
     listByPost(postId: string, hiddenAuthorIds: string[]): Promise<ReplyRow[]> {
       let q = base().where('replies.postId', '=', postId);
       if (hiddenAuthorIds.length) q = q.where('replies.authorId', 'not in', hiddenAuthorIds);
-      return q.orderBy('replies.id', 'asc').limit(200).execute();
+      return q.orderBy('replies.id', 'asc').limit(300).execute();
     },
     async setStatus(id: string, status: 'visible' | 'hidden' | 'removed'): Promise<void> {
       await db.updateTable('replies').set({ status }).where('id', '=', id).execute();

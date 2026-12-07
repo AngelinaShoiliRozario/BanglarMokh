@@ -55,9 +55,10 @@ afterEach(() => {
 });
 
 describe('My profile (the CV/Profile tab)', () => {
-  it('has the name, the friends line and the three number tiles', async () => {
+  it('has the name, the two place lines and the three number tiles', async () => {
     await openOwn();
-    expect(screen.getByText('3 friends • Lisbon')).toBeInTheDocument();
+    expect(screen.getByText('Lives in Lisbon')).toBeInTheDocument();
+    expect(screen.getByText('From Sylhet')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Friends/ })).toHaveAttribute('href', '/friends');
     expect(screen.getByRole('link', { name: /Groups/ })).toHaveAttribute('href', '/groups');
     expect(screen.getByText('People helped')).toBeInTheDocument();
@@ -119,6 +120,24 @@ describe('My profile (the CV/Profile tab)', () => {
     expect(useToast.getState().message).toBeNull();
   });
 
+  it('"View as others" shows the page the way a visitor sees it, and the visitor buttons are only a picture', async () => {
+    const user = userEvent.setup();
+    await openOwn();
+    await user.click(screen.getByRole('button', { name: 'View as others' }));
+    expect(screen.getByRole('button', { name: 'Viewing as others' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit profile' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Employer Panel/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Get verified/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '1-Click Portuguese CV Builder' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Boost Your Profile / Service' })).not.toBeInTheDocument();
+    // Nothing in the preview can be pressed, so nothing can be sent to the server by accident.
+    expect(screen.queryByRole('button', { name: /Add friend|Message|More options/ })).not.toBeInTheDocument();
+    // The same button goes back to the real page.
+    await user.click(screen.getByRole('button', { name: 'Viewing as others' }));
+    expect(screen.getByRole('link', { name: 'Edit profile' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Full Name')).toBeInTheDocument();
+  });
+
   it('the tabs show an empty text for new people', async () => {
     const user = userEvent.setup();
     await openOwn();
@@ -137,6 +156,11 @@ describe("Somebody else's profile", () => {
     expect(screen.queryByRole('heading', { name: '1-Click Portuguese CV Builder' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('PT Phone')).not.toBeInTheDocument();
     expect(cvApi.get).not.toHaveBeenCalled();
+  });
+
+  it('a visitor never has the "View as others" button: it is only for your own page', async () => {
+    await openVisitor();
+    expect(screen.queryByRole('button', { name: /as others/ })).not.toBeInTheDocument();
   });
 
   it('a friend has the Message button and the "more" button, and no edit or settings buttons', async () => {

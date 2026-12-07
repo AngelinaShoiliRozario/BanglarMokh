@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router';
 import { Screen } from '@/components/layout/Screen';
 import { usePostMeta } from '@/components/post/parts';
 import { Avatar } from '@/components/ui/Avatar';
+import { AREA } from '@/components/market/Field';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { EmptyState, InlineError, Skeleton } from '@/components/ui/States';
@@ -80,8 +81,8 @@ function useSubject(type: Target, id: string): Subject {
         <div className="flex items-center gap-2.5">
           <Avatar user={p} size={42} />
           <div className="min-w-0">
-            <div className="truncate text-sm font-bold text-slate-900">{p.name}</div>
-            {p.city && <div className="truncate text-[11px] text-slate-500">{cityLabel(t, p.city)}</div>}
+            <div className="truncate text-[15px] font-bold text-ink">{p.name}</div>
+            {p.city && <div className="truncate text-xs text-muted-2">{cityLabel(t, p.city)}</div>}
           </div>
         </div>
       ) : user.isError ? null : (
@@ -95,13 +96,13 @@ function useSubject(type: Target, id: string): Subject {
     const c = chat.data;
     const direct = c?.kind === 'direct';
     return {
-      card: <p className="m-0 text-sm leading-snug text-slate-800">{c ? c.title : t('report.what.chat')}</p>,
+      card: <p className="m-0 text-[15px] leading-[22px] text-ink">{c ? c.title : t('report.what.chat')}</p>,
       name: direct ? (c.peer?.name ?? null) : null,
       // We only know it is safe to offer blocking once we know this is a one-to-one chat.
       canBlock: direct,
     };
   }
-  return { card: <p className="m-0 text-sm leading-snug text-slate-800">{t(`report.what.${type}`)}</p>, name: null, canBlock: true };
+  return { card: <p className="m-0 text-[15px] leading-[22px] text-ink">{t(`report.what.${type}`)}</p>, name: null, canBlock: true };
 }
 
 function PostCard({ post }: { post: Post }) {
@@ -111,11 +112,11 @@ function PostCard({ post }: { post: Post }) {
       <div className="flex items-center gap-2.5">
         <Avatar user={post.author} size={42} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-bold text-slate-900">{post.author.name}</div>
-          <div className="truncate text-[11px] text-slate-500">{meta}</div>
+          <div className="truncate text-[15px] font-bold text-ink">{post.author.name}</div>
+          <div className="truncate text-xs text-muted-2">{meta}</div>
         </div>
       </div>
-      {post.text && <p className="m-0 mt-3 line-clamp-4 break-words text-sm leading-snug text-slate-800">{post.text}</p>}
+      {post.text && <p className="m-0 mt-3 line-clamp-4 break-words text-[15px] leading-[22px] text-ink">{post.text}</p>}
     </article>
   );
 }
@@ -158,36 +159,36 @@ function ReportForm({ type, id }: { type: Target; id: string }) {
   const bottomPad = 'pb-[max(24px,env(safe-area-inset-bottom))]';
 
   return (
-    <Screen className="overflow-hidden bg-slate-100">
+    <Screen className="overflow-hidden bg-page">
       {subject.card && (
         <div className="px-3 pt-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-sm">{subject.card}</div>
+          <div className="rounded-[20px] bg-white p-3.5 text-sm">{subject.card}</div>
         </div>
       )}
-      <div aria-hidden="true" className="absolute inset-0 bg-slate-900/55" />
+      <div aria-hidden="true" className="absolute inset-0 bg-night/55" />
 
-      <main aria-labelledby={titleId} className="absolute inset-x-0 bottom-0 flex max-h-[min(760px,92%)] flex-col rounded-t-3xl bg-white pt-3">
-        <span aria-hidden="true" className="mb-3.5 h-1 w-10 flex-none self-center rounded-full bg-slate-300" />
+      <main aria-labelledby={titleId} className="absolute inset-x-0 bottom-0 flex max-h-[min(720px,92%)] flex-col rounded-t-[28px] bg-white pt-3">
+        <span aria-hidden="true" className="mb-3.5 h-1 w-10 flex-none self-center rounded-sm bg-line-2" />
 
         {send.isSuccess ? (
           <div className={cn('flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-5 pt-4 text-center', bottomPad)}>
-            <span className="flex h-16 w-16 flex-none items-center justify-center rounded-full bg-emerald-100 text-ptGreen-700">
-              <Check size={30} strokeWidth={2.6} aria-hidden="true" />
+            <span className="flex h-[72px] w-[72px] flex-none items-center justify-center rounded-full bg-brand-tint text-ptGreen-600">
+              <Check size={34} strokeWidth={2.6} aria-hidden="true" />
             </span>
-            <h1 id={titleId} ref={thanksRef} tabIndex={-1} className="m-0 text-lg font-extrabold text-slate-900 outline-none">
+            <h1 id={titleId} ref={thanksRef} tabIndex={-1} className="m-0 text-[22px] font-extrabold text-ink outline-none">
               {t('report.thanks', { name: firstName(me?.name ?? '') })}
             </h1>
-            <p className="m-0 text-xs leading-relaxed text-slate-600">
+            <p className="m-0 text-[15px] leading-[22px] text-muted">
               {t('report.sent')}{' '}
-              <Trans i18nKey="report.sentReason" values={{ reason: t(`report.reasons.${reason}`) }} components={{ b: <strong className="text-slate-900" /> }} />
+              <Trans i18nKey="report.sentReason" values={{ reason: t(`report.reasons.${reason}`) }} components={{ b: <strong className="text-ink" /> }} />
             </p>
             {send.data.blocked && (
-              <p className="m-0 flex h-9 items-center rounded-full bg-slate-100 px-3.5 text-xs font-extrabold text-slate-800">
+              <p className="m-0 flex h-9 items-center rounded-full bg-slate-100 px-3.5 text-[13px] font-extrabold text-ink">
                 {t('report.blocked', { name: send.data.authorName ?? name ?? t('report.thePerson') })}
               </p>
             )}
-            <p className="m-0 mt-1.5 w-full rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-left text-xs leading-relaxed text-amber-900">{t('report.tip')}</p>
-            <ButtonLink to="/" replace size="lg" full className="mt-1 text-sm">
+            <p className="m-0 mt-1.5 w-full rounded-[14px] bg-note p-3.5 text-left text-[13px] leading-[19px] text-note-ink">{t('report.tip')}</p>
+            <ButtonLink to="/" replace size="lg" full className="mt-1 h-[54px] font-extrabold">
               {t('report.back')}
             </ButtonLink>
           </div>
@@ -195,7 +196,7 @@ function ReportForm({ type, id }: { type: Target; id: string }) {
           <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5">
               <div className="flex items-center gap-2">
-                <h1 id={titleId} className="m-0 flex-1 text-base font-bold text-slate-900">
+                <h1 id={titleId} className="m-0 flex-1 text-[21px] font-extrabold leading-snug text-ink">
                   {t(`report.title.${type}`)}
                 </h1>
                 <IconButton label={t('common.close')} tone="tile" onClick={back}>
@@ -203,7 +204,7 @@ function ReportForm({ type, id }: { type: Target; id: string }) {
                 </IconButton>
               </div>
 
-              <p className="m-0 text-xs leading-relaxed text-slate-600">{name ? t('report.why', { name }) : t('report.whyAnon')}</p>
+              <p className="m-0 text-sm leading-5 text-muted">{name ? t('report.why', { name }) : t('report.whyAnon')}</p>
 
               <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
                 <legend className="sr-only-label">{t('report.reasonsLabel')}</legend>
@@ -213,12 +214,12 @@ function ReportForm({ type, id }: { type: Target; id: string }) {
                     <label
                       key={r}
                       className={cn(
-                        'relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 text-xs font-bold text-slate-800 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-ptGreen-600',
-                        on ? 'border-ptGreen-600 bg-emerald-50' : 'border-slate-200 bg-white',
+                        'relative flex min-h-12 cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] px-3.5 text-[15px] font-bold text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-ptGreen-600',
+                        on ? 'border-ptGreen-600 bg-ptGreen-50' : 'border-line bg-white',
                       )}
                     >
                       <input type="radio" name={`${uid}-reason`} value={r} checked={on} onChange={() => setReason(r)} className="absolute h-0 w-0 opacity-0" />
-                      <span aria-hidden="true" className={cn('flex h-5 w-5 flex-none items-center justify-center rounded-full border-2', on ? 'border-ptGreen-600' : 'border-slate-400')}>
+                      <span aria-hidden="true" className={cn('flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full border-2', on ? 'border-ptGreen-600' : 'border-[#b9c2be]')}>
                         <span className={cn('h-2.5 w-2.5 rounded-full', on ? 'bg-ptGreen-600' : 'bg-transparent')} />
                       </span>
                       {t(`report.reasons.${r}`)}
@@ -229,7 +230,7 @@ function ReportForm({ type, id }: { type: Target; id: string }) {
 
               {wantsDetails && (
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor={`${uid}-details`} className="text-xs font-bold text-slate-600">
+                  <label htmlFor={`${uid}-details`} className="text-xs font-bold text-muted">
                     {t('report.detailsLabel')}
                   </label>
                   <textarea
@@ -238,31 +239,31 @@ function ReportForm({ type, id }: { type: Target; id: string }) {
                     maxLength={500}
                     rows={3}
                     onChange={(e) => setDetails(e.target.value)}
-                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-hidden focus:border-ptGreen-600 focus:ring-1 focus:ring-ptGreen-600"
+                    className={cn(AREA, 'resize-none')}
                   />
-                  <span className="text-[11px] text-slate-500">{t('report.detailsHint')}</span>
+                  <span className="text-xs text-muted-2">{t('report.detailsHint')}</span>
                 </div>
               )}
 
               {subject.canBlock && (
-                <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+                <div className="flex items-center gap-3 rounded-[14px] bg-field px-3.5 py-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-xs font-extrabold text-slate-900">{blockLabel}</span>
-                    <span className="text-[11px] leading-snug text-slate-600">{t('report.alsoBlockBody')}</span>
+                    <span className="text-[15px] font-extrabold text-ink">{blockLabel}</span>
+                    <span className="text-xs leading-[17px] text-muted">{t('report.alsoBlockBody')}</span>
                   </div>
                   <Switch label={blockLabel} checked={alsoBlock} onChange={setBlockChoice} />
                 </div>
               )}
 
-              <p className="m-0 flex items-start gap-2.5 px-0.5 text-xs leading-relaxed text-slate-700">
-                <Shield size={16} strokeWidth={2.2} className="mt-px flex-none text-ptGreen-600" aria-hidden="true" />
+              <p className="m-0 flex items-start gap-2.5 px-0.5 text-[13px] leading-[19px] text-ink-green">
+                <Shield size={18} strokeWidth={2.2} className="mt-px flex-none text-ptGreen-600" aria-hidden="true" />
                 {t('report.note')}
               </p>
             </div>
 
             <div className={cn('flex flex-none flex-col gap-3 px-5 pt-3.5', bottomPad)}>
               <InlineError>{send.isError ? errorText(send.error) : null}</InlineError>
-              <Button type="submit" variant="danger" size="lg" full loading={send.isPending} className="bg-ptRed-600 text-sm">
+              <Button type="submit" variant="danger" size="lg" full loading={send.isPending} className="h-[54px] bg-ptRed-600 font-extrabold">
                 {t('report.send')}
               </Button>
             </div>
