@@ -1,10 +1,12 @@
 import type { CreatePostBody } from '@banglarmokh/contracts';
-import { topics } from '@banglarmokh/contracts/constants';
-import { Check, ChevronDown, Globe, ImageIcon, ShieldAlert, Users, UsersRound, Video as VideoIcon, X } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { maxPostImages, topics } from '@banglarmokh/contracts/constants';
+import { Check, ChevronDown, Eye, Globe, ImageIcon, Plus, ShieldAlert, Users, UsersRound, Video as VideoIcon, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Screen } from '@/components/layout/Screen';
+import { PostPreview, buildPreviewPost } from '@/components/post/PostPreview';
+import type { PreviewMedia } from '@/components/post/PostCard';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Chip, Segmented } from '@/components/ui/Chip';
@@ -19,15 +21,23 @@ import { errorText } from '@/lib/error-text';
 import { useGoBack } from '@/lib/navigation';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
-import { ACCEPT, checkFile, readVideoDuration, uploadFile, useObjectUrl } from '@/lib/upload';
+import { ACCEPT, checkFile, readImageSize, readVideoDuration, uploadFile, useObjectUrl, type FileProblem } from '@/lib/upload';
 import { firstName } from '@/lib/people';
 
 type Topic = (typeof topics)[number];
 type Mode = 'post' | 'help';
 type Audience = { type: 'public' } | { type: 'friends' } | { type: 'group'; id: string; name: string };
-interface Picked {
-  kind: 'image' | 'video';
-  blob: File;
+/** A chosen photo: the file, a temporary address to show it with, and its size (so the grid can be chosen). */
+interface PickedImage {
+  id: number;
+  file: File;
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+/** The chosen video and its length. */
+interface PickedVideo {
+  file: File;
   duration: number | null;
 }
 
@@ -49,14 +59,30 @@ export function CreatePost() {
   const [topic, setTopic] = useState<Topic | null>(() => topics.find((id) => id === params.get('topic')) ?? null);
   const [chosen, setChosen] = useState<Audience | null>(null);
   const [picker, setPicker] = useState(false);
-  const [picked, setPicked] = useState<Picked | null>(null);
+  // A post has up to ten photos, or one video. Never both: choosing one kind removes the other (and says so).
+  const [images, setImages] = useState<PickedImage[]>([]);
+  const [video, setVideo] = useState<PickedVideo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
-  // When a post failed after the file was uploaded, do not upload the same file again.
-  const uploaded = useRef<{ blob: Blob; url: string } | null>(null);
-  const preview = useObjectUrl(picked?.blob ?? null);
+  const nextId = useRef(1);
+  // When a post failed after some files were uploaded, do not upload the same files again.
+  const uploaded = useRef(new Map<Blob, string>());
+  const videoUrl = useObjectUrl(video?.file ?? null);
+
+  // Temporary picture addresses are freed when the screen closes.
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  useEffect(
+    () => () => {
+      for (const m of imagesRef.current) URL.revokeObjectURL(m.url);
+    },
+    [],
+  );
 
   // "?group=<id>" comes from a group page: start with that group chosen, if the person is a member.
   const presetId = params.get('group');
@@ -66,22 +92,82 @@ export function CreatePost() {
   if (!me) return null;
 
   const clean = text.trim();
+  const hasMedia = images.length > 0 || video !== null;
   const left = MAX_TEXT - text.length;
-  const valid = clean.length > 0 && (mode === 'post' || topic !== null);
+  // Like Facebook: a normal post can be only photos or a video. A question for help always needs words and a topic.
+  const valid = mode === 'help' ? clean.length > 0 && topic !== null : clean.length > 0 || hasMedia;
   const sending = busy || create.isPending;
 
-  const onPick = (kind: 'image' | 'video') => async (e: ChangeEvent<HTMLInputElement>) => {
+  /** Photos: any number at once, up to the limit. Wrong or too big files are skipped, and the first problem is told. */
+  const onPickImages = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setError(null);
+    setNote(null);
+
+    let problem: FileProblem | null = null;
+    const same = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+    const fresh: File[] = [];
+    for (const file of files) {
+      const found = checkFile('image', file);
+      if (found) problem ??= found;
+      else if (!images.some((m) => same(m.file, file)) && !fresh.some((f) => same(f, file))) fresh.push(file);
+    }
+    const room = maxPostImages - images.length;
+    const take = fresh.slice(0, Math.max(0, room));
+    const skipped = fresh.length - take.length;
+
+    const added: PickedImage[] = await Promise.all(
+      take.map(async (file) => {
+        const url = URL.createObjectURL(file);
+        const size = await readImageSize(url);
+        return { id: nextId.current++, file, url, width: size?.width ?? null, height: size?.height ?? null };
+      }),
+    );
+    setImages((prev) => {
+      // Never more than the limit, even if two choices finish at the same time.
+      const room2 = Math.max(0, maxPostImages - prev.length);
+      for (const extra of added.slice(room2)) URL.revokeObjectURL(extra.url);
+      return [...prev, ...added.slice(0, room2)];
+    });
+    if (added.length > 0 && video) {
+      setVideo(null);
+      setNote(t('post.create.replacesVideo'));
+    } else if (skipped > 0) {
+      setNote(t('post.create.tooMany', { count: skipped, max: maxPostImages }));
+    }
+    if (problem) setError(t(`common.media.${problem}`));
+  };
+
+  /** One video. It takes the place of any photos. */
+  const onPickVideo = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const problem = checkFile(kind, file);
+    const problem = checkFile('video', file);
     if (problem) {
       setError(t(`common.media.${problem}`));
       return;
     }
     setError(null);
-    const duration = kind === 'video' ? await readVideoDuration(file) : null;
-    setPicked({ kind, blob: file, duration });
+    setNote(null);
+    const duration = await readVideoDuration(file);
+    setVideo({ file, duration });
+    if (images.length > 0) {
+      for (const m of images) URL.revokeObjectURL(m.url);
+      setImages([]);
+      setNote(t('post.create.replacesPhotos'));
+    }
+  };
+
+  const removeImage = (id: number) => {
+    setNote(null);
+    setImages((prev) => {
+      const gone = prev.find((m) => m.id === id);
+      if (gone) URL.revokeObjectURL(gone.url);
+      return prev.filter((m) => m.id !== id);
+    });
   };
 
   const submit = async () => {
@@ -90,11 +176,21 @@ export function CreatePost() {
     setBusy(true);
     try {
       let media: CreatePostBody['media'];
-      if (picked) {
-        const cached = uploaded.current;
-        const url = cached && cached.blob === picked.blob ? cached.url : await uploadFile(picked.kind, picked.blob, picked.blob.name);
-        uploaded.current = { blob: picked.blob, url };
-        media = { type: picked.kind, url, ...(picked.duration !== null ? { durationSec: picked.duration } : {}) };
+      if (images.length > 0) {
+        // One file after the other, so the server is not flooded and the person can see "photo 2 of 5".
+        const items: NonNullable<CreatePostBody['media']> = [];
+        for (const [index, m] of images.entries()) {
+          setProgress({ done: index + 1, total: images.length });
+          const url = uploaded.current.get(m.file) ?? (await uploadFile('image', m.file, m.file.name));
+          uploaded.current.set(m.file, url);
+          items.push({ type: 'image', url });
+        }
+        media = items;
+      } else if (video) {
+        setProgress(null);
+        const url = uploaded.current.get(video.file) ?? (await uploadFile('video', video.file, video.file.name));
+        uploaded.current.set(video.file, url);
+        media = [{ type: 'video', url, ...(video.duration !== null ? { durationSec: video.duration } : {}) }];
       }
       const body: CreatePostBody = {
         kind: mode,
@@ -110,6 +206,7 @@ export function CreatePost() {
       setError(errorText(e));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -117,7 +214,15 @@ export function CreatePost() {
     audience.type === 'public' ? t('post.create.audiencePublic') : audience.type === 'friends' ? t('post.create.audienceFriends') : t('post.create.audienceGroup', { name: audience.name });
   const AudienceIcon = audience.type === 'public' ? Globe : audience.type === 'friends' ? Users : UsersRound;
 
-  const photoOn = picked?.kind === 'image';
+  const photoOn = images.length > 0;
+  const canPreview = clean.length > 0 || hasMedia;
+
+  // What the Preview shows: the post as the server would send it, with the pictures of this screen.
+  const previewPost = buildPreviewPost({ me, kind: mode, text: clean, topic, audience: audience.type, group: audience.type === 'group' ? { id: audience.id, name: audience.name } : null });
+  const previewMedia: PreviewMedia = {
+    pictures: images.map((m) => ({ src: m.url, width: m.width, height: m.height })),
+    video: video && videoUrl ? { src: videoUrl, width: null, height: null, durationSec: video.duration } : null,
+  };
 
   return (
     <Screen className="bg-white">
@@ -180,6 +285,63 @@ export function CreatePost() {
           {left <= 200 && <p className="m-0 mt-1 text-right text-[12px] text-muted-2">{t('post.create.left', { count: left })}</p>}
         </div>
 
+        {images.length > 0 && (
+          <section aria-label={t('post.create.photo')} className="flex flex-none flex-col gap-2">
+            <h2 className="m-0 text-[13px] font-bold text-muted">{t('post.create.photoCount', { count: images.length, max: maxPostImages })}</h2>
+            <ul className="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
+              {images.map((m, i) => (
+                <li key={m.id} className="relative aspect-square overflow-hidden rounded-lg bg-slate-200">
+                  <img src={m.url} alt="" decoding="async" className="block h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    aria-label={t('post.create.removePhoto', { number: i + 1 })}
+                    disabled={sending}
+                    onClick={() => removeImage(m.id)}
+                    className="on-dark absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-full bg-ink/70 text-white disabled:opacity-50"
+                  >
+                    <X size={16} strokeWidth={3} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+              {images.length < maxPostImages && (
+                <li>
+                  <button
+                    type="button"
+                    aria-label={t('post.create.addMore')}
+                    disabled={sending}
+                    onClick={() => photoInput.current?.click()}
+                    className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-line-2 bg-field px-1 text-center text-[12px] font-semibold leading-4 text-muted transition-colors hover:bg-slate-100 disabled:opacity-50"
+                  >
+                    <Plus size={22} strokeWidth={2.2} aria-hidden="true" />
+                    <span aria-hidden="true">{t('post.create.addMore')}</span>
+                  </button>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+
+        {video && videoUrl && (
+          <div className="relative h-[200px] flex-none overflow-hidden rounded-2xl bg-night">
+            <video src={videoUrl} controls playsInline preload="metadata" aria-label={t('post.create.selectedVideo')} className="block h-full w-full object-cover" />
+            <button
+              type="button"
+              aria-label={t('post.create.removeMedia')}
+              disabled={sending}
+              onClick={() => setVideo(null)}
+              className="on-dark absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-ink/70 text-white disabled:opacity-50"
+            >
+              <X size={16} strokeWidth={3} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {note && (
+          <p role="status" className="m-0 flex-none text-[13px] leading-5 text-muted">
+            {note}
+          </p>
+        )}
+
         <section className="flex flex-none flex-col gap-2.5" aria-labelledby="topic-title">
           <h2 id="topic-title" className="m-0 text-[13px] font-bold text-muted">
             {mode === 'help' ? t('post.create.topic') : t('post.create.topicOptional')}
@@ -205,46 +367,60 @@ export function CreatePost() {
           {t('post.create.warn')}
         </p>
 
-        {picked && preview && (
-          <div className="relative h-[200px] flex-none overflow-hidden rounded-2xl bg-night">
-            {picked.kind === 'image' ? (
-              <img src={preview} alt={t('post.create.selectedPhoto')} className="block h-full w-full object-cover" />
-            ) : (
-              <video src={preview} controls playsInline preload="metadata" aria-label={t('post.create.selectedVideo')} className="block h-full w-full object-cover" />
-            )}
-            <button
-              type="button"
-              aria-label={t('post.create.removeMedia')}
-              onClick={() => setPicked(null)}
-              className="on-dark absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-ink/70 text-white"
-            >
-              <X size={16} strokeWidth={3} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
         {error && (
           <div className="flex-none">
             <InlineError>{error}</InlineError>
           </div>
         )}
-        {busy && picked && <p className="m-0 flex-none text-[13px] text-muted">{t('post.create.uploading')}</p>}
+        {busy && hasMedia && (
+          <p role="status" className="m-0 flex-none text-[13px] text-muted">
+            {progress ? t('post.create.uploadingOf', progress) : t('post.create.uploading')}
+          </p>
+        )}
       </main>
 
       <section className="flex flex-none flex-col gap-2 border-t border-line px-3 pb-[max(22px,env(safe-area-inset-bottom))] pt-2.5" aria-label={t('post.create.addToPost')}>
         <h2 className="m-0 pl-1 text-[12px] font-bold text-muted-2">{t('post.create.addToPost')}</h2>
         <div className="flex gap-2">
-          <AddButton label={t('post.create.photo')} on={photoOn} icon={<ImageIcon size={20} strokeWidth={2.2} className="text-brand" aria-hidden="true" />} onClick={() => photoInput.current?.click()} />
+          <AddButton
+            label={t('post.create.photo')}
+            on={photoOn}
+            disabled={sending || images.length >= maxPostImages}
+            icon={<ImageIcon size={20} strokeWidth={2.2} className="text-brand" aria-hidden="true" />}
+            onClick={() => photoInput.current?.click()}
+          />
           <AddButton
             label={t('post.create.video')}
-            on={picked?.kind === 'video'}
+            on={video !== null}
+            disabled={sending}
             icon={<VideoIcon size={20} strokeWidth={2.2} className="text-danger" aria-hidden="true" />}
             onClick={() => videoInput.current?.click()}
           />
+          <AddButton
+            label={t('post.create.preview')}
+            on={false}
+            popup
+            disabled={sending || !canPreview}
+            icon={<Eye size={20} strokeWidth={2.2} className="text-tone-4-fg" aria-hidden="true" />}
+            onClick={() => setPreviewing(true)}
+          />
         </div>
-        <input ref={photoInput} type="file" accept={ACCEPT.image} className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void onPick('image')(e)} />
-        <input ref={videoInput} type="file" accept={ACCEPT.video} className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void onPick('video')(e)} />
+        <input ref={photoInput} type="file" accept={ACCEPT.image} multiple className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void onPickImages(e)} />
+        <input ref={videoInput} type="file" accept={ACCEPT.video} className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void onPickVideo(e)} />
       </section>
+
+      <PostPreview
+        open={previewing}
+        onClose={() => setPreviewing(false)}
+        onPost={() => {
+          setPreviewing(false);
+          void submit();
+        }}
+        canPost={valid && !sending}
+        posting={sending}
+        post={previewPost}
+        media={previewMedia}
+      />
 
       <Sheet open={picker} onClose={() => setPicker(false)} title={t('post.create.chooseAudience')}>
         <h3 className="m-0 mb-3 pr-10 text-base font-bold text-slate-900" aria-hidden="true">
@@ -272,14 +448,15 @@ export function CreatePost() {
   );
 }
 
-/** A square in the "Add to your post" bar: icon above a small label. */
-function AddButton({ label, icon, on, onClick }: { label: string; icon: React.ReactNode; on: boolean; onClick: () => void }) {
+/** A square in the "Add to your post" bar: icon above a small label. `popup` marks a button that opens a pop-up (Preview) instead of toggling something. */
+function AddButton({ label, icon, on, onClick, disabled = false, popup = false }: { label: string; icon: React.ReactNode; on: boolean; onClick: () => void; disabled?: boolean; popup?: boolean }) {
   return (
     <button
       type="button"
-      aria-pressed={on}
+      {...(popup ? { 'aria-haspopup': 'dialog' as const } : { 'aria-pressed': on })}
+      disabled={disabled}
       onClick={onClick}
-      className={cn('flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[14px] text-[11px] font-bold text-ink', on ? 'bg-brand-tint' : 'bg-field')}
+      className={cn('flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[14px] text-[11px] font-bold text-ink disabled:opacity-50', on ? 'bg-brand-tint' : 'bg-field')}
     >
       {icon}
       {label}

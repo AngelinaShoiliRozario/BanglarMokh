@@ -79,7 +79,7 @@ export const postRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/posts/:id/replies',
     { config: limit(deps, 60, '1 hour'), schema: { params: idParamsSchema, body: createReplyBodySchema, response: { 201: replySchema } } },
-    async (req, reply) => reply.status(201).send(await svc.createReply(req.userId, req.params.id, req.body.text)),
+    async (req, reply) => reply.status(201).send(await svc.createReply(req.userId, req.params.id, req.body.text, req.body.parentId)),
   );
 
   const helpfulResult = z.object({ helpful: z.boolean(), helpfulCount: z.number().int() });

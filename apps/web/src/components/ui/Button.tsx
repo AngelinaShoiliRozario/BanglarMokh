@@ -3,8 +3,8 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import { cn } from '@/lib/cn';
 
-type Variant = 'primary' | 'outline' | 'soft' | 'tile' | 'ghost' | 'danger' | 'light';
-type Size = 'sm' | 'md' | 'lg' | 'pill' | 'chip';
+type Variant = 'primary' | 'outline' | 'soft' | 'tile' | 'ghost' | 'danger' | 'light' | 'tint' | 'grey';
+type Size = 'sm' | 'md' | 'lg' | 'pill' | 'chip' | 'fb';
 
 interface Look {
   variant?: Variant;
@@ -21,6 +21,9 @@ const VARIANTS: Record<Variant, string> = {
   ghost: 'bg-transparent text-ptGreen-600 hover:bg-ptGreen-50 disabled:opacity-50',
   danger: 'bg-ptRed-600 text-white hover:bg-ptRed-500 disabled:opacity-50',
   light: 'bg-white text-ptGreen-600 hover:bg-ptGreen-50 disabled:opacity-60',
+  /** Facebook's two quiet buttons: a light tint of the brand colour (Add friend, Join) and a plain grey (Joined, Request sent). */
+  tint: 'bg-brand-tint text-ptGreen-700 hover:bg-brand-soft disabled:opacity-50',
+  grey: 'bg-slate-200 text-ink hover:bg-slate-300 disabled:opacity-50',
 };
 /**
  * Sizes copied from the design. sm = 40px small button (r12, 13px), md = 44px (r12, 14px), lg = 56px main button (r16, 16px),
@@ -32,6 +35,8 @@ const SIZES: Record<Size, string> = {
   lg: 'h-14 rounded-2xl px-5 text-base font-bold',
   pill: 'h-10 rounded-full px-5 text-[15px] font-extrabold',
   chip: 'h-10 rounded-full px-3 text-[13px] font-extrabold',
+  /** The button of a Facebook card: 36px high, 6px corners, 15px semi-bold. */
+  fb: 'h-9 rounded-md px-3 text-[15px] font-semibold',
 };
 
 /** One place that decides how a button looks, so every button is at least 40px high and easy to tap. */

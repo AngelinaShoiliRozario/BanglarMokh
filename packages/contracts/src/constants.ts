@@ -20,6 +20,14 @@ export const applicationStatuses = ['new', 'shortlisted', 'interview', 'hired', 
 export const bookingStatuses = ['requested', 'accepted', 'declined', 'completed', 'cancelled'] as const;
 export const bookingSlots = ['morning', 'afternoon', 'evening'] as const;
 
+/** A post can have up to this many photos (or one video). */
+export const maxPostImages = 10;
+/**
+ * How far comments can branch: 0 = under the post, 1 = reply to a comment, 2 = reply to a reply.
+ * Someone who answers a comment that is already at the last level is placed next to it, so threads stay readable on a phone.
+ */
+export const maxReplyDepth = 2;
+
 /** How many things one person or company may keep open at the same time (stops spam listings). */
 export const marketplaceLimits = { activeJobsPerCompany: 25, activeServicesPerPerson: 10, openBookingsPerService: 1, questionsPerPersonPerJob: 5 } as const;
 

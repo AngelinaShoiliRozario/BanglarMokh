@@ -44,6 +44,8 @@ interface FilterPillsProps<T extends string> {
   pillClassName?: string;
   /** Look of the pills that are not chosen. Default is light grey, for white screens. On the grey feed use white. */
   idleClassName?: string;
+  /** "facebook": the chips of a Facebook filter bar, 36px high, grey, and a light green tint when chosen. */
+  look?: 'design' | 'facebook';
 }
 
 /** The round filter tabs of the design (Requests, Suggestions, Your friends): green when chosen, light grey otherwise. */
@@ -55,7 +57,9 @@ export function FilterPills<T extends string>({
   className,
   pillClassName,
   idleClassName = 'bg-slate-100 text-slate-900 hover:bg-slate-200',
+  look = 'design',
 }: FilterPillsProps<T>) {
+  const fb = look === 'facebook';
   return (
     <div role="group" aria-label={label} className={cn('no-scrollbar flex gap-2 overflow-x-auto', className)}>
       {options.map((o) => {
@@ -66,7 +70,12 @@ export function FilterPills<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.id)}
-            className={cn('inline-flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-extrabold transition-colors', on ? 'bg-ptGreen-600 text-white' : idleClassName, pillClassName)}
+            className={cn(
+              'inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors',
+              fb ? 'h-9 text-[15px] font-semibold' : 'h-10 text-sm font-extrabold',
+              fb ? (on ? 'bg-brand-tint text-ptGreen-700' : 'bg-slate-200 text-ink hover:bg-slate-300') : on ? 'bg-ptGreen-600 text-white' : idleClassName,
+              pillClassName,
+            )}
           >
             {o.icon && <Fa name={o.icon} strokeWidth={2.2} className="text-base" />}
             {o.label}

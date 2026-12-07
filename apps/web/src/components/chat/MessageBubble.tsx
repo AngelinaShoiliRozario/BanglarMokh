@@ -158,7 +158,7 @@ function SharedPost({ message }: { message: Message }) {
       <span className="text-[11px] font-extrabold tracking-[0.3px] text-ptGreen-600">
         {post.groupName ? t('chats.chat.sharedPostIn', { group: post.groupName.toLocaleUpperCase() }) : t('chats.chat.sharedPost')}
       </span>
-      <span className="line-clamp-3 break-words text-sm leading-5">{post.text}</span>
+      {post.text && <span className="line-clamp-3 break-words text-sm leading-5">{post.text}</span>}
       <span className="text-xs font-bold text-muted">{t('chats.chat.postLine', { author: post.authorName, answers: t('common.count.answers', { count: post.replyCount }) })}</span>
     </Link>
   );

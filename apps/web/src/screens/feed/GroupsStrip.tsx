@@ -2,27 +2,33 @@ import type { Group, Suggestion } from '@banglarmokh/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Avatar, MarkAvatar } from '@/components/ui/Avatar';
+import { type AvatarUser } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
-import { Fa } from '@/components/ui/Fa';
 import { toast } from '@/components/ui/Toast';
+import { mediaSrc } from '@/lib/api/http';
 import { useCounters } from '@/lib/api/hooks/counters';
 import { useCancelRequest, useSendFriendRequest, useSuggestions } from '@/lib/api/hooks/friends';
 import { useGroups, useToggleGroup } from '@/lib/api/hooks/groups';
+import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { cityLabel } from '@/lib/format';
 import { groupName, groupTone } from '@/lib/groups';
+import { initials, toneClass, toneClassByNumber } from '@/lib/people';
 import { paths } from '@/lib/paths';
 
 /** How many cards the strip shows. The full lists are one tap away. */
 const SHOWN = 8;
 
-const CARD = 'flex flex-none flex-col justify-between gap-3 rounded-[18px] border border-line p-3';
-const NOTE = 'm-0 px-3.5 text-[13px] text-muted';
+/** A card of the strip, like Facebook's "Groups you may like" and "People you may know": a picture on top, then the name and one button. */
+const CARD = 'flex w-[158px] flex-none snap-start flex-col overflow-hidden rounded-lg border border-line-2 bg-white';
+const NOTE = 'm-0 px-3 pb-2 text-[14px] text-muted-2';
+/** The grey "See all" buttons under the cards. */
+const FOOT = 'relative flex min-h-9 flex-1 items-center justify-center rounded-md bg-slate-200 px-2 py-1.5 text-center text-[14px] font-semibold leading-[18px] text-ink transition-colors hover:bg-slate-300';
+const LIST = 'no-scrollbar m-0 flex list-none snap-x snap-mandatory scroll-px-3 gap-2 overflow-x-auto px-3 pb-1 pt-1';
 
 /**
- * "Portugal Groups & Friends": a row of group cards, with a button that switches to a row of people you may know.
- * The full screens (all groups, all friends and requests) are linked underneath.
+ * "Portugal Groups & Friends": a white box with a row of group cards, and a button that switches to a row of people you may know.
+ * The full screens (all groups, all friends and requests) are linked underneath, as two grey buttons.
  */
 export function GroupsStrip() {
   const { t } = useTranslation();
@@ -36,18 +42,10 @@ export function GroupsStrip() {
   const peopleCount = suggestions.data?.items.length ?? 0;
 
   return (
-    <section aria-label={t('feed.groupsHeading')} className="mx-3 flex flex-col gap-1.5 rounded-[20px] bg-white py-2">
-      <div className="flex items-center justify-between gap-2 pl-3.5 pr-1.5">
-        <h2 className="m-0 flex min-w-0 items-center gap-2 text-base font-extrabold text-ink">
-          <Fa name="users" className="flex-none text-xl text-ptGreen-600" />
-          <span className="leading-5">{t('feed.groupsHeading')}</span>
-        </h2>
-        <button
-          type="button"
-          aria-pressed={people}
-          onClick={() => setPeople((v) => !v)}
-          className="h-11 flex-none whitespace-nowrap rounded-xl px-2.5 text-[13px] font-extrabold text-ptGreen-600 hover:bg-ptGreen-50"
-        >
+    <section aria-label={t('feed.groupsHeading')} className="bg-white">
+      <div className="flex items-center justify-between gap-3 pb-1 pl-3 pr-1.5 pt-3">
+        <h2 className="m-0 min-w-0 text-[17px] font-bold leading-6 text-ink">{t('feed.groupsHeading')}</h2>
+        <button type="button" onClick={() => setPeople((v) => !v)} className="flex h-9 flex-none items-center whitespace-nowrap rounded-md px-2 text-[15px] font-semibold text-ptGreen-600 transition-colors hover:bg-slate-100">
           {people ? t('feed.seeGroups') : t('feed.seePeople', { count: peopleCount })}
         </button>
       </div>
@@ -55,13 +53,18 @@ export function GroupsStrip() {
       {!people && <GroupCards items={groupItems} loading={groups.isPending} />}
       {people && <PeopleCards items={peopleItems} loading={suggestions.isPending} />}
 
-      <div className="flex items-center justify-between px-1.5 text-[13px] font-extrabold text-ptGreen-600">
-        <Link to={paths.groups} className="flex h-11 items-center rounded-xl px-2 hover:bg-ptGreen-50">
+      <div className="flex gap-2 px-3 pb-3 pt-2">
+        <Link to={paths.groups} className={FOOT}>
           {t('feed.allGroups')}
         </Link>
-        <Link to={paths.friends} className="relative flex h-11 items-center rounded-xl px-2 hover:bg-ptGreen-50">
+        <Link to={paths.friends} className={FOOT}>
           {t('feed.myFriends')}
-          {requests > 0 && <span aria-label={t('feed.newRequests')} className="absolute right-0 top-2 h-2.5 w-2.5 rounded-full bg-ptRed-500" />}
+          {requests > 0 && (
+            <>
+              <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-ptRed-500" />
+              <span className="sr-only-label"> ({t('feed.newRequests')})</span>
+            </>
+          )}
         </Link>
       </div>
     </section>
@@ -74,28 +77,32 @@ function GroupCards({ items, loading }: { items: Group[]; loading: boolean }) {
   if (loading) return <p className={NOTE}>{t('common.loading')}</p>;
   if (items.length === 0) return <p className={NOTE}>{t('feed.noGroups')}</p>;
   return (
-    <ul className="no-scrollbar m-0 flex list-none gap-2.5 overflow-x-auto px-3.5 py-1">
+    <ul className={LIST}>
       {items.map((g) => (
-        <li key={g.id} className={`${CARD} w-[176px]`}>
-          <div className="flex items-center gap-2.5">
-            <MarkAvatar mark={g.mark} tone={groupTone(g)} size={44} />
-            <div className="min-w-0">
-              <h3 className="m-0 line-clamp-2 break-words text-[15px] font-extrabold leading-5 text-ink">
+        <li key={g.id} className={CARD}>
+          {/* The picture is a second way to open the group; the name below is the link that screen readers use. */}
+          <Link to={paths.group(g.id)} tabIndex={-1} aria-hidden="true" className={cn('flex h-[96px] items-center justify-center text-[32px] font-bold', toneClassByNumber(groupTone(g)))}>
+            {g.mark}
+          </Link>
+          <div className="flex flex-1 flex-col gap-2 p-2.5">
+            <div className="min-h-[46px]">
+              <h3 className="m-0 line-clamp-2 break-words text-[15px] font-semibold leading-5 text-ink">
                 <Link to={paths.group(g.id)}>{groupName(t, g)}</Link>
               </h3>
-              <p className="m-0 truncate text-xs text-muted">{t('common.count.members', { count: g.memberCount })}</p>
+              <p className="m-0 truncate text-[13px] leading-[18px] text-muted-2">{t('common.count.members', { count: g.memberCount })}</p>
             </div>
+            <Button
+              variant={g.joined ? 'grey' : 'tint'}
+              size="fb"
+              full
+              className="mt-auto"
+              aria-pressed={g.joined}
+              disabled={toggle.isPending}
+              onClick={() => toggle.mutate({ id: g.id, joined: g.joined }, { onError: (e) => toast.error(errorText(e)) })}
+            >
+              {g.joined ? t('feed.joined') : t('feed.joinGroup')}
+            </Button>
           </div>
-          <Button
-            variant={g.joined ? 'outline' : 'primary'}
-            size="chip"
-            full
-            aria-pressed={g.joined}
-            disabled={toggle.isPending}
-            onClick={() => toggle.mutate({ id: g.id, joined: g.joined }, { onError: (e) => toast.error(errorText(e)) })}
-          >
-            {g.joined ? t('feed.joined') : t('feed.joinGroup')}
-          </Button>
         </li>
       ))}
     </ul>
@@ -109,34 +116,44 @@ function PeopleCards({ items, loading }: { items: Suggestion[]; loading: boolean
   if (loading) return <p className={NOTE}>{t('common.loading')}</p>;
   if (items.length === 0) return <p className={NOTE}>{t('feed.noPeople')}</p>;
   return (
-    <ul className="no-scrollbar m-0 flex list-none gap-2.5 overflow-x-auto px-3.5 py-1">
+    <ul className={LIST}>
       {items.map((s) => (
-        <li key={s.user.id} className={`${CARD} w-[156px] items-center text-center`}>
-          <div className="flex w-full flex-col items-center gap-2">
-            <Link to={paths.profile(s.user.id)} aria-label={t('post.openProfile', { name: s.user.name })}>
-              <Avatar user={s.user} size={52} />
-            </Link>
-            <div className="w-full min-w-0">
-              <h3 className="m-0 truncate text-sm font-extrabold text-ink">{s.user.name}</h3>
-              <p className="m-0 truncate text-xs text-muted">{cityLabel(t, s.user.city) || t('feed.noCity')}</p>
+        <li key={s.user.id} className={CARD}>
+          <Link to={paths.profile(s.user.id)} tabIndex={-1} aria-hidden="true" className="block aspect-[4/3] w-full">
+            <PersonPicture user={s.user} />
+          </Link>
+          <div className="flex flex-1 flex-col gap-2 p-2.5">
+            <div className="min-h-[46px] min-w-0">
+              <h3 className="m-0 truncate text-[15px] font-semibold leading-5 text-ink">
+                <Link to={paths.profile(s.user.id)}>{s.user.name}</Link>
+              </h3>
+              <p className="m-0 truncate text-[13px] leading-[18px] text-muted-2">{cityLabel(t, s.user.city) || t('feed.noCity')}</p>
             </div>
+            <Button
+              variant={s.requested ? 'grey' : 'tint'}
+              size="fb"
+              full
+              className="mt-auto"
+              aria-pressed={s.requested}
+              disabled={send.isPending || cancel.isPending}
+              onClick={() => {
+                const fail = (e: unknown) => toast.error(errorText(e));
+                if (s.requested && s.requestId) cancel.mutate(s.requestId, { onError: fail });
+                else if (!s.requested) send.mutate(s.user.id, { onError: fail });
+              }}
+            >
+              {s.requested ? t('feed.requestSent') : t('feed.addFriend')}
+            </Button>
           </div>
-          <Button
-            variant={s.requested ? 'soft' : 'primary'}
-            size="chip"
-            full
-            aria-pressed={s.requested}
-            disabled={send.isPending || cancel.isPending}
-            onClick={() => {
-              const fail = (e: unknown) => toast.error(errorText(e));
-              if (s.requested && s.requestId) cancel.mutate(s.requestId, { onError: fail });
-              else if (!s.requested) send.mutate(s.user.id, { onError: fail });
-            }}
-          >
-            {s.requested ? t('feed.requestSent') : t('feed.addFriend')}
-          </Button>
         </li>
       ))}
     </ul>
   );
+}
+
+/** The person's photo filling the top of a card, or their initials on their own colour when they have no photo. */
+function PersonPicture({ user }: { user: AvatarUser }) {
+  const src = mediaSrc(user.avatarUrl);
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full bg-avatar-blank object-cover" />;
+  return <span className={cn('flex h-full w-full items-center justify-center text-[40px] font-bold', toneClass(user.id))}>{initials(user.name)}</span>;
 }

@@ -22,6 +22,7 @@ import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { cityLabel, clock, districtLabel, relativeTime } from '@/lib/format';
 import { PRICE } from '@/lib/marketplace';
+import { postImages, postVideo } from '@/lib/media';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
 import { CvBuilder } from './CvBuilder';
@@ -596,16 +597,18 @@ function PostRow({ post }: { post: Post }) {
   const { t, i18n } = useTranslation();
   const help = post.kind === 'help';
   const time = relativeTime(post.createdAt, t, i18n.language);
-  const thumb = post.media?.type === 'image' ? mediaSrc(post.media.url) : null;
+  const images = postImages(post.media);
+  const video = postVideo(post.media);
+  const thumb = images[0] ? mediaSrc(images[0].url) : null;
   const topic = post.topic ? t(`common.topics.${post.topic}`) : '';
-  const text = post.text.trim() || (post.media ? t(post.media.type === 'video' ? 'common.media.video' : 'common.media.photo') : '');
+  const text = post.text.trim() || (video ? t('common.media.video') : images.length > 0 ? t('common.media.photo') : '');
   const footer = help
     ? t(post.solved ? 'post.answersSolved' : 'post.answersOpen', { count: post.replyCount })
     : `${t('common.count.likes', { count: post.likeCount })} · ${t('common.count.comments', { count: post.replyCount })}`;
 
   return (
     <li>
-      <Link to={post.media?.type === 'video' ? paths.video(post.id) : paths.post(post.id)} className="flex gap-3 rounded-2xl border border-line p-3.5 transition hover:bg-slate-50">
+      <Link to={video ? paths.video(post.id) : paths.post(post.id)} className="flex gap-3 rounded-2xl border border-line p-3.5 transition hover:bg-slate-50">
         <span className="flex min-w-0 flex-1 flex-col gap-2">
           {help ? (
             <span className="flex flex-wrap gap-1.5">
@@ -618,7 +621,16 @@ function PostRow({ post }: { post: Post }) {
           <span className="line-clamp-3 block break-words text-[15px] leading-[22px] text-ink">{text}</span>
           <span className={cn('block text-[13px] font-bold', help && post.solved ? 'text-ptGreen-600' : 'text-muted')}>{footer}</span>
         </span>
-        {thumb && <img src={thumb} alt="" loading="lazy" className="h-16 w-16 flex-none rounded-xl bg-slate-100 object-cover" />}
+        {thumb && (
+          <span className="relative h-16 w-16 flex-none">
+            <img src={thumb} alt="" loading="lazy" className="h-full w-full rounded-xl bg-slate-100 object-cover" />
+            {images.length > 1 && (
+              <span aria-hidden="true" className="absolute bottom-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-black/60 px-1 text-[11px] font-bold text-white">
+                +{images.length - 1}
+              </span>
+            )}
+          </span>
+        )}
       </Link>
     </li>
   );
@@ -627,20 +639,23 @@ function PostRow({ post }: { post: Post }) {
 function PhotosPanel({ profile }: { profile: UserProfile }) {
   const { t } = useTranslation();
   const photos = useUserPhotos(profile.id);
-  const items = photos.data?.pages.flatMap((p) => p.items).filter((p) => p.media) ?? [];
+  // One tile for each picture (a post can have up to ten), or one tile for a video. Each tile opens its post.
+  const tiles = (photos.data?.pages.flatMap((pg) => pg.items) ?? []).flatMap((p) => {
+    const video = postVideo(p.media);
+    if (video) return [{ key: `${p.id}-v`, post: p, media: video }];
+    return postImages(p.media).map((media, i) => ({ key: `${p.id}-${i}`, post: p, media }));
+  });
 
   return (
     <section aria-label={t('profile.tabs.photos')}>
       {photos.isPending && <Loading className="py-8" />}
       {photos.isError && <ErrorState error={photos.error} onRetry={() => void photos.refetch()} />}
-      {photos.isSuccess && items.length === 0 && <EmptyState body={t('profile.noPhotos')} className="py-8" />}
+      {photos.isSuccess && tiles.length === 0 && <EmptyState body={t('profile.noPhotos')} className="py-8" />}
       <ul className="m-0 grid list-none grid-cols-3 gap-1 overflow-hidden rounded-[14px] p-0">
-        {items.map((p) => {
-          const media = p.media;
-          if (!media) return null;
+        {tiles.map(({ key, post: p, media }) => {
           const video = media.type === 'video';
           return (
-            <li key={p.id}>
+            <li key={key}>
               <Link to={video ? paths.video(p.id) : paths.post(p.id)} className="relative block h-[114px] bg-night">
                 {video ? (
                   <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-white">

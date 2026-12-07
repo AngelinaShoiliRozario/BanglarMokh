@@ -47,6 +47,7 @@ Screen readers hear the real numbers and words ("Chat, 12 unread", "Jobs, someth
 | Language button | none in the header | the language (বাংলা, English, Português) is chosen on the Welcome screen and in **Settings** | the design's header has no room for it. The choice is still saved on the account |
 | Payments | none | a **"coming soon" sheet** with no box for card details | no payment provider is connected, and a fake form could trick people. See [SECURITY.md](SECURITY.md#4-jobs-services-and-bookings-the-marketplace) |
 | Calls | call screens | the same screens, but calls stay a **preview** | there is no real call yet. Every call screen says so |
+| Post box, groups and friends strip, post cards, tags | rounded 20 px cards | **Facebook's standard boxes**: full-width white cards with thin grey gaps, a round 40 px picture, a pill-shaped "What's on your mind" box, three equal buttons, round pill tags. The colour stays the brand green (not Facebook blue) | the owner asked for the same box design and paddings as Facebook. Only the shape follows Facebook; the words, links and colours are the app's own |
 
 **Kept from the app:** only a company can have the green Verified check, never a person. It means "the team looked at this company". It is not for sale.
 
@@ -56,9 +57,28 @@ Screen readers hear the real numbers and words ("Chat, 12 unread", "Jobs, someth
 
 The design has no Jobs, Services, company portal, bookings, CV or pop-up sheets for them. These screens use the same parts and the same look: grey page, white rounded cards (20 px corners), grey inner rows, bold titles, small coloured tags, buttons at least 40 px tall (44 px for round buttons), line icons on the filter chips, and the yellow safety note.
 
+## Posts like Facebook: photos, preview and comments
+
+These parts are not in the Culture bg design. They follow Facebook's well-known way of working, in the app's own colours.
+
+| Part | How it works | Where |
+|---|---|---|
+| **Post card** | A white card, full width. Top row: round picture, name (15 px bold), place, time and who can see it. Then the text, the pictures, one grey line with the counts, and three equal buttons: **Helpful, Comment, Share**. Tags (topic, "Question", "Solved") are round pills. | `components/post/PostCard.tsx`, `parts.tsx` |
+| **Photo grid** | 1 photo: its own shape, but never taller than 5:4 or wider than about 2:1. 2 photos: side by side (or one above the other when the first is wide). 3 photos: one big and two small. 4 photos: 2 × 2. 5 or more: two on top and three below, and the last one says **+3** when there are more than five. A video shows one tile with a play button. | `components/post/MediaGrid.tsx`, rules in `lib/media.ts` (`gridLayout`, with tests) |
+| **Open the photos** | Tap a photo: the full **post page** opens, with every photo one under the other and the comments below. | `screens/post/PostDetail.tsx` |
+| **Open the comments only** | Tap **Comment** or the "12 comments" line: a **comments panel** slides up with only the comments and the box to write. The post itself is not shown again. | `components/comments/CommentsSheet.tsx` |
+| **Replies to replies** | Under each comment: **Helpful · Reply · time**. A reply can have replies, two levels deep. A deeper answer stays on the second level and starts with **@Name**, so a long chat never becomes a narrow staircase. "View 2 replies" opens a folded branch. While you reply, a bar says **Replying to Name** with a Cancel button. | `components/comments/Comments.tsx` |
+| **Create post** | Up to **10 photos** or **one video** (not both). A normal post can be only photos, with no words; a question for help always needs words. Each photo shows as a small picture with a remove button, and **Add more photos** adds the next. The **Preview** button opens the real post card as it will look in the feed, with nothing sent yet. **Keep editing** goes back, **Post now** sends it. | `screens/post/CreatePost.tsx`, `components/post/PostPreview.tsx` |
+
+**Facebook blue is not used.** The "Helpful" button, links and pills use the brand green, so the app does not look like a copy.
+
+**Check it:** `MediaGrid.test.tsx` and `lib/media.test.ts` (all layouts), `PostCard.test.tsx`, `comments/comments.test.tsx` (branching, "Replying to", the panel), `CreatePost.test.tsx` (upload, remove, preview, limits). The demo data (`npm run seed` in `apps/api`) has posts with 1, 2, 3, 4, 5 and 8 photos, made from small pictures the app draws itself, so you can see every layout.
+
 ## How it was checked
 
 The screens were opened in headless Chrome at 390 × 844 and compared side by side with the design's pictures. Then the main screens (home, Jobs, Services, company portal, Chats, Groups, Friends, Profile, My bookings and the pop-up sheets) were opened again at **360 × 780** in English, Bangla and Portuguese to see that no button or title is cut off. The tests of the app (`npm test`) were kept green all the time.
+
+The new post screens (feed with the box and strip, comments panel with replies, post page, create post and preview) were opened again in English, Bangla and Portuguese at 390 × 844 and 360 × 740.
 
 A few long texts are still shortened with "…" on the smallest phones, on purpose (for example group names, the search hint and the city list in Portuguese). Job cards put "1-Tap Apply" on its own full-width row, so a long label in any language is never cut.
 

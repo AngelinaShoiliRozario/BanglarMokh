@@ -25,8 +25,12 @@ const CHIP_FILTER: Record<Chip, FeedKey> = {
   video: { media: 'video' },
 };
 
-/** The three quick buttons under "What's on your mind": 44px high, light grey, a coloured icon (design). */
-const TILE = 'flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-50 px-2 text-center text-[13px] font-bold leading-4 text-ink transition hover:bg-slate-100';
+/**
+ * The three quick buttons under "What's on your mind", like Facebook's Photo / Live video / Feeling row: equal width, no box of their own,
+ * a coloured icon and a grey semi-bold label. They turn light grey when touched. A long label wraps to a second line.
+ */
+const ACTION =
+  'flex min-h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-1 py-1 text-left text-[14px] font-semibold leading-[18px] text-muted-2 transition-colors hover:bg-slate-100 active:bg-slate-200';
 
 /** Home: stories, "write something", the safety notice, groups and people, topic chips and the feed. */
 export function Feed() {
@@ -47,57 +51,61 @@ export function Feed() {
 
   return (
     <Screen className="bg-page">
-      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-4 [&>*]:flex-none">
+      <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-4 [&>*]:flex-none">
         <h1 className="sr-only-label">{t('shell.nav.home')}</h1>
         <StoryRail />
 
-        <section aria-label={t('feed.composerLabel')} className="flex flex-col gap-3 bg-white px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <Avatar user={me} size={42} />
-            <Link to={paths.newPost()} className="flex h-11 min-w-0 flex-1 items-center rounded-full bg-page px-4 text-[15px] text-muted transition hover:bg-slate-200/70">
+        <section aria-label={t('feed.composerLabel')} className="bg-white pt-3">
+          <div className="flex items-center gap-2 px-3 pb-3">
+            <Link to={paths.myProfile} aria-label={t('post.openProfile', { name: me.name })} className="flex-none">
+              <Avatar user={me} size={40} />
+            </Link>
+            <Link to={paths.newPost()} className="flex h-10 min-w-0 flex-1 items-center rounded-full bg-slate-100 px-3.5 text-[16px] text-muted-2 transition-colors hover:bg-slate-200">
               <span className="truncate">{t('post.create.placeholderPost', { name: firstName(me.name) })}</span>
             </Link>
           </div>
-          <div className="flex gap-2">
-            <Link to={paths.newPost()} className={TILE}>
-              <Fa name="image" strokeWidth={2.2} className="flex-none text-lg text-ptGreen-600" />
-              <span>{t('feed.photoVideo')}</span>
+          <div className="mx-3 flex gap-1 border-t border-line-2 py-1">
+            <Link to={paths.newPost()} className={ACTION}>
+              <Fa name="image" strokeWidth={2.2} className="flex-none text-2xl text-ptGreen-600" />
+              <span className="min-w-0">{t('feed.photoVideo')}</span>
             </Link>
-            <Link to={paths.newPost({ kind: 'help', topic: 'papers' })} className={TILE}>
-              <Fa name="circle-question" strokeWidth={2.2} className="flex-none text-lg text-tone-4-fg" />
-              <span>{t('feed.askHelp')}</span>
+            <Link to={paths.newPost({ kind: 'help', topic: 'papers' })} className={ACTION}>
+              <Fa name="circle-question" strokeWidth={2.2} className="flex-none text-2xl text-tone-4-fg" />
+              <span className="min-w-0">{t('feed.askHelp')}</span>
             </Link>
-            <Link to={paths.newPost({ topic: 'housing' })} className={TILE}>
-              <Fa name="house" strokeWidth={2.2} className="flex-none text-lg text-tone-0-fg" />
-              <span>{t('feed.roomShare')}</span>
+            <Link to={paths.newPost({ topic: 'housing' })} className={ACTION}>
+              <Fa name="house" strokeWidth={2.2} className="flex-none text-2xl text-tone-0-fg" />
+              <span className="min-w-0">{t('feed.roomShare')}</span>
             </Link>
           </div>
         </section>
 
-        <aside aria-label={t('feed.notice.label')} className="mx-3 flex gap-3 rounded-2xl bg-brand-tint p-3.5">
-          <Fa name="shield-check" className="mt-px flex-none text-[22px] text-ptGreen-600" />
+        <aside aria-label={t('feed.notice.label')} className="flex gap-3 bg-white px-3 py-3">
+          <span aria-hidden="true" className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand-tint text-ptGreen-600">
+            <Fa name="shield-check" className="text-[22px]" />
+          </span>
           <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-            <p className="m-0 text-sm leading-5 text-ink-green">
-              <strong>{t('feed.notice.lead')}</strong> {t('feed.notice.body')}
+            <p className="m-0 text-[15px] leading-5 text-ink">
+              <strong className="font-semibold">{t('feed.notice.lead')}</strong> {t('feed.notice.body')}
             </p>
             <div className="flex flex-wrap gap-2">
-              <ButtonLink to={paths.jobs} size="sm">
+              <ButtonLink to={paths.jobs} variant="tint" size="fb">
                 {t('feed.notice.openJobs')}
               </ButtonLink>
-              <ButtonLink to={paths.services} variant="outline" size="sm">
+              <ButtonLink to={paths.services} variant="grey" size="fb">
                 {t('feed.notice.openServices')}
               </ButtonLink>
             </div>
           </div>
         </aside>
 
-        <FilterPills label={t('feed.chipsLabel')} options={chips} value={chip} onChange={setChip} className="px-3" idleClassName="bg-white text-ink hover:bg-slate-50" />
+        <FilterPills look="facebook" label={t('feed.chipsLabel')} options={chips} value={chip} onChange={setChip} className="bg-white px-3 py-2" />
 
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           {feed.isPending && (
             <>
-              <Skeleton className="mx-3 h-44 rounded-[20px]" />
-              <Skeleton className="mx-3 h-56 rounded-[20px]" />
+              <Skeleton className="h-44 rounded-none bg-white" />
+              <Skeleton className="h-56 rounded-none bg-white" />
             </>
           )}
           {feed.isError && <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />}
@@ -109,7 +117,7 @@ export function Feed() {
           ))}
           {feed.hasNextPage && (
             <div className="flex justify-center pt-1">
-              <Button variant="outline" size="pill" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
+              <Button variant="grey" size="fb" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
                 {t('feed.showMore')}
               </Button>
             </div>

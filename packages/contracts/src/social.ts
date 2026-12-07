@@ -195,6 +195,8 @@ export const notificationSchema = z.object({
     company: z.string().optional(),
     /** New application or booking status. */
     status: z.string().optional(),
+    /** 1 when a "reply" is an answer to a comment of yours (not a new comment on your post). */
+    toComment: z.number().int().optional(),
   }),
   read: z.boolean(),
   createdAt: isoDateSchema,
