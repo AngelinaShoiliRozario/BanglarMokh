@@ -26,13 +26,15 @@ const CHIP_FILTER: Record<Chip, FeedKey> = {
 };
 
 /**
- * The three quick buttons under "What's on your mind", like Facebook's Photo / Live video / Feeling row: equal width, no box of their own,
- * a coloured icon and a grey semi-bold label. They turn light grey when touched. A long label wraps to a second line.
+ * The three quick buttons under "What's on your mind": three equal columns, each with the coloured icon on top and its label under it.
+ * Stacked like this, a label has a whole column to itself, so on a 360 px phone it stays on one line, the three icons sit on one line
+ * and the three labels start on one line. A longer label (Portuguese) wraps in the middle of its column, never off to the left.
+ * No box of their own; they turn light grey when touched.
  */
 const ACTION =
-  'flex min-h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-1 py-1 text-left text-[14px] font-semibold leading-[18px] text-muted-2 transition-colors hover:bg-slate-100 active:bg-slate-200';
+  'flex min-w-0 flex-col items-center gap-0.5 rounded-md px-1 py-1 text-center text-[13px] font-semibold leading-4 text-muted-2 transition-colors hover:bg-slate-100 active:bg-slate-200';
 
-/** Home: stories, "write something", the safety notice, groups and people, topic chips and the feed. */
+/** Home: stories, "write something", the safety notice, topic chips, and the feed with the groups and people strip inside it. */
 export function Feed() {
   const { t } = useTranslation();
   const me = useSession((s) => s.me);
@@ -64,18 +66,18 @@ export function Feed() {
               <span className="truncate">{t('post.create.placeholderPost', { name: firstName(me.name) })}</span>
             </Link>
           </div>
-          <div className="mx-3 flex gap-1 border-t border-line-2 py-1">
+          <div className="mx-3 grid grid-cols-3 gap-1 border-t border-line-2 py-0.5">
             <Link to={paths.newPost()} className={ACTION}>
               <Fa name="image" strokeWidth={2.2} className="flex-none text-2xl text-ptGreen-600" />
-              <span className="min-w-0">{t('feed.photoVideo')}</span>
+              <span className="min-w-0 text-balance break-words">{t('feed.photoVideo')}</span>
             </Link>
             <Link to={paths.newPost({ kind: 'help', topic: 'papers' })} className={ACTION}>
               <Fa name="circle-question" strokeWidth={2.2} className="flex-none text-2xl text-tone-4-fg" />
-              <span className="min-w-0">{t('feed.askHelp')}</span>
+              <span className="min-w-0 text-balance break-words">{t('feed.askHelp')}</span>
             </Link>
             <Link to={paths.newPost({ topic: 'housing' })} className={ACTION}>
               <Fa name="house" strokeWidth={2.2} className="flex-none text-2xl text-tone-0-fg" />
-              <span className="min-w-0">{t('feed.roomShare')}</span>
+              <span className="min-w-0 text-balance break-words">{t('feed.roomShare')}</span>
             </Link>
           </div>
         </section>

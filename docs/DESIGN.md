@@ -8,7 +8,7 @@ The design calls its app **Shetu**. That is only a working name. The name in the
 
 | Part | What it has |
 |---|---|
-| **Home header** (top of Community, Jobs and Services) | the logo and name, a search button, a bell with a red number for new notifications (`9+` from ten), your round picture (opens your profile), and under them three tabs: **Community, Jobs, Services**. Jobs and Services show a small red dot when something is new there (for example an applicant or a booking). |
+| **Home header** (top of Community, Jobs and Services) | the logo and name, a search button, a bell with a red number for new notifications (`9+` from ten), your round picture (opens your profile), and under them three tabs: **Community, Jobs, Services**. Jobs and Services show a small red dot when something is new there (for example an applicant or a booking). To leave more room for posts, the header has only 8 px above and below, and the three tabs **fold away while you scroll down** and come back as soon as you scroll up (or reach the top, or open another tab). The logo row always stays. |
 | **Mode switch** (under the header on Jobs, Services and the company portal) | a two-part switch: **Worker / User** and **Company / Agency**. The company portal is part of the Jobs tab. |
 | **Bottom bar** | five buttons: **Home, Groups, Post (the big green +), Chat, Friends**. Chat shows a red number for unread chats. Friends shows a red dot when there are new friend requests. Home stays chosen on Jobs, Services and the company portal, because they are tabs of the home screen. |
 

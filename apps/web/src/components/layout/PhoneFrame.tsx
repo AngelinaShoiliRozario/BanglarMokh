@@ -17,7 +17,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   return (
     <OverlayContext.Provider value={value}>
       <div className="flex min-h-dvh items-start justify-center sm:py-4">
-        <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-slate-100 sm:h-[min(900px,calc(100dvh-32px))] sm:max-w-[440px] sm:rounded-[32px] sm:border sm:border-slate-300 sm:shadow-[0_24px_60px_rgba(21,32,27,0.18)]">
+        <div className="bm-frame relative flex h-dvh w-full flex-col bg-slate-100 sm:h-[min(900px,calc(100dvh-32px))] sm:max-w-[440px] sm:rounded-[32px] sm:border sm:border-slate-300 sm:shadow-[0_24px_60px_rgba(21,32,27,0.18)]">
           <a href="#main" className="sr-only-label focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">
             {t('common.skipToContent')}
           </a>

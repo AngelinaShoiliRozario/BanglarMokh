@@ -2,6 +2,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '@/components/ui/Chip';
 import { paths } from '@/lib/paths';
+import { useHideOnScroll } from '@/lib/use-hide-on-scroll';
 import { BottomNav } from './BottomNav';
 import { HomeHeader } from './HomeHeader';
 
@@ -30,16 +31,18 @@ function ModeSwitch({ company }: { company: boolean }) {
 /**
  * Layout of the home screen (feed, Jobs, Services and the company portal): the header with its three tabs on top,
  * the screen in the middle. The feed is the plain home; Jobs, Services and the company portal also get the mode switch.
+ * The three tabs fold away while the person scrolls down the screen below, and come back when they scroll up.
  */
 export function HomeLayout() {
   const { pathname } = useLocation();
   const company = pathname === paths.company;
   const feed = pathname === paths.home;
+  const { ref, hidden } = useHideOnScroll<HTMLDivElement>(pathname);
   return (
     <>
-      <HomeHeader />
+      <HomeHeader tabsHidden={hidden} />
       {!feed && <ModeSwitch company={company} />}
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={ref} className="flex min-h-0 flex-1 flex-col">
         <Outlet />
       </div>
     </>

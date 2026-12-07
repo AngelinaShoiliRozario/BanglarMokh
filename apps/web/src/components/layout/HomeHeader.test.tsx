@@ -1,11 +1,13 @@
 import type { Counters } from '@banglarmokh/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { meApi } from '@/lib/api/endpoints';
 import { countersKey } from '@/lib/api/hooks/counters';
 import { paths } from '@/lib/paths';
 import { loginAsMe, renderApp } from '@/test-utils';
 import { HomeHeader } from './HomeHeader';
+import { HomeLayout } from './MainLayout';
 
 vi.mock('@/lib/api/endpoints', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/endpoints')>();
@@ -97,5 +99,57 @@ describe('Home header', () => {
   it('shows no number on the bell when nothing is new', async () => {
     await show();
     expect(screen.getByRole('link', { name: 'Notifications' })).not.toHaveTextContent(/\d/);
+  });
+
+  it('shows the three tabs normally: they can be reached', async () => {
+    await show();
+    expect(screen.getByRole('navigation', { name: 'Sections' }).closest('[inert]')).toBeNull();
+  });
+
+  it('can fold the three tabs away (while you scroll down): then Tab and screen readers skip them, but the logo row stays', async () => {
+    vi.mocked(meApi.counters).mockResolvedValue(NONE);
+    loginAsMe();
+    await renderApp(<HomeHeader tabsHidden />);
+    const nav = screen.getByRole('navigation', { name: 'Sections', hidden: true });
+    expect(nav.closest('[inert]')).not.toBeNull();
+    for (const name of ['Go to the home screen', 'Search', 'Notifications', 'Your profile']) {
+      expect(screen.getByRole('link', { name }).closest('[inert]')).toBeNull();
+    }
+  });
+});
+
+describe('Home layout', () => {
+  /** Makes the screen's list look 2000 px tall in a 600 px window, scrolled to `top`, and tells the page it scrolled at time `at`. */
+  function scrollList(el: HTMLElement, top: number, at: number) {
+    Object.defineProperty(el, 'scrollTop', { value: top, configurable: true });
+    Object.defineProperty(el, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true });
+    const event = new Event('scroll');
+    Object.defineProperty(event, 'timeStamp', { value: at });
+    act(() => {
+      el.dispatchEvent(event);
+    });
+  }
+
+  it('folds the tabs away when the screen below is scrolled down, and brings them back when it is scrolled up', async () => {
+    vi.mocked(meApi.counters).mockResolvedValue(NONE);
+    loginAsMe();
+    await renderApp(
+      <Routes>
+        <Route element={<HomeLayout />}>
+          <Route path="/" element={<main data-testid="feed-list" />} />
+        </Route>
+      </Routes>,
+    );
+    const list = screen.getByTestId('feed-list');
+    const tabs = () => screen.getByRole('navigation', { name: 'Sections', hidden: true });
+    expect(tabs().closest('[inert]')).toBeNull();
+
+    scrollList(list, 300, 0);
+    scrollList(list, 360, 16);
+    expect(tabs().closest('[inert]')).not.toBeNull();
+
+    scrollList(list, 330, 1000);
+    expect(tabs().closest('[inert]')).toBeNull();
   });
 });

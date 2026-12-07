@@ -27,8 +27,9 @@ const FOOT = 'relative flex min-h-9 flex-1 items-center justify-center rounded-m
 const LIST = 'no-scrollbar m-0 flex list-none snap-x snap-mandatory scroll-px-3 gap-2 overflow-x-auto px-3 pb-1 pt-1';
 
 /**
- * "Portugal Groups & Friends": a white box with a row of group cards, and a button that switches to a row of people you may know.
- * The full screens (all groups, all friends and requests) are linked underneath, as two grey buttons.
+ * "Groups & Friends": a white box with a row of group cards, and a button that switches to a row of people you may know.
+ * The full screens (all groups, My friends with its requests) are linked underneath, as two grey buttons.
+ * Both button names are kept short so each fits on one line on a 320 px phone. A red dot on "My friends" says a request is waiting.
  */
 export function GroupsStrip() {
   const { t } = useTranslation();

@@ -50,7 +50,7 @@ Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portu
 | `npm run db:copy -- --from sqlite:... --to postgres://...` | one-time copy of the data when you switch to PostgreSQL |
 | `npm run staff:verify-company -w @banglarmokh/api -- <company-id> [--remove]` | **staff only:** gives a company the green Verified check, or takes it away (there is no web route for this on purpose) |
 
-**Tests:** 737 automatic tests (526 for the web app, 211 for the API), plus 1 API check that runs only on PostgreSQL. The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations, and the jobs, services, bookings, employer portal, CV, share and report screens, and the post card, photo grid, comments with replies, and create-post with preview. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads, jobs, services, bookings and the security rules around them.
+**Tests:** 755 automatic tests (544 for the web app, 211 for the API), plus 1 API check that runs only on PostgreSQL. The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations, and the jobs, services, bookings, employer portal, CV, share and report screens, and the post card, photo grid, comments with replies, create-post with preview, the pop-up sheets, and the home tabs that fold away while you scroll. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads, jobs, services, bookings and the security rules around them.
 
 ```bash
 # Run the SAME API tests on PostgreSQL (needs a PostgreSQL server):

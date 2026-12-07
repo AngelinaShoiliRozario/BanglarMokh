@@ -264,17 +264,28 @@
     transform: rotate(360deg);
   }
 }
-/* The design's "slideUp" and "fadeIn" */
+/*
+ * The design's "slideUp": a sheet slides up from the bottom edge. Only `transform` changes, so the phone's graphics chip does
+ * the work and the slide stays smooth even while the page is still busy drawing the comments.
+ */
 @keyframes bm-sheet-in {
   from {
     transform: translateY(100%);
-    opacity: 0;
   }
   to {
     transform: translateY(0);
+  }
+}
+/* The dark veil behind a sheet only fades in. (It used to grow from 96% as well, so the edges of the screen showed around it.) */
+@keyframes bm-veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
     opacity: 1;
   }
 }
+/* The design's "fadeIn" (toasts) */
 @keyframes bm-fade-in {
   from {
     opacity: 0;
@@ -308,8 +319,21 @@
 .bm-spin {
   animation: bm-spin 0.8s linear infinite;
 }
+/* The curve of a phone's own bottom sheets: quick at first, then a long soft landing. Nothing is left on the panel afterwards. */
 .bm-sheet-in {
-  animation: bm-sheet-in 0.25s ease-out forwards;
+  animation: bm-sheet-in 0.32s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  will-change: transform;
+}
+/*
+ * The dark veil behind a sheet. It is drawn by ::before so that it can fade on its own: when the box itself faded,
+ * the white sheet inside it was see-through while it slid up.
+ */
+.bm-veil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-night) 55%, transparent);
+  animation: bm-veil-in 0.2s ease-out backwards;
 }
 .bm-fade-in {
   animation: bm-fade-in 0.2s ease-out forwards;
@@ -334,10 +358,21 @@
   .bm-pulse,
   .bm-spin,
   .bm-sheet-in,
+  .bm-veil::before,
   .bm-fade-in,
   .bm-wave-playing span {
     animation: none;
   }
+}
+
+/*
+ * The phone frame cuts off whatever sticks out of it (a sheet that is still sliding up, a toast), but it must never scroll.
+ * A box with overflow: hidden can still be scrolled by the browser itself, for example to show something that gets focus,
+ * and then the whole app jumps up. A box with overflow: clip cannot be scrolled at all.
+ * Every browser the app is built for knows clip (Safari 16 and newer, Chrome, Edge, Firefox).
+ */
+.bm-frame {
+  overflow: clip;
 }
 
 /*

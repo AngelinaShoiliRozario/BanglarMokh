@@ -28,7 +28,7 @@ export function StoryRail() {
   const others = items.filter((i) => i.author.id !== me.id);
 
   return (
-    <section aria-label={t('feed.storiesLabel')} className="bg-white pb-3 pt-3.5">
+    <section aria-label={t('feed.storiesLabel')} className="bg-white pb-3 pt-2.5">
       <ul className="no-scrollbar m-0 flex list-none gap-3 overflow-x-auto p-0 px-4">
         <li className="flex-none">
           <Link to={paths.newStory} aria-label={t('feed.addStory')} className={COLUMN}>

@@ -56,7 +56,9 @@ export function Sheet({ open, onClose, title, children, bare = false }: SheetPro
     const all = reachable(el ?? null);
     // A tall sheet with a list (the comments) starts on the sheet itself, so opening it to read never opens the phone's keyboard.
     const start = all.find((node) => node.hasAttribute('data-autofocus')) ?? (bare ? el : (all.find((node) => !node.hasAttribute('data-sheet-close')) ?? all[0]));
-    start?.focus();
+    // preventScroll: when the sheet opens it is still below the screen (it slides up). A plain focus() makes the browser scroll
+    // the whole app up to show it, and the screen jumps. The sheet comes into view by itself, so no scrolling is needed.
+    start?.focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
       if (openSheets[openSheets.length - 1] !== mine) return;
@@ -83,13 +85,14 @@ export function Sheet({ open, onClose, title, children, bare = false }: SheetPro
       document.removeEventListener('keydown', onKey);
       const at = openSheets.lastIndexOf(mine);
       if (at >= 0) openSheets.splice(at, 1);
-      if (opener.current instanceof HTMLElement) opener.current.focus();
+      // Back to the button that opened the sheet. It is already on the screen, so the list behind must not move.
+      if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
     };
   }, [open]);
 
   if (!open || !root) return null;
   return createPortal(
-    <div className="bm-fade-in pointer-events-auto absolute inset-0 flex items-end justify-center bg-night/55" onClick={onClose}>
+    <div className="bm-veil pointer-events-auto absolute inset-0 flex items-end justify-center" onClick={onClose}>
       <div
         ref={panel}
         role="dialog"

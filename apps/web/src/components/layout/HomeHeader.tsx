@@ -20,11 +20,17 @@ function currentTab(pathname: string): Tab {
   return 'community';
 }
 
+interface HomeHeaderProps {
+  /** Fold the three tabs away, because the person is scrolling down. The row with the logo always stays. */
+  tabsHidden?: boolean;
+}
+
 /**
  * The top of the home screen (Culture bg design): the logo and name, the search, bell and profile buttons,
  * and under them the three tabs Community, Jobs and Services.
+ * It is kept tight (8px above and below) so the screen keeps more room for posts, and the tabs fold away while you scroll down.
  */
-export function HomeHeader() {
+export function HomeHeader({ tabsHidden = false }: HomeHeaderProps) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const me = useSession((s) => s.me);
@@ -39,7 +45,7 @@ export function HomeHeader() {
   ];
 
   return (
-    <header className="relative z-30 flex flex-none flex-col gap-2.5 border-b border-slate-200 bg-white px-4 pb-3 pt-2.5">
+    <header className="relative z-30 flex flex-none flex-col border-b border-slate-200 bg-white px-4 pb-2 pt-2">
       <div className="flex h-11 items-center gap-1.5 min-[380px]:gap-2">
         <Link to={paths.home} aria-label={t('shell.header.home')} className="flex min-w-0 flex-1 items-center gap-2">
           <Logo height={30} />
@@ -66,23 +72,38 @@ export function HomeHeader() {
         )}
       </div>
 
-      <nav aria-label={t('shell.tabs.label')} className="flex gap-1 rounded-[14px] bg-slate-100 p-[3px]">
-        {tabs.map((item) => {
-          const on = item.id === tab;
-          return (
-            <Link
-              key={item.id}
-              to={item.to}
-              aria-current={on ? 'page' : undefined}
-              aria-label={item.fresh ? item.freshLabel : undefined}
-              className={cn('relative flex h-11 flex-1 items-center justify-center rounded-[11px] text-sm transition-colors', on ? 'bg-white font-extrabold text-ptGreen-600 shadow-pop' : 'font-bold text-slate-600 hover:text-slate-900')}
-            >
-              {item.label}
-              {item.fresh && <span aria-hidden="true" className="absolute right-3 top-2.5 h-2 w-2 rounded-full bg-ptRed-500" />}
-            </Link>
-          );
-        })}
-      </nav>
+      {/*
+        The tabs fold to zero height (a grid row that goes from 1fr to 0fr), so no empty strip is left under the logo row.
+        Only this row moves; the logo row never does. The padding/negative-margin pair on the sides and the bottom gives the keyboard
+        focus ring room inside the box that cuts off the folding row. While folded, Tab and screen readers skip the tabs (inert).
+      */}
+      <div
+        inert={tabsHidden}
+        className={cn(
+          'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+          tabsHidden ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+        )}
+      >
+        <div className="-mx-1.5 -mb-1.5 min-h-0 overflow-hidden px-1.5 pb-1.5">
+          <nav aria-label={t('shell.tabs.label')} className="mt-2 flex gap-1 rounded-[14px] bg-slate-100 p-[3px]">
+            {tabs.map((item) => {
+              const on = item.id === tab;
+              return (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  aria-current={on ? 'page' : undefined}
+                  aria-label={item.fresh ? item.freshLabel : undefined}
+                  className={cn('relative flex h-10 flex-1 items-center justify-center rounded-[11px] text-sm transition-colors', on ? 'bg-white font-extrabold text-ptGreen-600 shadow-pop' : 'font-bold text-slate-600 hover:text-slate-900')}
+                >
+                  {item.label}
+                  {item.fresh && <span aria-hidden="true" className="absolute right-3 top-2.5 h-2 w-2 rounded-full bg-ptRed-500" />}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
     </header>
   );
 }
