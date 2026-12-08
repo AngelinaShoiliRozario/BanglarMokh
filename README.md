@@ -43,6 +43,7 @@ Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portu
 |---|---|
 | `npm run dev` | API and web app together, both reload when you save a file |
 | `npm test` | all automatic tests (web and API) |
+| `npm run test:e2e` | **browser tests:** a real Chrome opens the real app on a phone-size screen (starts its own API and web app on ports 4100 and 5273, with fresh demo data). Run `npx playwright install chromium` once before the first run |
 | `npm run typecheck` | checks the TypeScript types of everything |
 | `npm run build` | production build: `apps/api/dist` and `apps/web/dist` |
 | `npm run db:migrate` | creates or updates the database tables |
@@ -51,6 +52,8 @@ Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portu
 | `npm run staff:verify-company -w @banglarmokh/api -- <company-id> [--remove]` | **staff only:** gives a company the green Verified check, or takes it away (there is no web route for this on purpose) |
 
 **Tests:** 801 automatic tests (590 for the web app, 211 for the API), plus 1 API check that runs only on PostgreSQL. The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations, and the jobs, services, bookings, employer portal, CV, share and report screens, and the post card, photo grid, comments with replies, create-post with preview, the pop-up sheets, the one bottom bar, the home header that folds away while you scroll, the Community screen and its old addresses, the story row, the home feed and the Safety page. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads, jobs, services, bookings and the security rules around them.
+
+**Browser tests** (`apps/web/e2e`, Playwright): the tests above run without a browser. These run in a real Chrome, on a 390 × 844 phone screen and on smaller ones (360 and 320 px), in English, Bangla and Portuguese. They click through the real app and check what a person would see: the bottom bar, Community and the old addresses, the order on Home, the Safety page, and that the bar words never touch and nothing scrolls sideways. To use a Chrome you already have, set `E2E_CHROME_PATH` to its file (and `E2E_NO_SANDBOX=1` when Chrome refuses to start as root in a container).
 
 ```bash
 # Run the SAME API tests on PostgreSQL (needs a PostgreSQL server):
