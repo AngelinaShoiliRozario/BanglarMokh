@@ -3,14 +3,29 @@ import type { DB } from '../schema.js';
 
 export function createUploadsRepo(db: Kysely<DB>) {
   return {
-    insert: async (row: { id: string; ownerId: string; kind: string; url: string; bytes: number; width?: number | null; height?: number | null; createdAt: string }) => {
-      await db.insertInto('uploads').values({ width: null, height: null, ...row }).execute();
+    insert: async (row: { id: string; ownerId: string; kind: string; url: string; bytes: number; width?: number | null; height?: number | null; durationSec?: number | null; createdAt: string }) => {
+      await db.insertInto('uploads').values({ width: null, height: null, durationSec: null, ...row }).execute();
     },
-    /** The stored size of pictures this user uploaded (for the photo grid of a new post). */
-    async sizesOf(ownerId: string, urls: string[]): Promise<Map<string, { width: number | null; height: number | null }>> {
+    /** The stored size (and length, for videos) of files this user uploaded. The server measured them, so a phone cannot lie about them. */
+    async sizesOf(ownerId: string, urls: string[]): Promise<Map<string, { width: number | null; height: number | null; durationSec: number | null }>> {
       if (urls.length === 0) return new Map();
-      const rows = await db.selectFrom('uploads').select(['url', 'width', 'height']).where('ownerId', '=', ownerId).where('url', 'in', urls).execute();
-      return new Map(rows.map((r) => [r.url, { width: r.width, height: r.height }]));
+      const rows = await db.selectFrom('uploads').select(['url', 'width', 'height', 'durationSec']).where('ownerId', '=', ownerId).where('url', 'in', urls).execute();
+      return new Map(rows.map((r) => [r.url, { width: r.width, height: r.height, durationSec: r.durationSec }]));
+    },
+    /** Old videos that the server has not measured yet, a page at a time (used by the one-time script `staff:backfill-videos`). */
+    async videosWithoutSize(afterId: string, limit: number): Promise<Array<{ id: string; url: string }>> {
+      return db
+        .selectFrom('uploads')
+        .select(['id', 'url'])
+        .where('kind', '=', 'video')
+        .where((eb) => eb.or([eb('width', 'is', null), eb('height', 'is', null)]))
+        .where('id', '>', afterId)
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+    },
+    async setMeasured(id: string, v: { bytes: number; width: number; height: number; durationSec: number | null }): Promise<void> {
+      await db.updateTable('uploads').set(v).where('id', '=', id).execute();
     },
     /** Which of these URLs were uploaded by this user? Used to stop people from using other people's files. */
     async ownedBy(ownerId: string, urls: string[]): Promise<Set<string>> {

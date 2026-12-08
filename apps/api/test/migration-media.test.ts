@@ -75,7 +75,8 @@ describe('migration 004: many pictures and branching comments', () => {
   });
 
   it('can be undone: the first picture goes back into the old columns', async () => {
-    const down = await migrator.migrateDown();
+    // Back to the state before migration 004 (this also undoes the newer migration 005 on the way).
+    const down = await migrator.migrateTo('003_jobs_services');
     expect(down.error).toBeUndefined();
     const db = conn.kysely;
     const row = await sql<{ mediaType: string | null; mediaUrl: string | null; mediaDurationSec: number | null }>`

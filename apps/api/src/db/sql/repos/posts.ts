@@ -59,6 +59,11 @@ export function createPostsRepo(db: Kysely<DB>) {
       if (rows.length > 0) await db.insertInto('postMedia').values(rows).execute();
     },
 
+    /** Fill in the size of a video that was posted before the server measured videos. */
+    async setVideoSize(url: string, v: { width: number; height: number; durationSec: number | null }): Promise<void> {
+      await db.updateTable('postMedia').set(v).where('url', '=', url).where('type', '=', 'video').execute();
+    },
+
     /** Is there any post with a picture or video yet? (The seed script uses it to know whether the demo pictures are already there.) */
     async anyWithMedia(): Promise<boolean> {
       const row = await db.selectFrom('postMedia').select('postId').limit(1).executeTakeFirst();

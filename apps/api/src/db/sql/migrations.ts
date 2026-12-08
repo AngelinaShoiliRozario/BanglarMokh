@@ -524,9 +524,22 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     },
   };
 
+  /**
+   * Change 3 (videos): the server now measures every new video, so the uploads table keeps the length too.
+   * Only adds a column. Old rows stay empty until the one-time script `npm run staff:backfill-videos` fills them.
+   */
+  const m005: Migration = {
+    async up(db: Kysely<any>) {
+      await db.schema.alterTable('uploads').addColumn('duration_sec', 'integer').execute();
+    },
+    async down(db: Kysely<any>) {
+      await db.schema.alterTable('uploads').dropColumn('duration_sec').execute();
+    },
+  };
+
   return {
     async getMigrations() {
-      return { '001_init': m001, '002_seed_groups': m002, '003_jobs_services': m003, '004_media_and_branching': m004 };
+      return { '001_init': m001, '002_seed_groups': m002, '003_jobs_services': m003, '004_media_and_branching': m004, '005_video_size': m005 };
     },
   };
 }

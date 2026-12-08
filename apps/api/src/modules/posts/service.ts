@@ -133,9 +133,10 @@ export function createPostsService(deps: Deps) {
           position,
           type: m.type,
           url: m.url,
-          durationSec: m.type === 'video' ? (m.durationSec ?? null) : null,
-          width: m.type === 'image' ? (sizes.get(m.url)?.width ?? null) : null,
-          height: m.type === 'image' ? (sizes.get(m.url)?.height ?? null) : null,
+          // The server measured pictures and videos when they were uploaded. For a video from before that, we fall back to the length the phone told us.
+          durationSec: m.type === 'video' ? (sizes.get(m.url)?.durationSec ?? m.durationSec ?? null) : null,
+          width: sizes.get(m.url)?.width ?? null,
+          height: sizes.get(m.url)?.height ?? null,
         })),
       );
     });

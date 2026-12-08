@@ -55,9 +55,11 @@ export interface UploadsTable {
   kind: string; // image | video | audio
   url: string;
   bytes: number;
-  /** Size of the stored picture (set by the server after it re-draws the picture). null for video and audio. */
+  /** Size of the stored picture or video (set by the server after it re-draws the picture or measures the video). null for audio. */
   width: number | null;
   height: number | null;
+  /** Length of a video in whole seconds, measured by the server. null for pictures, audio and old videos. */
+  durationSec: number | null;
   createdAt: string;
 }
 

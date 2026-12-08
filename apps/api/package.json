@@ -12,7 +12,8 @@
     "seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate-cli.ts",
     "db:copy": "tsx --env-file-if-exists=.env src/db/copy-cli.ts",
-    "staff:verify-company": "tsx --env-file-if-exists=.env src/db/verify-company-cli.ts"
+    "staff:verify-company": "tsx --env-file-if-exists=.env src/db/verify-company-cli.ts",
+    "staff:backfill-videos": "tsx --env-file-if-exists=.env src/db/backfill-videos-cli.ts"
   },
   "dependencies": {
     "@banglarmokh/contracts": "^0.1.0",

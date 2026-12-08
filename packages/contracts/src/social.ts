@@ -224,5 +224,7 @@ export const uploadResultSchema = z.object({
   bytes: z.number().int(),
   width: z.number().int().nullable(),
   height: z.number().int().nullable(),
+  /** Whole seconds, measured by the server. Only for videos. */
+  durationSec: z.number().int().nullable().optional(),
 });
 export type UploadResult = z.infer<typeof uploadResultSchema>;

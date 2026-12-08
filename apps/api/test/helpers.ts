@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance, RouteOptions } from 'fastify';
@@ -203,4 +204,59 @@ export async function uploadImage(t: TestApp, person: Pick<Person, 'token'>): Pr
   const res = await upload(t, person, 'image', await makePng(), { filename: 'a.png', mime: 'image/png' });
   if (res.status !== 201) throw new Error(`upload failed: ${res.status} ${JSON.stringify(res.json)}`);
   return res.json.url as string;
+}
+
+/* ---------- real test videos (made with ffmpeg) ---------- */
+
+const hasTool = (name: string) => spawnSync(name, ['-version'], { stdio: 'ignore' }).status === 0;
+/** Tests of video uploads need ffmpeg and ffprobe, the same tools the server uses. Without them those tests are skipped. */
+export const hasFfmpeg = hasTool('ffmpeg') && hasTool('ffprobe');
+export const hasVpx = hasFfmpeg && /libvpx/.test(spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout);
+
+export interface TestVideo {
+  width?: number;
+  height?: number;
+  seconds?: number;
+  format?: 'mp4' | 'webm';
+  /** Hidden data to put inside, such as a GPS place. */
+  metadata?: Record<string, string>;
+  /** The turn (degrees) a phone writes into a video it filmed upright, with the picture stored sideways. */
+  rotate?: 90 | 180 | 270;
+  sound?: boolean;
+}
+
+/** A tiny real video. */
+export function makeVideo(o: TestVideo = {}): Buffer {
+  const { width = 64, height = 48, seconds = 1, format = 'mp4', metadata = {}, rotate, sound = true } = o;
+  const dir = mkdtempSync(join(tmpdir(), 'bm-testvideo-'));
+  try {
+    const first = join(dir, `first.${format}`);
+    const meta = Object.entries(metadata).flatMap(([k, v]) => ['-metadata', `${k}=${v}`]);
+    const args = [
+      '-v', 'error', '-y',
+      '-f', 'lavfi', '-i', `testsrc=size=${width}x${height}:rate=${seconds > 100 ? 1 : 10}:duration=${seconds}`,
+      ...(sound ? ['-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`] : []),
+      '-c:v', format === 'webm' ? 'libvpx' : 'mpeg4',
+      ...(sound ? ['-c:a', format === 'webm' ? 'libvorbis' : 'aac'] : []),
+      ...meta,
+      first,
+    ];
+    const made = spawnSync('ffmpeg', args, { encoding: 'utf8' });
+    if (made.status !== 0) throw new Error(`could not make a test video: ${made.stderr}`);
+    let result = first;
+    if (rotate) {
+      result = join(dir, `turned.${format}`);
+      const turned = spawnSync('ffmpeg', ['-v', 'error', '-y', '-display_rotation', String(rotate), '-i', first, '-c', 'copy', result], { encoding: 'utf8' });
+      if (turned.status !== 0) throw new Error(`could not turn a test video: ${turned.stderr}`);
+    }
+    return readFileSync(result);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** What ffprobe says about a stored file. */
+export function probe(file: string): { streams: Array<Record<string, any>>; format: Record<string, any> } {
+  const out = spawnSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file], { encoding: 'utf8' });
+  return JSON.parse(out.stdout);
 }

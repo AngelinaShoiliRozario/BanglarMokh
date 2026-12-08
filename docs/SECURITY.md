@@ -53,13 +53,14 @@ If you find a security problem, please do not post it in a public issue. Use Git
 - The real type is found by reading the **first bytes** of the file (magic bytes), not by trusting the file name or the type the browser says. Allowed: JPG, PNG, WebP photos; MP4 and WebM videos; M4A, OGG and WebM voice. A picture cannot pass as a video, or the other way round.
 - Only the formats above are accepted, so an **SVG** (which can carry a script) is refused. The same rule is in the web app: icons and the logo are plain PNG files.
 - Photos are **re-encoded to WebP** with `sharp`. This removes GPS position, camera data (EXIF) and anything hidden in the file.
+- Videos are **measured and copied clean** with `ffprobe` and `ffmpeg` (no re-encoding, so it is fast). The copy keeps the picture and the sound but drops the title, the GPS place, the phone model, other data tracks and chapters. The server uses the width, height and length it measured itself (it never trusts the phone), and it turns the size if the phone filmed it sideways. A file that is only the first bytes of a video is refused (`bad_video`), a video longer than 1 hour too (`video_too_long`). **If ffmpeg is not installed the API refuses videos** (`video_unavailable`, 503) instead of saving them with their hidden data. ffmpeg runs without a shell, with a 60-second limit, with only local files allowed (no network addresses inside a video), and at most 2 at the same time.
 - Several photos in one post are sent **one by one** (never all at once), each as its own checked upload. A photo that already went up is not sent again when the person presses Post a second time. Every photo counts for the daily limit of 150 uploads.
 - Size limits: photo 10 MB, video 40 MB, voice 5 MB. One file per request. A tiny file that expands into a gigantic picture (a "decompression bomb") is refused. At most 150 uploads per person per day.
 - Files get a **random 32-character name**. The original file name is never used.
 - Files are served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`, so even a wrong file could not run a script.
-- **Known limit:** a file is public to anyone who has its long address. Videos are checked but not re-encoded, so their metadata stays.
+- **Known limit:** a file is public to anyone who has its long address.
 
-**Check it:** `uploads.test.ts` sends files that only pretend to be pictures, a decompression bomb, files that are too big, and path tricks, and expects each one to be refused. It also checks that GPS data is removed and that a person's files are removed when they delete their account.
+**Check it:** `uploads.test.ts` sends files that only pretend to be pictures, a decompression bomb, files that are too big, and path tricks, and expects each one to be refused. It also checks that GPS data is removed from photos **and from videos** (with real videos made by ffmpeg in the test), that a sideways phone video gets the size people see, that the API refuses a video when ffmpeg is missing, and that a person's files are removed when they delete their account. `backfill-videos.test.ts` checks the one-time clean-up of old videos.
 
 ## 4. Jobs, services and bookings (the marketplace)
 
@@ -199,6 +200,7 @@ Copy this into an issue and tick it off.
 - [ ] The database user is not a superuser. `.env` is not in Git.
 - [ ] **Backups** of the database and of `UPLOAD_DIR` run every night, and a restore was tested.
 - [ ] `npm audit` is clean and `npm ci` is used for the build.
+- [ ] `ffmpeg` and `ffprobe` are installed on the API server, and `npm run staff:backfill-videos` was run once (back up `UPLOAD_DIR` first).
 - [ ] **Terms of Use and Privacy Policy** pages exist and are linked from the welcome screen. The privacy policy explains what you store (name, city, photo, posts, hashed phone number, and for jobs and services the CV, company and bookings), why, for how long, and how to ask for deletion. The terms say that asking a worker for money for a job, a contract or papers is forbidden.
 
 **Soon after launch**

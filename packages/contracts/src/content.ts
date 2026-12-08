@@ -18,7 +18,8 @@ export type Audience = z.infer<typeof audienceSchema>;
 /**
  * One picture or video of a post. `width` and `height` are the size of the stored picture (the server measures it, the client
  * cannot choose it). They let the app choose a photo-grid layout and reserve the space before the picture has loaded.
- * They are null for videos and for very old pictures.
+ * `durationSec` is the length of a video, measured by the server too. All of these are null for very old files that were
+ * uploaded before the server measured them (a one-time script fills in the old videos).
  */
 export const mediaSchema = z.object({
   type: z.enum(['image', 'video']),

@@ -89,6 +89,7 @@ The full list with comments is in `apps/api/.env.example`. The important ones:
 | `CORS_ORIGINS` | the exact web address(es) allowed to call the API |
 | `TRUST_PROXY` | `true` only when the API runs behind your own proxy |
 | `UPLOAD_DIR` | where photos, videos and voice messages are saved |
+| `FFMPEG_PATH`, `FFPROBE_PATH` | where the `ffmpeg` and `ffprobe` programs are (default: found on the PATH). **Videos need them**: the server measures every video and removes hidden data (GPS place, phone model). Without them the API refuses videos |
 | `SMS_PROVIDER` | `console` (development: prints the code) or `twilio` (sends a real SMS). **Production needs `twilio`**: the API refuses to start with `console`, because nobody could log in |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | the Twilio account and the sender (a phone number, a sender name, or `TWILIO_MESSAGING_SERVICE_SID` instead). Only Portugal and Bangladesh numbers are served |
 | `SMS_DAILY_LIMIT` | the most login codes the whole app sends in 24 hours (default 500). The log warns at 80% and shows an error at 100%, and then no more codes are sent until the number drops |
@@ -130,11 +131,13 @@ These are real gaps, not details. Please do them before you invite people.
 9. **Green check on companies.** A company gets the green Verified check only when **your staff** run `npm run staff:verify-company -w @banglarmokh/api -- <company-id>` after checking its papers (for example the NIPC and a call to the company). Nothing in the app can give this check, and paying cannot buy it. Write down how your staff decide.
 10. **Payments are off.** The verified badge, Pro and boosting a job open a "coming soon" screen with no card or MB WAY form. Do not switch real payments on before you have a payment provider, a signed webhook check, and your terms.
 
+11. **Videos need ffmpeg.** Install `ffmpeg` (it includes `ffprobe`) on the API server. After you update, run `npm run staff:backfill-videos -w @banglarmokh/api -- --dry-run`, then without `--dry-run`: it measures the old videos and removes their hidden data. **Back up `UPLOAD_DIR` first**, because cleaned files replace the old ones (same name, same link).
+
 ## Known limits
 
 - **Calls are a preview.** The call screens look like the design, but there is no real call: the app never asks for the camera or the microphone and sends nothing. Every call screen says so. A real call needs WebRTC and a signalling server.
 - Chat uses short polling (every 4 seconds), not websockets. There is no typing indicator.
-- Uploaded files are public by their long, unguessable address. Unused uploads are never cleaned up. Videos are checked but not re-encoded, so their metadata is not removed.
+- Uploaded files are public by their long, unguessable address. Unused uploads are never cleaned up. Videos are measured and copied clean with ffmpeg (hidden data removed, no re-encoding), so a server needs `ffmpeg` and `ffprobe`. A video is not made smaller, so the 40 MB limit stays.
 - Notification types for story links and calls exist in the screens but the API never creates them yet.
 - Friend lists show at most 300 people. There is no mutual-friends count.
 - **Jobs and services:** there is no word filter for "pay first" scams, so the warning banner in every job chat and the report button do that work. Chat messages are not scanned for phone numbers. A service's finished-jobs count can be pushed up by two friends booking each other. Employers cannot delete a public question, only answer it. The "views" number on the employer panel counts people who had the job in their list, not people who opened it. Payments are not live.

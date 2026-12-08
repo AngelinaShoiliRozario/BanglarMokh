@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
-import { createTestApp, makePng, signUp, upload, type TestApp } from './helpers.js';
+import { createTestApp, hasFfmpeg, hasVpx, makePng, makeVideo, probe, signUp, upload, type TestApp } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -83,16 +83,82 @@ describe('uploading pictures', () => {
 });
 
 describe('uploading videos and voice', () => {
-  it('accepts a real-looking mp4/webm video, and WebM/Ogg/M4A voice', async () => {
+  it('accepts WebM, Ogg and M4A voice notes as they are', async () => {
     const p = await signUp(t);
-    expect((await upload(t, p, 'video', mp4())).json).toMatchObject({ kind: 'video', url: expect.stringMatching(/\.mp4$/) });
-    expect((await upload(t, p, 'video', webm())).json.url).toMatch(/\.webm$/);
     expect((await upload(t, p, 'audio', webm())).json.url).toMatch(/\.webm$/);
     expect((await upload(t, p, 'audio', ogg())).json.url).toMatch(/\.ogg$/);
     expect((await upload(t, p, 'audio', m4a())).json.url).toMatch(/\.m4a$/);
-    const served = await t.app.inject({ method: 'GET', url: (await upload(t, p, 'video', mp4())).json.url });
+  });
+
+  it.skipIf(!hasFfmpeg)('measures a video, keeps its sound, and serves it so it can seek', async () => {
+    const p = await signUp(t);
+    const res = await upload(t, p, 'video', makeVideo({ width: 72, height: 128, seconds: 2 }));
+    expect(res.status).toBe(201);
+    expect(res.json).toMatchObject({ kind: 'video', width: 72, height: 128, durationSec: 2, url: expect.stringMatching(/^\/uploads\/[a-f0-9]{32}\.mp4$/) });
+    const stored = `${t.deps.config.uploadDir}/${res.json.url.replace('/uploads/', '')}`;
+    const info = probe(stored);
+    expect(info.streams.map((s) => s.codec_type).sort()).toEqual(['audio', 'video']);
+    const served = await t.app.inject({ method: 'GET', url: res.json.url });
     expect(served.headers['content-type']).toBe('video/mp4');
-    expect(served.headers['accept-ranges']).toBe('bytes'); // videos can seek
+    expect(served.headers['accept-ranges']).toBe('bytes');
+  });
+
+  it.skipIf(!hasFfmpeg)('removes hidden data such as the GPS place and the title', async () => {
+    const p = await signUp(t);
+    const original = makeVideo({ metadata: { location: '+38.7223-009.1393/SECRET-PLACE', title: 'SECRET-TITLE', comment: 'SECRET-COMMENT' } });
+    expect(original.includes(Buffer.from('SECRET-PLACE'))).toBe(true); // the test video really has hidden data
+    const res = await upload(t, p, 'video', original);
+    expect(res.status).toBe(201);
+    const stored = readFileSync(`${t.deps.config.uploadDir}/${res.json.url.replace('/uploads/', '')}`);
+    for (const secret of ['SECRET-PLACE', 'SECRET-TITLE', 'SECRET-COMMENT', '38.7223']) expect(stored.includes(Buffer.from(secret)), secret).toBe(false);
+    // Only the plain "what kind of file is this" tags of the container may stay. No title, place, comment, date or maker.
+    const left = Object.keys(probe(`${t.deps.config.uploadDir}/${res.json.url.replace('/uploads/', '')}`).format.tags ?? {});
+    expect(left.filter((k) => !['major_brand', 'minor_version', 'compatible_brands'].includes(k))).toEqual([]);
+  });
+
+  it.skipIf(!hasFfmpeg)('uses the size people see: a phone video stored sideways with a rotation tag is tall', async () => {
+    const p = await signUp(t);
+    const res = await upload(t, p, 'video', makeVideo({ width: 128, height: 72, rotate: 90 }));
+    expect(res.status).toBe(201);
+    expect(res.json).toMatchObject({ width: 72, height: 128 }); // 9:16, not 16:9
+    // The clean copy still carries the rotation, so the player turns it the same way.
+    const turned = probe(`${t.deps.config.uploadDir}/${res.json.url.replace('/uploads/', '')}`).streams.find((s) => s.codec_type === 'video')!;
+    const rotation = turned.side_data_list?.find((d: any) => typeof d.rotation === 'number')?.rotation ?? Number(turned.tags?.rotate ?? 0);
+    expect(Math.abs(Math.round(rotation)) % 180).toBe(90);
+  });
+
+  it.skipIf(!hasVpx)('accepts a WebM video too', async () => {
+    const p = await signUp(t);
+    const res = await upload(t, p, 'video', makeVideo({ format: 'webm', width: 80, height: 60 }));
+    expect(res.status).toBe(201);
+    expect(res.json).toMatchObject({ url: expect.stringMatching(/\.webm$/), width: 80, height: 60 });
+  });
+
+  it.skipIf(!hasFfmpeg)('refuses a file that only has the first bytes of a video, and a video that is too long', async () => {
+    const p = await signUp(t);
+    for (const fake of [mp4(), webm()]) {
+      const res = await upload(t, p, 'video', fake);
+      expect(res.status).toBe(422);
+      expect(res.json.error.code).toBe('bad_video');
+    }
+    const long = await upload(t, p, 'video', makeVideo({ width: 16, height: 16, seconds: 3700, sound: false }));
+    expect(long.status).toBe(422);
+    expect(long.json.error.code).toBe('video_too_long');
+  });
+
+  it('refuses a video when ffmpeg is missing, instead of keeping it with its hidden data', async () => {
+    const broken = await createTestApp({ FFMPEG_PATH: '/nonexistent/ffmpeg', FFPROBE_PATH: '/nonexistent/ffprobe' });
+    try {
+      const p = await signUp(broken);
+      const fake = mp4();
+      const res = await upload(broken, p, 'video', fake);
+      expect(res.status).toBe(503);
+      expect(res.json.error.code).toBe('video_unavailable');
+      expect(readdirSync(broken.deps.config.uploadDir)).toHaveLength(0); // nothing was saved
+      expect((await upload(broken, p, 'image', await makePng())).status).toBe(201); // pictures still work
+    } finally {
+      await broken.close();
+    }
   });
 
   it('does not mix the kinds: a picture is not a video, a video is not a voice note', async () => {

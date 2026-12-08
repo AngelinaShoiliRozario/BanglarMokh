@@ -3,10 +3,11 @@ import multipart from '@fastify/multipart';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import sharp from 'sharp';
 import { z } from 'zod';
-import { badRequest, tooMany, unprocessable } from '../../lib/errors.js';
+import { AppError, badRequest, tooMany, unprocessable } from '../../lib/errors.js';
 import { randomHex } from '../../lib/crypto.js';
 import { newId } from '../../lib/ids.js';
 import { nowIso } from '../../lib/time.js';
+import { cleanVideo, VideoError } from '../../lib/video.js';
 import { limit } from '../../plugins/security.js';
 import { detect, type UploadKind } from './sniff.js';
 
@@ -55,6 +56,7 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
       let ext: string;
       let width: number | null = null;
       let height: number | null = null;
+      let durationSec: number | null = null;
 
       if (found.kind === 'image') {
         try {
@@ -71,17 +73,34 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
         } catch {
           throw unprocessable('bad_image', 'This picture could not be read');
         }
+      } else if (found.kind === 'video') {
+        try {
+          // Measure the video and copy it into a clean file: no GPS place, no phone model, no hidden tracks. Nothing is re-encoded.
+          const clean = await cleanVideo(input, found.ext, { ffmpeg: deps.config.ffmpegPath, ffprobe: deps.config.ffprobePath });
+          data = clean.data;
+          ext = clean.ext;
+          width = clean.width;
+          height = clean.height;
+          durationSec = clean.durationSec;
+        } catch (error) {
+          if (!(error instanceof VideoError)) throw error;
+          req.log.warn({ reason: error.reason }, 'a video was refused');
+          // If ffmpeg is missing we refuse the video instead of keeping it with its hidden data (a worker's video can show where they live).
+          if (error.reason === 'unavailable') throw new AppError(503, 'video_unavailable', 'Videos cannot be uploaded right now. Please try again later.');
+          if (error.reason === 'too_long') throw unprocessable('video_too_long', 'This video is too long');
+          throw unprocessable('bad_video', 'This video could not be read');
+        }
       } else {
-        data = input; // video/audio are stored as they are (no re-encoding yet)
+        data = input; // voice messages are stored as they are
         ext = found.ext;
       }
 
       // A random 128-bit name: nobody can guess a link, and the original file name is never used.
       const name = `${randomHex(16)}.${ext}`;
       const url = await storage.put(name, data);
-      await db.uploads.insert({ id: newId(), ownerId: me, kind, url, bytes: data.length, width, height, createdAt: nowIso() });
+      await db.uploads.insert({ id: newId(), ownerId: me, kind, url, bytes: data.length, width, height, durationSec, createdAt: nowIso() });
 
-      const result: UploadResult = { url, kind, bytes: data.length, width, height };
+      const result: UploadResult = { url, kind, bytes: data.length, width, height, ...(kind === 'video' ? { durationSec } : {}) };
       return reply.status(201).send(result);
     },
   );

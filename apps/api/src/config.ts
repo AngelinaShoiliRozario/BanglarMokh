@@ -27,6 +27,9 @@ const envSchema = z.object({
   TWILIO_FROM: z.string().trim().optional(),
   TWILIO_MESSAGING_SERVICE_SID: z.string().trim().optional(),
   /** The most login codes the whole app may send in 24 hours. Bots can start thousands of paid SMS; this caps the bill. */
+  /** ffmpeg and ffprobe check and clean every uploaded video. Install ffmpeg, or give the full path here. */
+  FFMPEG_PATH: z.string().trim().default('ffmpeg'),
+  FFPROBE_PATH: z.string().trim().default('ffprobe'),
   SMS_DAILY_LIMIT: z.coerce.number().int().min(1).max(1_000_000).default(500),
   DEV_OTP_ECHO: bool('false'),
   RATE_LIMIT: bool('true'),
@@ -49,6 +52,8 @@ export interface Config {
   uploadDir: string;
   smsProvider: 'console' | 'twilio';
   smsDailyLimit: number;
+  ffmpegPath: string;
+  ffprobePath: string;
   twilio: { accountSid: string; authToken: string; from?: string; messagingServiceSid?: string } | null;
   devOtpEcho: boolean;
   rateLimit: boolean;
@@ -127,6 +132,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     uploadDir: e.UPLOAD_DIR,
     smsProvider: e.SMS_PROVIDER,
     smsDailyLimit: e.SMS_DAILY_LIMIT,
+    ffmpegPath: e.FFMPEG_PATH,
+    ffprobePath: e.FFPROBE_PATH,
     twilio,
     devOtpEcho: e.DEV_OTP_ECHO,
     rateLimit: e.RATE_LIMIT,
