@@ -5,6 +5,7 @@ import { bookings } from './bookings';
 import { calls } from './calls';
 import { chats } from './chats';
 import { common } from './common';
+import { community } from './community';
 import { company } from './company';
 import { cv } from './cv';
 import { feed } from './feed';
@@ -20,4 +21,4 @@ import { services } from './services';
 import { shell } from './shell';
 import { stories } from './stories';
 
-export const pt: Widen<typeof en> = { common, auth, shell, feed, post, groups, chats, friends, notifications, profile, report, stories, calls, bookings, company, cv, jobs, pay, services };
+export const pt: Widen<typeof en> = { common, auth, shell, community, feed, post, groups, chats, friends, notifications, profile, report, stories, calls, bookings, company, cv, jobs, pay, services };

@@ -1,8 +1,9 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { HomeLayout, MainLayout } from '@/components/layout/MainLayout';
 import { PublicOnly, RequireAuth, RequireProfile } from '@/components/layout/guards';
 import { Loading } from '@/components/ui/States';
+import { paths } from '@/lib/paths';
 import { Login } from '@/screens/auth/Login';
 import { ProfileSetup } from '@/screens/auth/ProfileSetup';
 import { Verify } from '@/screens/auth/Verify';
@@ -23,13 +24,12 @@ const Jobs = screen(() => import('@/screens/jobs/Jobs'), 'Jobs');
 const Services = screen(() => import('@/screens/services/Services'), 'Services');
 const Bookings = screen(() => import('@/screens/bookings/Bookings'), 'Bookings');
 const Company = screen(() => import('@/screens/company/Company'), 'Company');
-const Groups = screen(() => import('@/screens/groups/Groups'), 'Groups');
+const Community = screen(() => import('@/screens/community/Community'), 'Community');
 const GroupPage = screen(() => import('@/screens/groups/GroupPage'), 'GroupPage');
 const Chats = screen(() => import('@/screens/chats/Chats'), 'Chats');
 const Chat = screen(() => import('@/screens/chats/Chat'), 'Chat');
 const NewGroup = screen(() => import('@/screens/chats/NewGroup'), 'NewGroup');
 const GroupInfo = screen(() => import('@/screens/chats/GroupInfo'), 'GroupInfo');
-const Friends = screen(() => import('@/screens/friends/Friends'), 'Friends');
 const Notifications = screen(() => import('@/screens/notifications/Notifications'), 'Notifications');
 const Profile = screen(() => import('@/screens/profile/Profile'), 'Profile');
 const MyProfile = screen(() => import('@/screens/profile/Profile'), 'MyProfile');
@@ -42,6 +42,18 @@ const IncomingCall = screen(() => import('@/screens/calls/IncomingCall'), 'Incom
 const VoiceCall = screen(() => import('@/screens/calls/VoiceCall'), 'VoiceCall');
 const VideoCall = screen(() => import('@/screens/calls/VideoCall'), 'VideoCall');
 const GroupCall = screen(() => import('@/screens/calls/GroupCall'), 'GroupCall');
+
+/**
+ * The old addresses /friends and /groups still work (old links, bookmarks and notifications): they open that side of
+ * Community and keep the rest of the address (for example ?tab=suggestions). The target is fixed, so nothing in the
+ * address can send a person to another website.
+ */
+function ToCommunity({ view }: { view: 'friends' | 'groups' }) {
+  const [params] = useSearchParams();
+  const next = new URLSearchParams(params);
+  next.set('view', view);
+  return <Navigate to={{ pathname: paths.community, search: `?${next.toString()}` }} replace />;
+}
 
 export function AppRoutes() {
   return (
@@ -57,17 +69,19 @@ export function AppRoutes() {
           <Route path="/setup" element={<ProfileSetup />} />
           <Route element={<RequireProfile />}>
             <Route element={<MainLayout />}>
-              {/* The home screen: header with the Community / Jobs / Services tabs */}
+              {/* The feed, Jobs and Services share one thin header row (logo, search, bell, photo); the one bottom bar leads to each of them */}
               <Route element={<HomeLayout />}>
                 <Route index element={<Feed />} />
                 <Route path="/jobs" element={<Jobs />} />
                 <Route path="/services" element={<Services />} />
                 <Route path="/company" element={<Company />} />
               </Route>
-              <Route path="/groups" element={<Groups />} />
+              {/* Friends and Groups together */}
+              <Route path="/community" element={<Community />} />
               <Route path="/chats" element={<Chats />} />
-              <Route path="/friends" element={<Friends />} />
             </Route>
+            <Route path="/friends" element={<ToCommunity view="friends" />} />
+            <Route path="/groups" element={<ToCommunity view="groups" />} />
             {/* Your own profile opens from the round photo at the top of the home screen, like the design: no bottom bar */}
             <Route path="/profile" element={<MyProfile />} />
             <Route path="/notifications" element={<Notifications />} />

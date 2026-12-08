@@ -2,7 +2,6 @@ import type { Friend, FriendRequest, Suggestion } from '@banglarmokh/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Screen } from '@/components/layout/Screen';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { FilterPills } from '@/components/ui/Chip';
@@ -29,27 +28,34 @@ import { useSession } from '@/lib/session';
 type Tab = 'requests' | 'suggestions' | 'all';
 const TABS: readonly Tab[] = ['requests', 'suggestions', 'all'];
 
-/** Screen 13: friend requests, people you may know, and your friends. */
-export function Friends() {
+/**
+ * The Friends side of the Community screen: friend requests, people you may know, and your friends.
+ * The title and the Friends | Groups switch above it belong to Community.
+ */
+export function FriendsView() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const requests = useFriendRequests();
   const pending = requests.data?.items.length ?? 0;
 
   // The open tab lives in the address (?tab=...), so "Back" returns to the same tab.
+  // Everything else in the address (Community's ?view=friends) is kept as it is.
   const asked = params.get('tab');
   const tab: Tab = TABS.find((x) => x === asked) ?? 'requests';
-  const setTab = (next: Tab) => setParams(next === 'requests' ? {} : { tab: next }, { replace: true });
+  const setTab = (next: Tab) =>
+    setParams(
+      (old) => {
+        const out = new URLSearchParams(old);
+        if (next === 'requests') out.delete('tab');
+        else out.set('tab', next);
+        return out;
+      },
+      { replace: true },
+    );
 
   return (
-    <Screen className="bg-white">
-      <header className="flex flex-none flex-col gap-3 px-4 pb-2.5 pt-3.5">
-        <div className="flex h-11 items-center gap-2">
-          <h1 className="m-0 flex-1 text-[28px] font-extrabold tracking-[-0.6px] text-ink">{t('friends.title')}</h1>
-          <IconLink to="/search" label={t('friends.searchPeople')} tone="tile">
-            <Fa name="magnifying-glass" strokeWidth={2.2} className="text-xl" />
-          </IconLink>
-        </div>
+    <>
+      <div className="flex flex-none flex-col px-4 pb-2.5">
         <FilterPills
           label={t('friends.tabsLabel')}
           value={tab}
@@ -60,14 +66,14 @@ export function Friends() {
             { id: 'all', label: t('friends.tabs.all') },
           ]}
         />
-      </header>
+      </div>
 
       <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pb-4 pt-1 [&>*]:flex-none">
         {tab === 'requests' && <RequestsPanel />}
         {tab === 'suggestions' && <SuggestionsPanel />}
         {tab === 'all' && <FriendsPanel onFindPeople={() => setTab('suggestions')} />}
       </main>
-    </Screen>
+    </>
   );
 }
 

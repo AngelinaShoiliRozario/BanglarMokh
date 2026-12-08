@@ -59,8 +59,9 @@ describe('My profile (the CV/Profile tab)', () => {
     await openOwn();
     expect(screen.getByText('Lives in Lisbon')).toBeInTheDocument();
     expect(screen.getByText('From Sylhet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Friends/ })).toHaveAttribute('href', '/friends');
-    expect(screen.getByRole('link', { name: /Groups/ })).toHaveAttribute('href', '/groups');
+    // Friends and Groups are the two sides of the Community screen now.
+    expect(screen.getByRole('link', { name: /Friends/ })).toHaveAttribute('href', '/community?view=friends');
+    expect(screen.getByRole('link', { name: /Groups/ })).toHaveAttribute('href', '/community?view=groups');
     expect(screen.getByText('People helped')).toBeInTheDocument();
   });
 

@@ -26,7 +26,7 @@ export function GroupPage() {
   if (group.isPending) {
     return (
       <Screen className="bg-page">
-        <TopBar title={t('groups.title')} fallback="/groups" />
+        <TopBar title={t('groups.title')} fallback={paths.groups} />
         <Loading />
       </Screen>
     );
@@ -34,7 +34,7 @@ export function GroupPage() {
   if (group.isError) {
     return (
       <Screen className="bg-page">
-        <TopBar title={t('groups.title')} fallback="/groups" />
+        <TopBar title={t('groups.title')} fallback={paths.groups} />
         <ErrorState error={group.error} onRetry={() => void group.refetch()} />
       </Screen>
     );
@@ -45,7 +45,7 @@ export function GroupPage() {
 
   return (
     <Screen className="bg-page">
-      <TopBar title={groupName(t, g)} fallback="/groups" />
+      <TopBar title={groupName(t, g)} fallback={paths.groups} />
       <main className="min-h-0 flex-1 overflow-y-auto pb-6">
         <section className="flex items-center gap-3.5 bg-white px-3.5 py-4">
           <MarkAvatar mark={g.mark} tone={groupTone(g)} size={62} />

@@ -1,0 +1,95 @@
+import type { Counters } from '@banglarmokh/contracts';
+import { screen } from '@testing-library/react';
+import { useLocation } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { friendsApi, groupsApi, meApi } from '@/lib/api/endpoints';
+import { loginAsMe, renderApp } from '@/test-utils';
+import { AppRoutes } from './routes';
+
+vi.mock('@/lib/api/endpoints', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/endpoints')>();
+  return {
+    ...actual,
+    meApi: { ...actual.meApi, counters: vi.fn() },
+    friendsApi: { ...actual.friendsApi, requests: vi.fn(), suggestions: vi.fn(), list: vi.fn() },
+    groupsApi: { ...actual.groupsApi, list: vi.fn(), get: vi.fn(), posts: vi.fn() },
+  };
+});
+
+const NONE: Counters = { notifications: 0, chats: 0, friendRequests: 0, jobs: 0, services: 0 };
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{`${pathname}${search}`}</output>;
+}
+
+async function open(route: string) {
+  return renderApp(
+    <>
+      <AppRoutes />
+      <Where />
+    </>,
+    route,
+  );
+}
+
+const where = () => screen.getByTestId('where').textContent;
+
+beforeEach(() => {
+  vi.mocked(meApi.counters).mockReset().mockResolvedValue(NONE);
+  vi.mocked(friendsApi.requests).mockReset().mockResolvedValue({ items: [] });
+  vi.mocked(friendsApi.suggestions).mockReset().mockResolvedValue({ items: [] });
+  vi.mocked(friendsApi.list).mockReset().mockResolvedValue({ items: [], total: 0 });
+  vi.mocked(groupsApi.list).mockReset().mockResolvedValue({ items: [] });
+  vi.mocked(groupsApi.get).mockReset().mockReturnValue(new Promise(() => {}));
+  vi.mocked(groupsApi.posts).mockReset().mockReturnValue(new Promise(() => {}));
+  loginAsMe();
+});
+
+describe('routes: the old Friends and Groups addresses', () => {
+  it('/friends opens the Friends side of Community', async () => {
+    await open('/friends');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();
+    expect(where()).toBe('/community?view=friends');
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('/groups opens the Groups side of Community', async () => {
+    await open('/groups');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();
+    expect(where()).toBe('/community?view=groups');
+    expect(screen.getByRole('button', { name: 'Groups' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the small tab of an old Friends link (for example from a notification)', async () => {
+    await open('/friends?tab=suggestions');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();
+    expect(where()).toBe('/community?tab=suggestions&view=friends');
+    expect(screen.getByRole('button', { name: 'Suggestions' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('the old address decides the side: a "view" in it cannot change that', async () => {
+    await open('/friends?view=groups');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();
+    expect(where()).toBe('/community?view=friends');
+  });
+
+  it('only ever lands on Community, so a link cannot send a person somewhere else', async () => {
+    await open('/groups?next=https://evil.example/&redirect=//evil.example');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();
+    expect(screen.getByTestId('where').textContent?.startsWith('/community?')).toBe(true);
+  });
+
+  it('a single group page still opens at /groups/:id and is not sent to Community', async () => {
+    await open('/groups/group-0001');
+    expect(where()).toBe('/groups/group-0001');
+    expect(screen.queryByRole('heading', { level: 1, name: 'Community' })).not.toBeInTheDocument();
+  });
+
+  it('/community is the one place for both, with the one bottom bar under it', async () => {
+    await open('/community');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Community' })).toHaveAttribute('aria-current', 'page');
+  });
+});

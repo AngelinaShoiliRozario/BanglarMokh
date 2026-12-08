@@ -21,7 +21,7 @@ A mobile-first social app for the **Bangla community in Portugal**. People ask q
 
 **Jobs and services:** a job list with search, filters, details, apply with your CV, public questions and answers, and a message to the employer. An **employer portal** to create a company, post jobs, answer questions and manage applicants (new, seen, interview, hired, not selected). A service list (electrician, cleaner, driver ...), booking a day and a time, **My bookings** and **My services** with accept, decline, finish, cancel and a star rating. A **one-click Portuguese CV** (live preview, save, print as PDF) on the profile. Payments (verified badge, Pro, boost a job) are only a **"coming soon" screen** for now. How scams are kept out is in [docs/SECURITY.md](docs/SECURITY.md#4-jobs-services-and-bookings-the-marketplace).
 
-**Look:** every screen follows the **"Culture bg" design** (flat white cards on a soft grey page, deep green and coral red, thin line icons, Plus Jakarta Sans and Hind Siliguri fonts). The home screen has a header with three tabs (**Community, Jobs, Services**) and a bottom bar of five buttons: **Home, Groups, Post, Chat, Friends**. The post box, the groups and friends strip, the post cards and the tags use Facebook's standard box shapes, in the app's own green. Where we chose a different value than the design, and why, is listed in **[docs/DESIGN.md](docs/DESIGN.md)**. The logo is in `apps/web/public/brand`. Credit for the icons and fonts is in [third-party-notices.txt](apps/web/public/third-party-notices.txt).
+**Look:** every screen follows the **"Culture bg" design** (flat white cards on a soft grey page, deep green and coral red, thin line icons, Plus Jakarta Sans and Hind Siliguri fonts). There is one bar, at the bottom, with five buttons: **Home, Community, Chat, Jobs, Services**. **Community** holds Friends and Groups together. The top of the home screen is one thin row (logo, search, bell, your photo) that folds away while you scroll down. The post box, the groups and friends strip, the post cards and the tags use Facebook's standard box shapes, in the app's own green. Where we chose a different value than the design, and why, is listed in **[docs/DESIGN.md](docs/DESIGN.md)**. The logo is in `apps/web/public/brand`. Credit for the icons and fonts is in [third-party-notices.txt](apps/web/public/third-party-notices.txt).
 
 ## Start in 5 minutes
 
@@ -67,8 +67,8 @@ apps/api/src
   providers/    things you can swap: sms.ts (login codes), storage.ts (uploaded files)
   plugins/      security headers, CORS, rate limits, login check
 apps/web/src
-  screens/      one folder per area (auth, feed, chats, friends, groups, profile, stories, calls, jobs, services, bookings, company ...)
-  components/   buttons, sheets, layout (home header with its three tabs, and the five-button bottom bar), market/ (parts for jobs and services), post/ (post card, photo grid, preview, share sheet), comments/ (the comment list and the comments panel), the logo
+  screens/      one folder per area (auth, feed, community, chats, friends, groups, profile, stories, calls, jobs, services, bookings, company ...). `community/` is the screen that holds `friends/` and `groups/` as its two sides
+  components/   buttons, sheets, layout (the thin home header, and the one five-button bottom bar), market/ (parts for jobs and services), post/ (post card, photo grid, preview, share sheet), comments/ (the comment list and the comments panel), the logo
   lib/          API client, session, links, upload checks, formatting
   i18n/         texts in English, Bangla and Portuguese
 packages/contracts   the shapes of every request and answer (shared by web and API)

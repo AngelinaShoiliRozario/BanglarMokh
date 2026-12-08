@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { MarkAvatar } from '@/components/ui/Avatar';
-import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { FilterPills } from '@/components/ui/Chip';
 import { Fa } from '@/components/ui/Fa';
@@ -16,8 +15,11 @@ import { groupMeta, groupName, groupTone } from '@/lib/groups';
 import { paths } from '@/lib/paths';
 import { useDebounced } from '@/lib/use-debounced';
 
-/** Screen 10: city and topic groups. Joining a group lets you read and write posts in it. */
-export function Groups() {
+/**
+ * The Groups side of the Community screen: city and topic groups. Joining a group lets you read and write posts in it.
+ * The title and the Friends | Groups switch above it belong to Community.
+ */
+export function GroupsView() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<GroupFilter>('all');
   const [q, setQ] = useState('');
@@ -40,11 +42,8 @@ export function Groups() {
     );
 
   return (
-    <Screen className="bg-white">
-      <header className="flex flex-none flex-col gap-3 px-4 pb-2.5 pt-3.5">
-        <div className="flex h-11 items-center gap-2">
-          <h1 className="m-0 flex-1 text-[28px] font-extrabold tracking-[-0.6px] text-ink">{t('groups.title')}</h1>
-        </div>
+    <>
+      <div className="flex flex-none flex-col gap-3 px-4 pb-2.5">
         <SearchField value={q} onChange={setQ} label={t('groups.searchLabel')} placeholder={t('groups.search')} />
         <FilterPills
           label={t('groups.filtersLabel')}
@@ -58,7 +57,7 @@ export function Groups() {
             { id: 'topic', label: t('groups.filters.topic') },
           ]}
         />
-      </header>
+      </div>
 
       <main className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pb-4 [&>*]:flex-none">
         <p className="m-0 flex items-center gap-2.5 rounded-[14px] bg-brand-tint px-3.5 py-3 text-[13px] leading-[19px] text-ink-green">
@@ -101,6 +100,6 @@ export function Groups() {
           </section>
         ))}
       </main>
-    </Screen>
+    </>
   );
 }
