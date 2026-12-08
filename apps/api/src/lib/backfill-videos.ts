@@ -39,7 +39,7 @@ export async function backfillVideos(
   const tools = { ffmpeg: config.ffmpegPath, ffprobe: config.ffprobePath };
   const result: BackfillResult = { checked: 0, measured: 0, cleaned: 0, missing: 0, unreadable: 0 };
 
-  let after = '';
+  let after: string | null = null;
   for (;;) {
     const page = await db.uploads.videosWithoutSize(after, PAGE);
     if (page.length === 0) break;

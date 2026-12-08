@@ -62,6 +62,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
     if (b.avatarUrl !== undefined) patch.avatarUrl = b.avatarUrl;
     if (b.coverUrl !== undefined) patch.coverUrl = b.coverUrl;
     if (b.uiLang !== undefined) patch.uiLang = b.uiLang;
+    if (b.mentionAlerts !== undefined) patch.mentionAlerts = b.mentionAlerts;
     await db.users.update(req.userId, patch, nowIso());
     return buildMe(db, (await db.users.byId(req.userId))!);
   });
@@ -72,6 +73,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
     const files = await db.uploads.urlsOf(req.userId);
     await db.transaction(async (tx) => {
       await tx.marketplace.eraseUser(req.userId); // CV, company, jobs, services, bookings, applications
+      await tx.mentions.eraseUser(req.userId); // mentions OF this person and mentions written BY this person
       await tx.users.eraseContent(req.userId, now);
       await tx.users.anonymize(req.userId, now);
       await tx.auth.sessions.revokeAllForUser(req.userId, now);

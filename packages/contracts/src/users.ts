@@ -6,6 +6,7 @@ import {
   isoDateSchema,
   langSchema,
   mediaUrlSchema,
+  mentionAlertsSchema,
 } from './common.js';
 
 /** The small public card shown next to posts, messages and lists. Never contains a phone number. */
@@ -41,6 +42,8 @@ export type UserProfile = z.infer<typeof userProfileSchema>;
 
 export const meSchema = userProfileSchema.extend({
   uiLang: langSchema,
+  /** Who may send me an alert when they mention me in a comment (the mention still shows in the comment). */
+  mentionAlerts: mentionAlertsSchema,
   /** false until the user finished "Set up your profile" (name + city). */
   onboarded: z.boolean(),
 });
@@ -57,6 +60,7 @@ export const updateMeBodySchema = z.object({
   avatarUrl: mediaUrlSchema.nullable().optional(),
   coverUrl: mediaUrlSchema.nullable().optional(),
   uiLang: langSchema.optional(),
+  mentionAlerts: mentionAlertsSchema.optional(),
 });
 export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
 

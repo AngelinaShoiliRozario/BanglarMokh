@@ -1,4 +1,5 @@
 import {
+  AtSign,
   Bike,
   BriefcaseBusiness,
   Building2,
@@ -48,6 +49,7 @@ import { DESIGN_SHAPES, type Shape } from './icon-shapes';
  * so they sit well next to the design's own icons.
  */
 const EXTRA = {
+  at: AtSign,
   bolt: Zap,
   briefcase: BriefcaseBusiness,
   building: Building2,

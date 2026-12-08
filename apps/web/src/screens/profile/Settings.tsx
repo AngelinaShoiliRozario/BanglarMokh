@@ -1,3 +1,5 @@
+import type { MentionAlerts } from '@banglarmokh/contracts';
+import { mentionAlertChoices } from '@banglarmokh/contracts/constants';
 import { useMutation } from '@tanstack/react-query';
 import { Lock, LogOut, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -20,7 +22,7 @@ import { useSession } from '@/lib/session';
 import { AUTOPLAY_CHOICES, type AutoplayChoice } from '@/lib/video-autoplay';
 import { useVideoPrefs } from '@/lib/video-prefs';
 
-/** Language, blocked people, log out and delete account. */
+/** Language, videos, who may alert me about a mention, blocked people, log out and delete account. */
 export function Settings() {
   const { t } = useTranslation();
   const lang = currentLang();
@@ -32,6 +34,12 @@ export function Settings() {
   const [leaving, setLeaving] = useState(false);
   const autoplay = useVideoPrefs((s) => s.autoplay);
   const setAutoplay = useVideoPrefs((s) => s.setAutoplay);
+  const mentionAlerts = useSession((s) => s.me?.mentionAlerts ?? 'everyone');
+  const mentionNames: Record<MentionAlerts, string> = {
+    everyone: t('profile.settingsPage.mentionAlertsEveryone'),
+    friends: t('profile.settingsPage.mentionAlertsFriends'),
+    off: t('profile.settingsPage.mentionAlertsOff'),
+  };
   const autoplayNames: Record<AutoplayChoice, string> = { wifi: t('profile.settingsPage.autoplayWifi'), always: t('profile.settingsPage.autoplayAlways'), never: t('profile.settingsPage.autoplayNever') };
 
   const remove = useMutation({
@@ -52,6 +60,11 @@ export function Settings() {
     setLang(id);
     // Saved on the account too, so the same language opens on the next device. A failure here is not important.
     updateMe.mutate({ uiLang: id });
+  };
+
+  const pickMentionAlerts = (id: MentionAlerts) => {
+    if (id === mentionAlerts || updateMe.isPending) return;
+    updateMe.mutate({ mentionAlerts: id }, { onError: (e) => toast.error(errorText(e)) });
   };
 
   const logout = async () => {
@@ -105,6 +118,30 @@ export function Settings() {
             })}
           </div>
           <p className="m-0 mt-2.5 text-xs leading-[18px] text-muted">{t('profile.settingsPage.autoplayNote')}</p>
+        </Section>
+
+        <Section title={t('profile.settingsPage.mentions')} id="settings-mentions">
+          <p id="settings-mention-alerts" className="m-0 mb-2 text-sm font-bold">
+            {t('profile.settingsPage.mentionAlerts')}
+          </p>
+          <div role="group" aria-labelledby="settings-mention-alerts" className="flex gap-2">
+            {mentionAlertChoices.map((id) => {
+              const on = id === mentionAlerts;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={updateMe.isPending}
+                  onClick={() => pickMentionAlerts(id)}
+                  className={cn('min-h-[46px] flex-1 rounded-xl border px-1 text-sm font-bold', on ? 'border-brand bg-brand-tint text-brand' : 'border-line-2 bg-white text-ink')}
+                >
+                  {mentionNames[id]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="m-0 mt-2.5 text-xs leading-[18px] text-muted">{t('profile.settingsPage.mentionAlertsNote')}</p>
         </Section>
 
         <Section title={t('profile.settingsPage.privacy')} id="settings-privacy">

@@ -166,6 +166,7 @@ export const notificationTypeSchema = z.enum([
   'friend_accepted',
   'answer',
   'reply',
+  'mention',
   'solution',
   'group_added',
   'story_link',

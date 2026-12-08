@@ -27,6 +27,7 @@ export const ME: Me = {
   requestId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   uiLang: 'en',
+  mentionAlerts: 'everyone',
   onboarded: true,
 };
 

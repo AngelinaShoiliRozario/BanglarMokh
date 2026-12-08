@@ -9,6 +9,8 @@ export const districts = ['Sylhet', 'Dhaka', 'Chattogram', 'Noakhali', 'Cumilla'
 export const topics = ['papers', 'housing', 'health', 'work', 'language', 'other'] as const;
 export const reportReasons = ['job', 'fee', 'scam', 'hate', 'false', 'other'] as const;
 export const storyColors = ['green', 'coral', 'blue'] as const;
+/** "Alerts when someone mentions me" (Change 4): from everyone, from friends only, or never. The mention itself still shows in the comment. */
+export const mentionAlertChoices = ['everyone', 'friends', 'off'] as const;
 
 /* ---------- Jobs and Services portals ---------- */
 /** Stable codes. The words people read ("Agriculture", "Kitchen") come from the translation files. */

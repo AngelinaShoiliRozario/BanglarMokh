@@ -1,4 +1,4 @@
-import type { Lang, Me, Relation, UserProfile } from '@banglarmokh/contracts';
+import type { Lang, Me, MentionAlerts, Relation, UserProfile } from '@banglarmokh/contracts';
 import type { Database, UserRow } from '../../db/index.js';
 
 /**
@@ -46,5 +46,5 @@ export async function buildProfile(db: Database, u: UserRow, viewerId: string): 
 
 export async function buildMe(db: Database, u: UserRow): Promise<Me> {
   const profile = await buildProfile(db, u, u.id);
-  return { ...profile, uiLang: u.uiLang as Lang, onboarded: u.name.trim().length >= 2 && !!u.city };
+  return { ...profile, uiLang: u.uiLang as Lang, mentionAlerts: u.mentionAlerts as MentionAlerts, onboarded: u.name.trim().length >= 2 && !!u.city };
 }

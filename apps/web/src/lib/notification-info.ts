@@ -15,6 +15,7 @@ export const NOTIFICATION_LOOK: Record<Notification['type'], { icon: SolidIcon; 
   friend_accepted: { icon: 'user-group', text: 'text-ptGreen-600', bg: 'bg-ptGreen-600' },
   answer: { icon: 'circle-question', text: 'text-blue-600', bg: 'bg-blue-600' },
   reply: { icon: 'comment-dots', text: 'text-blue-600', bg: 'bg-blue-600' },
+  mention: { icon: 'at', text: 'text-blue-600', bg: 'bg-blue-600' },
   solution: { icon: 'circle-check', text: 'text-ptGreen-600', bg: 'bg-ptGreen-600' },
   group_added: { icon: 'users', text: 'text-amber-600', bg: 'bg-amber-600' },
   story_link: { icon: 'link', text: 'text-purple-700', bg: 'bg-purple-700' },
@@ -50,6 +51,8 @@ export function notificationText(t: TFunction, n: Notification): string {
     case 'reply':
       if (n.data.toComment) return snippet ? t('notifications.text.replyComment', { snippet }) : t('notifications.text.replyCommentPlain');
       return snippet ? t('notifications.text.reply', { snippet }) : t('notifications.text.replyPlain');
+    case 'mention':
+      return snippet ? t('notifications.text.mention', { snippet }) : t('notifications.text.mentionPlain');
     case 'solution':
       return n.data.count ? t('notifications.text.solution', { count: n.data.count }) : t('notifications.text.solutionPlain');
     case 'group_added':
@@ -118,6 +121,7 @@ export function notificationHref(n: Notification): string | null {
       return n.actor ? paths.profile(n.actor.id) : null;
     case 'answer':
     case 'reply':
+    case 'mention':
     case 'solution':
       return n.target?.type === 'post' ? paths.post(n.target.id) : null;
     case 'group_added':

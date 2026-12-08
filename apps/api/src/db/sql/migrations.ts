@@ -537,9 +537,47 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     },
   };
 
+  /**
+   * Change 4 (comments): @mentions. Only adds a table and a column.
+   *  - reply_mentions says which people a comment mentions and where "@Name" sits in its text. The server writes a row only for
+   *    a mention it has checked itself (the person exists, may see the post, has no block with the writer, and the text at that
+   *    place really is "@" and the person's name). Places count UTF-16 units on the trimmed text, like JavaScript's String.slice.
+   *  - users.mention_alerts is the setting "Alerts when someone mentions me": everyone, friends (only), or off.
+   */
+  const m006: Migration = {
+    async up(db: Kysely<any>) {
+      const s = db.schema;
+      await s
+        .createTable('reply_mentions')
+        .addColumn('reply_id', ID, (c) => c.notNull().references('replies.id').onDelete('cascade'))
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('place_start', 'integer', (c) => c.notNull())
+        .addColumn('place_length', 'integer', (c) => c.notNull())
+        .addPrimaryKeyConstraint('pk_reply_mentions', ['reply_id', 'place_start'])
+        .addCheckConstraint('ck_reply_mentions_place', sql`place_start >= 0 and place_length >= 3`)
+        .execute();
+      await s.createIndex('idx_reply_mentions_user').on('reply_mentions').column('user_id').execute();
+      await s
+        .alterTable('users')
+        .addColumn('mention_alerts', 'text', (c) => c.notNull().defaultTo('everyone').check(sql`mention_alerts in ('everyone','friends','off')`))
+        .execute();
+    },
+    async down(db: Kysely<any>) {
+      await db.schema.alterTable('users').dropColumn('mention_alerts').execute();
+      await db.schema.dropTable('reply_mentions').execute();
+    },
+  };
+
   return {
     async getMigrations() {
-      return { '001_init': m001, '002_seed_groups': m002, '003_jobs_services': m003, '004_media_and_branching': m004, '005_video_size': m005 };
+      return {
+        '001_init': m001,
+        '002_seed_groups': m002,
+        '003_jobs_services': m003,
+        '004_media_and_branching': m004,
+        '005_video_size': m005,
+        '006_mentions': m006,
+      };
     },
   };
 }

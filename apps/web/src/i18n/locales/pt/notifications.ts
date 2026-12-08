@@ -27,6 +27,8 @@ export const notifications: Widen<typeof en> = {
     replyPlain: 'respondeu à sua publicação.',
     replyComment: 'respondeu ao seu comentário: “{{snippet}}”',
     replyCommentPlain: 'respondeu ao seu comentário.',
+    mention: 'escreveu o seu nome num comentário: “{{snippet}}”',
+    mentionPlain: 'escreveu o seu nome num comentário.',
     solutionPlain: 'marcou a sua resposta como a solução.',
     solution_one: 'marcou a sua resposta como a solução. Já ajudou {{count}} pessoa.',
     solution_other: 'marcou a sua resposta como a solução. Já ajudou {{count}} pessoas.',

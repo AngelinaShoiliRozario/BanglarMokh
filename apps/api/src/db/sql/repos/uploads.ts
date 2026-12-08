@@ -13,16 +13,18 @@ export function createUploadsRepo(db: Kysely<DB>) {
       return new Map(rows.map((r) => [r.url, { width: r.width, height: r.height, durationSec: r.durationSec }]));
     },
     /** Old videos that the server has not measured yet, a page at a time (used by the one-time script `staff:backfill-videos`). */
-    async videosWithoutSize(afterId: string, limit: number): Promise<Array<{ id: string; url: string }>> {
-      return db
+    /**
+     * A page of videos that have no size yet, oldest id first. Pass the last id of the page before to get the next page;
+     * pass null for the first page. (An empty text is NOT a valid id on PostgreSQL, so "no start" is null, not "".)
+     */
+    async videosWithoutSize(afterId: string | null, limit: number): Promise<Array<{ id: string; url: string }>> {
+      let q = db
         .selectFrom('uploads')
         .select(['id', 'url'])
         .where('kind', '=', 'video')
-        .where((eb) => eb.or([eb('width', 'is', null), eb('height', 'is', null)]))
-        .where('id', '>', afterId)
-        .orderBy('id')
-        .limit(limit)
-        .execute();
+        .where((eb) => eb.or([eb('width', 'is', null), eb('height', 'is', null)]));
+      if (afterId) q = q.where('id', '>', afterId);
+      return q.orderBy('id').limit(limit).execute();
     },
     async setMeasured(id: string, v: { bytes: number; width: number; height: number; durationSec: number | null }): Promise<void> {
       await db.updateTable('uploads').set(v).where('id', '=', id).execute();

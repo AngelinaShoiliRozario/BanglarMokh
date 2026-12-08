@@ -43,6 +43,7 @@ function reply(over: Partial<Reply> = {}): Reply {
     postId: 'post-0000001',
     author: { id: 'person-0003', name: 'Tanvir Hasan', avatarUrl: null, city: 'Porto' },
     text: 'Looks great!',
+    mentions: [],
     helpfulCount: 0,
     viewerHelpful: false,
     isSolution: false,
@@ -127,7 +128,7 @@ describe('PostCard: the Comment button opens the comments only', () => {
     await user.click(screen.getByRole('button', { name: 'Comment' }));
     const panel = await screen.findByRole('dialog', { name: 'Comments' });
     expect(await within(panel).findByText('Looks great!')).toBeInTheDocument();
-    expect(within(panel).getByRole('textbox', { name: 'Write a comment' })).toBeInTheDocument();
+    expect(within(panel).getByRole('combobox', { name: 'Write a comment' })).toBeInTheDocument();
     // The post itself is not inside the panel: no post text, no photos.
     expect(within(panel).queryByText('Sunday at Praça do Comércio, what a day!')).not.toBeInTheDocument();
     expect(within(panel).queryAllByRole('img', { name: /Photo \d of 2/ })).toHaveLength(0);
@@ -138,7 +139,7 @@ describe('PostCard: the Comment button opens the comments only', () => {
     await renderApp(<PostCard post={post({ replyCount: 1 })} />);
     await user.click(screen.getByRole('button', { name: 'Comment' }));
     const writing = await screen.findByRole('dialog', { name: 'Comments' });
-    await waitFor(() => expect(within(writing).getByRole('textbox', { name: 'Write a comment' })).toHaveFocus());
+    await waitFor(() => expect(within(writing).getByRole('combobox', { name: 'Write a comment' })).toHaveFocus());
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -148,7 +149,7 @@ describe('PostCard: the Comment button opens the comments only', () => {
     await renderApp(<PostCard post={post({ replyCount: 1 })} />);
     await user.click(screen.getByRole('button', { name: '1 comment' }));
     const panel = await screen.findByRole('dialog', { name: 'Comments' });
-    expect(within(panel).getByRole('textbox', { name: 'Write a comment' })).not.toHaveFocus();
+    expect(within(panel).getByRole('combobox', { name: 'Write a comment' })).not.toHaveFocus();
   });
 
   it('writing a comment sends it to this post and shows it at once', async () => {
@@ -159,7 +160,7 @@ describe('PostCard: the Comment button opens the comments only', () => {
     await user.click(screen.getByRole('button', { name: 'Comment' }));
     const panel = await screen.findByRole('dialog', { name: 'Comments' });
     expect(await within(panel).findByText('No comments yet. Be the first to comment.')).toBeInTheDocument();
-    await user.type(within(panel).getByRole('textbox', { name: 'Write a comment' }), 'Nice one');
+    await user.type(within(panel).getByRole('combobox', { name: 'Write a comment' }), 'Nice one');
     await user.click(within(panel).getByRole('button', { name: 'Send reply' }));
     await waitFor(() => expect(postsApi.reply).toHaveBeenCalledWith('post-0000001', 'Nice one', undefined));
     expect(await within(panel).findByText('Nice one')).toBeInTheDocument();

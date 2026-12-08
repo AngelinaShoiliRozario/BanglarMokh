@@ -32,6 +32,7 @@ export function createUsersRepo(db: Kysely<DB>) {
         avatarUrl: null,
         coverUrl: null,
         uiLang: 'en',
+        mentionAlerts: 'everyone',
         helpedCount: 0,
         status: 'active',
         lastSeenAt: input.now,

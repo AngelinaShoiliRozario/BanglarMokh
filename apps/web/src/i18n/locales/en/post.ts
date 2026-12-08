@@ -42,6 +42,15 @@ export const post = {
     viewReplies_other: 'View {{count}} replies',
     hideReplies: 'Hide replies',
   },
+  mentions: {
+    listLabel: 'People you can mention',
+    found_one: '{{count}} person you can mention',
+    found_other: '{{count}} people you can mention',
+    none: 'No one found. You can only mention people who can see this post.',
+    limit: 'You can mention up to {{count}} people in one comment.',
+    sameName: 'You already mentioned someone called {{name}}. Two people with the same name cannot be in one comment.',
+    tooLong: 'This comment is too long to add another name.',
+  },
   create: {
     titlePost: 'Create post',
     titleHelp: 'Ask for help',

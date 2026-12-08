@@ -8,6 +8,7 @@ import { createChatsRepo } from './sql/repos/chats.js';
 import { createCompaniesRepo } from './sql/repos/companies.js';
 import { createCvRepo } from './sql/repos/cv.js';
 import { createJobsRepo } from './sql/repos/jobs.js';
+import { createMentionsRepo } from './sql/repos/mentions.js';
 import { createMarketplaceRepo } from './sql/repos/marketplace.js';
 import { createServicesRepo } from './sql/repos/services.js';
 import { createFriendsRepo } from './sql/repos/friends.js';
@@ -24,6 +25,7 @@ import { createUsersRepo } from './sql/repos/users.js';
 export type { UserRow } from './sql/repos/users.js';
 export type { PostMediaRow, PostRow } from './sql/repos/posts.js';
 export type { ReplyRow } from './sql/repos/replies.js';
+export type { MentionCandidate, MentionRow } from './sql/repos/mentions.js';
 export type { StoryRow } from './sql/repos/stories.js';
 export type { GroupRow } from './sql/repos/groups.js';
 export type { ConversationRow, ListRow, MemberRow, MessageRow, PreviewRow } from './sql/repos/chats.js';
@@ -43,6 +45,7 @@ export function createRepos(db: Kysely<DB>) {
     uploads: createUploadsRepo(db),
     posts: createPostsRepo(db),
     replies: createRepliesRepo(db),
+    mentions: createMentionsRepo(db),
     reactions: createReactionsRepo(db),
     stories: createStoriesRepo(db),
     friends: createFriendsRepo(db),

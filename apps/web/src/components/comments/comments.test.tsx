@@ -49,6 +49,7 @@ function reply(id: string, author: Reply['author'], text: string, parentId: stri
     postId: 'post-0000001',
     author,
     text,
+    mentions: [],
     helpfulCount: 0,
     viewerHelpful: false,
     isSolution: false,
@@ -124,7 +125,7 @@ describe('Comments: branches (replies under comments)', () => {
     await user.click(within(panel).getByRole('button', { name: 'Reply to Imran Hossain' }));
 
     expect(within(panel).getByText('Replying to Imran Hossain')).toBeInTheDocument();
-    const box = within(panel).getByRole('textbox', { name: 'Write a comment' });
+    const box = within(panel).getByRole('combobox', { name: 'Write a comment' });
     expect(box).toHaveAttribute('placeholder', 'Reply to Imran Hossain...');
     expect(box).toHaveFocus();
 
@@ -142,7 +143,7 @@ describe('Comments: branches (replies under comments)', () => {
     vi.mocked(postsApi.reply).mockResolvedValue(reply('reply-G', person('me-0000001', 'Rafi Ahmed'), 'I had the same problem', 'reply-A', 1));
     expect(within(panel).queryByText('Use the portal')).not.toBeInTheDocument();
     await user.click(within(panel).getByRole('button', { name: 'Reply to Anika Rahman' }));
-    await user.type(within(panel).getByRole('textbox', { name: 'Write a comment' }), 'I had the same problem');
+    await user.type(within(panel).getByRole('combobox', { name: 'Write a comment' }), 'I had the same problem');
     await user.click(within(panel).getByRole('button', { name: 'Send reply' }));
     expect(await within(panel).findByText('I had the same problem')).toBeInTheDocument();
     expect(within(panel).getByText('Use the portal')).toBeInTheDocument();
@@ -153,18 +154,19 @@ describe('Comments: branches (replies under comments)', () => {
     await user.click(within(panel).getByRole('button', { name: 'View 3 replies' }));
     await user.click(within(panel).getByRole('button', { name: 'View 1 reply' }));
     await user.click(within(panel).getByRole('button', { name: 'Reply to Nusrat Jahan' }));
-    const box = within(panel).getByRole('textbox', { name: 'Write a comment' });
+    const box = within(panel).getByRole('combobox', { name: 'Write a comment' });
     expect(box).toHaveValue('@Nusrat Jahan ');
     vi.mocked(postsApi.reply).mockResolvedValue(reply('reply-H', person('me-0000001', 'Rafi Ahmed'), '@Nusrat Jahan same here', 'reply-C', 2));
     await user.type(box, 'same here');
     await user.click(within(panel).getByRole('button', { name: 'Send reply' }));
-    await waitFor(() => expect(postsApi.reply).toHaveBeenCalledWith('post-0000001', '@Nusrat Jahan same here', 'reply-C'));
+    // The "@Nusrat Jahan " at the start is a real mention: Nusrat gets an alert like with any other mention.
+    await waitFor(() => expect(postsApi.reply).toHaveBeenCalledWith('post-0000001', '@Nusrat Jahan same here', 'reply-C', [{ userId: 'person-0003', start: 0, length: '@Nusrat Jahan'.length }]));
   });
 
   it('"Cancel reply" goes back to a comment on the post, and keeps what was typed', async () => {
     const { user, panel } = await open();
     await user.click(within(panel).getByRole('button', { name: 'Reply to Mim Akter' }));
-    const box = within(panel).getByRole('textbox', { name: 'Write a comment' });
+    const box = within(panel).getByRole('combobox', { name: 'Write a comment' });
     await user.type(box, 'half a thought');
     await user.click(within(panel).getByRole('button', { name: 'Cancel reply' }));
     expect(within(panel).queryByText(/Replying to/)).not.toBeInTheDocument();
@@ -178,7 +180,7 @@ describe('Comments: branches (replies under comments)', () => {
     const { user, panel } = await open();
     const send = within(panel).getByRole('button', { name: 'Send reply' });
     expect(send).toBeDisabled();
-    await user.type(within(panel).getByRole('textbox', { name: 'Write a comment' }), '   ');
+    await user.type(within(panel).getByRole('combobox', { name: 'Write a comment' }), '   ');
     expect(send).toBeDisabled();
   });
 

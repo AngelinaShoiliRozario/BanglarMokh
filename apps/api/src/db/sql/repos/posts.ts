@@ -1,4 +1,4 @@
-import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
+import { sql, type Insertable, type Kysely, type RawBuilder, type Selectable } from 'kysely';
 import type { DB, PostMediaTable, PostsTable } from '../schema.js';
 
 export type PostMediaRow = Selectable<PostMediaTable>;
@@ -19,8 +19,10 @@ const hasMedia = (type: 'image' | 'video') =>
  *  - the author always sees their own posts
  *  - everyone else sees it only if it is visible, not deleted, nobody blocked the other,
  *    and it is public, or friends-only and they are friends, or group-only and they are in the group.
+ * The viewer is normally an id. A list of people (the @ list) passes a column, `sql.ref('u.id')`, to ask the SAME rule
+ * "may this person see this post?" for every row, so there is never a second copy of the rule.
  */
-export function postVisibleTo(viewerId: string) {
+export function postVisibleTo(viewerId: string | RawBuilder<unknown>) {
   return sql<boolean>`(
     posts.status = 'visible' AND posts.deleted_at IS NULL AND (
       posts.author_id = ${viewerId}

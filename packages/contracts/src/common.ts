@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cities, districts, langs, mediaUrlRegex, reportReasons, storyColors, topics } from './constants.js';
+import { cities, districts, langs, mediaUrlRegex, mentionAlertChoices, reportReasons, storyColors, topics } from './constants.js';
 
 /** Everything in constants.ts is also available from the main entry point. */
 export * from './constants.js';
@@ -16,6 +16,8 @@ export const districtSchema = z.enum(districts);
 export const topicSchema = z.enum(topics);
 export const reportReasonSchema = z.enum(reportReasons);
 export const storyColorSchema = z.enum(storyColors);
+export const mentionAlertsSchema = z.enum(mentionAlertChoices);
+export type MentionAlerts = z.infer<typeof mentionAlertsSchema>;
 
 /** Media URLs must match mediaUrlRegex (see constants.ts): only files we stored ourselves. */
 export const mediaUrlSchema = z.string().max(80).regex(mediaUrlRegex, 'Must be an uploaded file');

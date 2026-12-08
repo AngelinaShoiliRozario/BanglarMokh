@@ -45,6 +45,15 @@ export const post: Widen<typeof en> = {
     viewReplies_other: 'Ver {{count}} respostas',
     hideReplies: 'Ocultar respostas',
   },
+  mentions: {
+    listLabel: 'Pessoas que pode mencionar',
+    found_one: '{{count}} pessoa que pode mencionar',
+    found_other: '{{count}} pessoas que pode mencionar',
+    none: 'Ninguém encontrado. Só pode mencionar pessoas que conseguem ver esta publicação.',
+    limit: 'Pode mencionar até {{count}} pessoas num comentário.',
+    sameName: 'Já mencionou alguém chamado {{name}}. Duas pessoas com o mesmo nome não cabem no mesmo comentário.',
+    tooLong: 'Este comentário é demasiado longo para juntar mais um nome.',
+  },
   create: {
     titlePost: 'Criar publicação',
     titleHelp: 'Pedir ajuda',

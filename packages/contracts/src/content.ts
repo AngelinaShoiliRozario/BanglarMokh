@@ -7,6 +7,7 @@ import {
   topicSchema,
 } from './common.js';
 import { maxPostImages } from './constants.js';
+import { maxMentions } from './mentions.js';
 import { userBriefSchema } from './users.js';
 
 /* ---------- posts ---------- */
@@ -95,11 +96,25 @@ export const feedQuerySchema = z.object({
 
 /* ---------- replies (comments on posts, answers on questions) ---------- */
 
+/**
+ * One @mention in a comment: which person, and where "@Name" sits in the text (see mentions.ts for how places are counted).
+ * The phone sends this list; the server checks every item and keeps only the true ones.
+ */
+export const replyMentionSchema = z.object({
+  userId: idSchema,
+  start: z.number().int().min(0).max(1000),
+  /** The "@" is included. A name has 2 to 60 letters, so 3 to 61. */
+  length: z.number().int().min(3).max(61),
+});
+export type ReplyMention = z.infer<typeof replyMentionSchema>;
+
 export const replySchema = z.object({
   id: idSchema,
   postId: idSchema,
   author: userBriefSchema,
   text: z.string(),
+  /** The people mentioned in the text, in text order. Everything else in the text is plain text. */
+  mentions: z.array(replyMentionSchema),
   helpfulCount: z.number().int(),
   viewerHelpful: z.boolean(),
   isSolution: z.boolean(),
@@ -115,8 +130,14 @@ export const createReplyBodySchema = z.object({
   text: z.string().trim().min(1).max(1000),
   /** The comment you are answering. Leave it out to comment on the post itself. */
   parentId: idSchema.optional(),
+  /** Up to 5 mentions. Places count on the text AFTER trimming (the server trims). */
+  mentions: z.array(replyMentionSchema).max(maxMentions).optional(),
 });
+export type CreateReplyBody = z.infer<typeof createReplyBodySchema>;
 export const markSolutionBodySchema = z.object({ replyId: idSchema });
+
+/** What the person has typed after "@". Empty means "just the @": the list then shows the best people to mention. */
+export const mentionSuggestionsQuerySchema = z.object({ q: z.string().trim().max(30).default('') });
 
 /* ---------- stories ---------- */
 

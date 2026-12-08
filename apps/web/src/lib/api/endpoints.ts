@@ -40,6 +40,7 @@ import type {
   UserBrief,
   UserProfile,
 } from '@banglarmokh/contracts';
+import type { MentionPlace } from '@banglarmokh/contracts/mentions';
 import { http } from './http';
 
 /**
@@ -95,7 +96,10 @@ export const postsApi = {
   unsave: (id: string) => http.delete<{ saved: boolean }>(`/posts/${id}/save`),
   view: (id: string) => http.post<{ ok: true }>(`/posts/${id}/view`),
   replies: (id: string) => http.get<Items<Reply>>(`/posts/${id}/replies`),
-  reply: (id: string, text: string, parentId?: string) => http.post<Reply>(`/posts/${id}/replies`, { text, ...(parentId ? { parentId } : {}) }),
+  reply: (id: string, text: string, parentId?: string, mentions?: readonly MentionPlace[]) =>
+    http.post<Reply>(`/posts/${id}/replies`, { text, ...(parentId ? { parentId } : {}), ...(mentions && mentions.length > 0 ? { mentions } : {}) }),
+  /** People the writer may mention under this post: friends first, then people in the thread. Only people who can see the post. */
+  mentionSuggestions: (id: string, q: string, signal?: AbortSignal) => http.get<Items<UserBrief>>(`/posts/${id}/mention-suggestions`, { query: { q }, signal }),
   helpful: (replyId: string) => http.post<{ helpful: boolean; helpfulCount: number }>(`/replies/${replyId}/helpful`),
   unhelpful: (replyId: string) => http.delete<{ helpful: boolean; helpfulCount: number }>(`/replies/${replyId}/helpful`),
   markSolution: (postId: string, replyId: string) => http.post<{ ok: true }>(`/posts/${postId}/solution`, { replyId }),

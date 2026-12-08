@@ -4,10 +4,12 @@ import {
   feedQuerySchema,
   idParamsSchema,
   markSolutionBodySchema,
+  mentionSuggestionsQuerySchema,
   okSchema,
   pageOf,
   postSchema,
   replySchema,
+  userBriefSchema,
 } from '@banglarmokh/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -79,7 +81,21 @@ export const postRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/posts/:id/replies',
     { config: limit(deps, 60, '1 hour'), schema: { params: idParamsSchema, body: createReplyBodySchema, response: { 201: replySchema } } },
-    async (req, reply) => reply.status(201).send(await svc.createReply(req.userId, req.params.id, req.body.text, req.body.parentId)),
+    async (req, reply) => reply.status(201).send(await svc.createReply(req.userId, req.params.id, req.body.text, req.body.parentId, req.body.mentions)),
+  );
+
+  /**
+   * The list that opens when someone types @ in a comment: at most 8 people, only friends, people in this post and friends of
+   * friends (never all users), each with picture, name and city only. It is limited per minute, and a person who cannot see
+   * the post gets "not found".
+   */
+  app.get(
+    '/posts/:id/mention-suggestions',
+    {
+      config: limit(deps, 90, '1 minute'),
+      schema: { params: idParamsSchema, querystring: mentionSuggestionsQuerySchema, response: { 200: z.object({ items: z.array(userBriefSchema) }) } },
+    },
+    async (req) => ({ items: await svc.mentionSuggestions(req.userId, req.params.id, req.query.q) }),
   );
 
   const helpfulResult = z.object({ helpful: z.boolean(), helpfulCount: z.number().int() });

@@ -20,6 +20,8 @@ export interface UsersTable {
   avatarUrl: string | null;
   coverUrl: string | null;
   uiLang: string;
+  /** Who may send me an alert when they mention me in a comment: everyone | friends | off. */
+  mentionAlerts: string;
   helpedCount: number;
   status: string; // active | suspended | deleted
   lastSeenAt: string | null;
@@ -108,6 +110,17 @@ export interface RepliesTable {
   depth: number;
   createdAt: string;
   deletedAt: string | null;
+}
+
+/**
+ * The people a comment mentions, and where "@Name" sits in the comment text (UTF-16 units on the trimmed text).
+ * Only mentions the server has checked are stored.
+ */
+export interface ReplyMentionsTable {
+  replyId: string;
+  userId: string;
+  placeStart: number;
+  placeLength: number;
 }
 
 /** One table for every "a user did X to Y" fact. The kind says what Y is. */
@@ -339,6 +352,7 @@ export interface DB {
   posts: PostsTable;
   postMedia: PostMediaTable;
   replies: RepliesTable;
+  replyMentions: ReplyMentionsTable;
   reactions: ReactionsTable;
   stories: StoriesTable;
   friendRequests: FriendRequestsTable;

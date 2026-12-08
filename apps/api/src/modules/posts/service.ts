@@ -1,10 +1,11 @@
-import type { CreatePostBody, Media, Post, Reply } from '@banglarmokh/contracts';
+import type { CreatePostBody, Media, Post, Reply, ReplyMention, UserBrief } from '@banglarmokh/contracts';
 import { maxReplyDepth } from '@banglarmokh/contracts/constants';
-import type { PostMediaRow, PostRow, ReplyRow } from '../../db/index.js';
+import { isMentionAt, withoutOverlaps } from '@banglarmokh/contracts/mentions';
+import type { PostMediaRow, PostRow, ReplyRow, UserRow } from '../../db/index.js';
 import { forbidden, notFound, unprocessable } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 import { containsSensitiveNumber } from '../../lib/sensitive.js';
-import { snippet } from '../../lib/text.js';
+import { likeSafe, normalizeName, snippet } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 import type { Deps } from '../../types.js';
 import { notify } from '../notifications/service.js';
@@ -179,13 +180,19 @@ export function createPostsService(deps: Deps) {
 
   /* ---------- replies ---------- */
 
-  async function hydrateReplies(rows: ReplyRow[], solvedReplyId: string | null, viewerId: string): Promise<Reply[]> {
-    const helpful = await db.reactions.among(viewerId, 'reply_helpful', rows.map((r) => r.id));
+  /**
+   * `hidden` are the people the viewer blocked or who blocked the viewer: a mention of such a person is shown as plain text,
+   * not as a link (a person who left is skipped the same way, inside forReplies).
+   */
+  async function hydrateReplies(rows: ReplyRow[], solvedReplyId: string | null, viewerId: string, hidden: readonly string[] = []): Promise<Reply[]> {
+    const ids = rows.map((r) => r.id);
+    const [helpful, mentions] = await Promise.all([db.reactions.among(viewerId, 'reply_helpful', ids), db.mentions.forReplies(ids)]);
     const list: Reply[] = rows.map((r) => ({
       id: r.id,
       postId: r.postId,
       author: brief({ id: r.authorId, name: r.authorName, avatarUrl: r.authorAvatarUrl, city: r.authorCity }),
       text: r.text,
+      mentions: (mentions.get(r.id) ?? []).filter((m) => !hidden.includes(m.userId)).map((m) => ({ userId: m.userId, start: m.placeStart, length: m.placeLength })),
       helpfulCount: r.helpfulCount,
       viewerHelpful: helpful.has(r.id),
       isSolution: r.id === solvedReplyId,
@@ -201,7 +208,43 @@ export function createPostsService(deps: Deps) {
     const post = await getVisible(postId, userId);
     const hidden = await db.blocks.hiddenIds(userId);
     const rows = await db.replies.listByPost(postId, hidden);
-    return hydrateReplies(withoutOrphans(rows), post.solvedReplyId, userId);
+    return hydrateReplies(withoutOrphans(rows), post.solvedReplyId, userId, hidden);
+  }
+
+  /**
+   * The mentions of a new comment that are TRUE. The list the phone sent is never trusted. A mention is kept only when
+   *  - the person exists and is active, and is not the writer;
+   *  - nobody blocked the other (in either direction);
+   *  - the person may see this post (the one shared rule: public, friends-only, or a group they belong to);
+   *  - the text at that place really is "@" and the person's name (and nothing else is glued to it);
+   *  - it does not overlap another mention.
+   * A mention that fails any check is simply dropped. The comment itself is still posted.
+   */
+  async function checkMentions(authorId: string, post: PostRow, text: string, requested: readonly ReplyMention[]): Promise<{ places: ReplyMention[]; people: Map<string, UserRow> }> {
+    const people = new Map<string, UserRow>();
+    const ids = [...new Set(requested.map((m) => m.userId))].filter((id) => id !== authorId);
+    if (ids.length === 0) return { places: [], people };
+    const [found, hidden] = await Promise.all([db.users.byIds(ids), db.blocks.hiddenIds(authorId)]);
+    for (const u of found) {
+      if (u.status !== 'active' || hidden.includes(u.id)) continue;
+      if (!(await db.posts.byIdVisible(post.id, u.id))) continue;
+      people.set(u.id, u);
+    }
+    const genuine = requested.filter((m) => {
+      const u = people.get(m.userId);
+      return !!u && isMentionAt(text, m, u.name);
+    });
+    return { places: withoutOverlaps(genuine), people };
+  }
+
+  /**
+   * The people the @ list may offer: friends first, then people who already wrote in this post, then friends of friends.
+   * Only the picture, name and city leave the server (see brief). A person who cannot see the post gets "not found".
+   */
+  async function mentionSuggestions(userId: string, postId: string, typed: string): Promise<UserBrief[]> {
+    await getVisible(postId, userId);
+    const rows = await db.mentions.suggest({ viewerId: userId, postId, prefix: likeSafe(normalizeName(typed)), limit: 8 });
+    return rows.map(brief);
   }
 
   /**
@@ -209,7 +252,7 @@ export function createPostsService(deps: Deps) {
    * Replies can go two levels deep. Someone who answers a comment that is already at the last level is placed
    * right next to it (same parent), so a long chat never turns into a staircase that is too narrow to read.
    */
-  async function createReply(userId: string, postId: string, text: string, parentId?: string): Promise<Reply> {
+  async function createReply(userId: string, postId: string, text: string, parentId?: string, mentions: readonly ReplyMention[] = []): Promise<Reply> {
     const post = await getVisible(postId, userId);
     if (post.audience !== 'friends' && containsSensitiveNumber(text)) throw unprocessable('sensitive_data', SENSITIVE_MSG);
 
@@ -225,11 +268,35 @@ export function createPostsService(deps: Deps) {
     const placedUnder = parent ? (atLastLevel ? parent.parentId : parent.id) : null;
     const depth = parent ? Math.min(parent.depth + 1, maxReplyDepth) : 0;
 
+    // Mentions: keep the true ones, and decide who gets an alert BEFORE the transaction (these are reads).
+    // One person never gets two alerts for one comment: the person who already hears "someone replied" is not told again.
+    const { places, people } = await checkMentions(userId, post, text, mentions);
+    const alreadyTold = parent ? parent.authorId : post.authorId;
+    const toAlert: string[] = [];
+    for (const personId of new Set(places.map((m) => m.userId))) {
+      const person = people.get(personId)!;
+      if (personId === alreadyTold || person.mentionAlerts === 'off') continue;
+      if (person.mentionAlerts === 'friends' && !(await db.friends.areFriends(userId, personId))) continue;
+      toAlert.push(personId);
+    }
+
     const id = newId();
     const now = nowIso();
     await db.transaction(async (tx) => {
       await tx.replies.insert({ id, postId, authorId: userId, text, helpfulCount: 0, status: 'visible', parentId: placedUnder, depth, createdAt: now, deletedAt: null });
       await tx.posts.adjustReplies(postId, 1);
+      await tx.mentions.insertMany(places.map((m) => ({ replyId: id, userId: m.userId, placeStart: m.start, placeLength: m.length })));
+      for (const personId of toAlert) {
+        await notify(tx.notifications, {
+          userId: personId,
+          type: 'mention',
+          actorId: userId,
+          target: { type: 'post', id: postId },
+          // The words of a comment travel inside an alert only when the whole post is public. A friends-only or group
+          // comment is never copied into an alert, because the alert could be read after the person left that group.
+          data: post.audience === 'public' ? { snippet: snippet(text) } : {},
+        });
+      }
       if (parent) {
         // A reply to a comment tells the person who wrote that comment. The owner of the post is not told about every
         // branch of every thread, only about comments written directly under their post.
@@ -296,5 +363,5 @@ export function createPostsService(deps: Deps) {
     if (!ok) throw unprocessable('already_solved', 'This question already has a solution');
   }
 
-  return { hydrate, hydrateOne, getVisible, create, toggleLike, toggleSave, addView, remove, listReplies, createReply, toggleHelpful, markSolution };
+  return { hydrate, hydrateOne, getVisible, create, toggleLike, toggleSave, addView, remove, listReplies, createReply, mentionSuggestions, toggleHelpful, markSolution };
 }

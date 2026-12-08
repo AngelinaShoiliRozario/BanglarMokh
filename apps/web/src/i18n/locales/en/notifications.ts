@@ -24,6 +24,8 @@ export const notifications = {
     replyPlain: 'replied to your post.',
     replyComment: 'replied to your comment: “{{snippet}}”',
     replyCommentPlain: 'replied to your comment.',
+    mention: 'mentioned you in a comment: “{{snippet}}”',
+    mentionPlain: 'mentioned you in a comment.',
     solutionPlain: 'marked your answer as the solution.',
     solution_one: 'marked your answer as the solution. You have now helped {{count}} person.',
     solution_other: 'marked your answer as the solution. You have now helped {{count}} people.',
