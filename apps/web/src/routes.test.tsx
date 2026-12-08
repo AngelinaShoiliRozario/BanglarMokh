@@ -86,6 +86,12 @@ describe('routes: the old Friends and Groups addresses', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Community' })).not.toBeInTheDocument();
   });
 
+  it('opens the safety page at /safety (the "Learn more" link on Home leads there), without a bottom bar', async () => {
+    await open('/safety');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Stay safe from scams' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
+  });
+
   it('/community is the one place for both, with the one bottom bar under it', async () => {
     await open('/community');
     expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();

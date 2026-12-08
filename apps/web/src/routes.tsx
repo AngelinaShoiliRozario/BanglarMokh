@@ -36,6 +36,7 @@ const MyProfile = screen(() => import('@/screens/profile/Profile'), 'MyProfile')
 const EditProfile = screen(() => import('@/screens/profile/EditProfile'), 'EditProfile');
 const Settings = screen(() => import('@/screens/profile/Settings'), 'Settings');
 const Report = screen(() => import('@/screens/report/Report'), 'Report');
+const Safety = screen(() => import('@/screens/safety/Safety'), 'Safety');
 const CreateStory = screen(() => import('@/screens/stories/CreateStory'), 'CreateStory');
 const StoryViewer = screen(() => import('@/screens/stories/StoryViewer'), 'StoryViewer');
 const IncomingCall = screen(() => import('@/screens/calls/IncomingCall'), 'IncomingCall');
@@ -90,6 +91,8 @@ export function AppRoutes() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/u/:id" element={<Profile />} />
             <Route path="/report" element={<Report />} />
+            {/* The short page behind "Learn more" in the safety line on Home */}
+            <Route path="/safety" element={<Safety />} />
             <Route path="/groups/:id" element={<GroupPage />} />
             <Route path="/search" element={<Search />} />
             <Route path="/post/new" element={<CreatePost />} />

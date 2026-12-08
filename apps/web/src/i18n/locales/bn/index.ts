@@ -17,8 +17,9 @@ import { pay } from './pay';
 import { post } from './post';
 import { profile } from './profile';
 import { report } from './report';
+import { safety } from './safety';
 import { services } from './services';
 import { shell } from './shell';
 import { stories } from './stories';
 
-export const bn: Widen<typeof en> = { common, auth, shell, community, feed, post, groups, chats, friends, notifications, profile, report, stories, calls, bookings, company, cv, jobs, pay, services };
+export const bn: Widen<typeof en> = { common, auth, shell, community, feed, post, groups, chats, friends, notifications, profile, report, stories, calls, bookings, company, cv, jobs, pay, safety, services };
