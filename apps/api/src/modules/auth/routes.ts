@@ -19,7 +19,7 @@ const COOKIE_PATH = '/v1/auth';
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   const deps = app.deps;
   const { config, db } = deps;
-  const svc = createAuthService(deps);
+  const svc = createAuthService(deps, app.log);
 
   const setCookie = (reply: FastifyReply, token: string) =>
     reply.setCookie(COOKIE, token, {

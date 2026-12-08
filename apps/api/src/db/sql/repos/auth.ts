@@ -37,6 +37,19 @@ export function createAuthRepo(db: Kysely<DB>) {
           .executeTakeFirst();
         return Number(row?.n ?? 0);
       },
+      /** How many login codes were made by everybody since this time (for the daily SMS limit). */
+      async countAllSince(since: string): Promise<number> {
+        const row = await db
+          .selectFrom('otpChallenges')
+          .select((eb) => eb.fn.countAll().as('n'))
+          .where('createdAt', '>=', since)
+          .executeTakeFirst();
+        return Number(row?.n ?? 0);
+      },
+      /** Forget a code that was never sent (the SMS company failed), so it counts against nobody. */
+      async remove(id: string): Promise<void> {
+        await db.deleteFrom('otpChallenges').where('id', '=', id).execute();
+      },
       async lastCreatedAt(phoneHash: string): Promise<string | undefined> {
         const row = await db
           .selectFrom('otpChallenges')

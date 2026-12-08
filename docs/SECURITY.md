@@ -19,6 +19,9 @@ If you find a security problem, please do not post it in a public issue. Use Git
 | Cross-site tricks | The cookie routes also check the `Origin` header against the allow-list | `modules/auth/routes.ts` |
 | Logout | Cancels the session on the server and clears the cookie. If the server cannot be reached, the login on this device still ends | `lib/session.ts` |
 | Codes in logs | In production the code is **never printed**, and the phone number is always masked (`+351*****678`) | `providers/sms.ts` |
+| Real SMS is safe | The Twilio sender serves only **+351 (Portugal) and +880 (Bangladesh)** numbers, even if a caller forgot to check. It never follows a redirect (a redirect could carry the password to another site), cuts a slow answer after 10 seconds, and its errors and the log never hold the phone number or the code. If the SMS company fails, the code is deleted at once (it cannot be used and does not count against the person) and the app answers "try again in a moment" | `providers/sms.ts`, `modules/auth/service.ts` |
+| A bill that bots cannot run up | `SMS_DAILY_LIMIT` (default 500) is the most codes the whole app sends in 24 hours. The log warns at 80% and shows an error at 100%, and then the app answers "try again later" until the number drops. The trade-off: bots that reach the limit can also block real people for a while, so keep the per-IP limits on and watch the log. Set a spending limit and an alert in the SMS company's own account too | `modules/auth/service.ts`, `config.ts` |
+| No console SMS in production | The API refuses to start in production with `SMS_PROVIDER=console` (it sends nothing, so nobody could log in) | `config.ts` |
 
 **Check it:** `npm test -w @banglarmokh/api` runs `auth.test.ts`. It covers wrong, used and foreign codes, locking a code after too many tries, the wait between codes, fake tokens (wrong key, wrong audience, "alg none"), refresh-token rotation and replay, the cross-site guard, and a deleted account being cut off at once. In the browser, open the developer tools, then *Application*: you will see no token in storage, and the `bm_rt` cookie marked `HttpOnly`.
 
@@ -189,7 +192,7 @@ Notes:
 Copy this into an issue and tick it off.
 
 **Must have**
-- [ ] A real **SMS provider** is added (`apps/api/src/providers/sms.ts`) and tested with a real phone. Without it nobody can log in.
+- [ ] `SMS_PROVIDER=twilio` with its `TWILIO_*` settings, **tested with real phones in Portugal and Bangladesh**, a spending limit and an alert in the Twilio account, and `SMS_DAILY_LIMIT` set to what you can afford. Without it nobody can log in.
 - [ ] The site runs only on **HTTPS**, and the web app and the API share one domain (the nginx example above).
 - [ ] `NODE_ENV=production`, `APP_SECRET` set (32+ random characters, saved safely, **never changed later**), `DEV_OTP_ECHO=false`, `CORS_ORIGINS` is your exact `https://` address, `TRUST_PROXY=true` behind the proxy.
 - [ ] The API listens only on `127.0.0.1`. The database accepts connections only from the API server.

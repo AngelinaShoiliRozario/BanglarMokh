@@ -6,7 +6,7 @@
 
 A mobile-first social app for the **Bangla community in Portugal**. People ask questions, help each other, share stories, make friends, join groups and chat. They can also find **jobs** and **services**, and build a Portuguese **CV** in one tap. The app speaks **Bangla, English and Portuguese**.
 
-> **Status:** it runs fully on your computer, with demo data. It is **not ready for the public yet**: read [Before you go live](#before-you-go-live) first. The most important item is the SMS sender, because the login code cannot be sent yet.
+> **Status:** it runs fully on your computer, with demo data. It is **not ready for the public yet**: read [Before you go live](#before-you-go-live) first. The most important item is to **test the SMS sender with real phones** (Portugal and Bangladesh): the code for it is in, but it has only been tested with a fake Twilio, never with a real account.
 
 ## What is inside
 
@@ -89,6 +89,9 @@ The full list with comments is in `apps/api/.env.example`. The important ones:
 | `CORS_ORIGINS` | the exact web address(es) allowed to call the API |
 | `TRUST_PROXY` | `true` only when the API runs behind your own proxy |
 | `UPLOAD_DIR` | where photos, videos and voice messages are saved |
+| `SMS_PROVIDER` | `console` (development: prints the code) or `twilio` (sends a real SMS). **Production needs `twilio`**: the API refuses to start with `console`, because nobody could log in |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | the Twilio account and the sender (a phone number, a sender name, or `TWILIO_MESSAGING_SERVICE_SID` instead). Only Portugal and Bangladesh numbers are served |
+| `SMS_DAILY_LIMIT` | the most login codes the whole app sends in 24 hours (default 500). The log warns at 80% and shows an error at 100%, and then no more codes are sent until the number drops |
 | `DEV_OTP_ECHO` | development only: shows the login code on screen. The API refuses to start in production with this on |
 
 Make a secret: `openssl rand -base64 48`
@@ -116,7 +119,7 @@ The login, the API, the uploads and the web app each have their own protections,
 
 These are real gaps, not details. Please do them before you invite people.
 
-1. **SMS sender (blocker).** Only a development sender exists: it prints the code to the server console, and in production it prints nothing. Add one class for your SMS company (Twilio, Vonage, AWS SNS ...) in `apps/api/src/providers/sms.ts` and choose it in `apps/api/src/deps.ts`. Without this nobody can log in.
+1. **SMS sender (blocker until tested).** A Twilio sender is in (`apps/api/src/providers/sms.ts`): set `SMS_PROVIDER=twilio` and the `TWILIO_*` settings. In production the API refuses to start with the development sender, because it sends nothing. **Test it with real phones in Portugal and Bangladesh** before you invite people (Bangladesh often needs a registered sender name). In your Twilio account also set a **spending limit and an alert**; the app adds its own daily limit (`SMS_DAILY_LIMIT`) and writes a warning to the log at 80%. To use another company (Vonage, AWS SNS ...), add one class next to `TwilioSms` and choose it in `buildSms()`.
 2. **HTTPS and one domain.** Put the web app and the API behind the same domain (a proxy that sends `/v1` and `/uploads` to the API). Set `TRUST_PROXY=true`. An example server config with all security headers is in [docs/SECURITY.md](docs/SECURITY.md).
 3. **Secrets.** Set `APP_SECRET` once and keep it safe. Use a database user that is not a superuser.
 4. **Moderation.** There is no admin screen. A post, a job or a service is hidden automatically after 3 reports from trusted accounts, but a person must still look at every report. Jobs, services and the chats that start from them are the places where scammers will try first, so plan who reads reports, and how fast.

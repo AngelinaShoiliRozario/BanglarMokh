@@ -19,7 +19,15 @@ const envSchema = z.object({
   TRUST_PROXY: bool('false'),
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   UPLOAD_DIR: z.string().default('./data/uploads'),
-  SMS_PROVIDER: z.enum(['console']).default('console'),
+  /** console = prints the code (development only). twilio = sends a real SMS (needed in production). */
+  SMS_PROVIDER: z.enum(['console', 'twilio']).default('console'),
+  /** Twilio settings (SMS_PROVIDER=twilio). The sender is a phone number, a sender name, or a Messaging Service id. */
+  TWILIO_ACCOUNT_SID: z.string().trim().optional(),
+  TWILIO_AUTH_TOKEN: z.string().trim().optional(),
+  TWILIO_FROM: z.string().trim().optional(),
+  TWILIO_MESSAGING_SERVICE_SID: z.string().trim().optional(),
+  /** The most login codes the whole app may send in 24 hours. Bots can start thousands of paid SMS; this caps the bill. */
+  SMS_DAILY_LIMIT: z.coerce.number().int().min(1).max(1_000_000).default(500),
   DEV_OTP_ECHO: bool('false'),
   RATE_LIMIT: bool('true'),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
@@ -39,7 +47,9 @@ export interface Config {
   trustProxy: boolean;
   cookieSecure: boolean;
   uploadDir: string;
-  smsProvider: 'console';
+  smsProvider: 'console' | 'twilio';
+  smsDailyLimit: number;
+  twilio: { accountSid: string; authToken: string; from?: string; messagingServiceSid?: string } | null;
   devOtpEcho: boolean;
   rateLimit: boolean;
   accessTtlSec: number;
@@ -79,6 +89,27 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!e.RATE_LIMIT) throw new Error('RATE_LIMIT must be true in production');
     if (e.COOKIE_SECURE === 'false') throw new Error('COOKIE_SECURE must not be false in production');
   }
+
+  // A real SMS company is needed to send codes. Without one nobody can log in on a live site, so stop with a clear message.
+  if (isProd && e.SMS_PROVIDER === 'console') {
+    throw new Error('SMS_PROVIDER=console cannot send login codes, so nobody could log in. Set SMS_PROVIDER=twilio and the TWILIO_* settings');
+  }
+  let twilio: Config['twilio'] = null;
+  if (e.SMS_PROVIDER === 'twilio') {
+    const sid = e.TWILIO_ACCOUNT_SID ?? '';
+    const token = e.TWILIO_AUTH_TOKEN ?? '';
+    const from = e.TWILIO_FROM || undefined;
+    const service = e.TWILIO_MESSAGING_SERVICE_SID || undefined;
+    if (!/^AC[0-9a-f]{32}$/i.test(sid)) throw new Error('TWILIO_ACCOUNT_SID is missing or is not an Account SID (it starts with AC)');
+    if (token.length < 16) throw new Error('TWILIO_AUTH_TOKEN is missing or too short');
+    if (!from && !service) throw new Error('Set TWILIO_FROM (a phone number or a sender name) or TWILIO_MESSAGING_SERVICE_SID');
+    if (service && !/^MG[0-9a-f]{32}$/i.test(service)) throw new Error('TWILIO_MESSAGING_SERVICE_SID is not a Messaging Service SID (it starts with MG)');
+    // A phone number (+351...) or a sender name of 3 to 11 letters and digits, with at least one letter.
+    if (from && !/^\+[1-9]\d{6,14}$/.test(from) && !/^(?=.*[A-Za-z])[A-Za-z0-9 ]{3,11}$/.test(from)) {
+      throw new Error('TWILIO_FROM must be a phone number like +351912345678, or a sender name of 3 to 11 letters and digits');
+    }
+    twilio = { accountSid: sid, authToken: token, ...(from ? { from } : {}), ...(service ? { messagingServiceSid: service } : {}) };
+  }
   const secret = e.APP_SECRET ?? DEV_SECRET;
   if (!e.APP_SECRET && e.NODE_ENV !== 'test') {
     console.warn('[config] APP_SECRET is not set. Using an insecure development secret.');
@@ -95,6 +126,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : isProd,
     uploadDir: e.UPLOAD_DIR,
     smsProvider: e.SMS_PROVIDER,
+    smsDailyLimit: e.SMS_DAILY_LIMIT,
+    twilio,
     devOtpEcho: e.DEV_OTP_ECHO,
     rateLimit: e.RATE_LIMIT,
     accessTtlSec: e.ACCESS_TOKEN_TTL_SEC,
