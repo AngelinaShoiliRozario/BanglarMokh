@@ -1,6 +1,6 @@
 import type { Media } from '@banglarmokh/contracts';
 import { describe, expect, it } from 'vitest';
-import { gridLayout, postImages, postVideo, ratioOf } from './media';
+import { gridLayout, postImages, postVideo, ratioOf, UNKNOWN_VIDEO_RATIO, videoRatio } from './media';
 
 const wide = { width: 1200, height: 800 };
 const tall = { width: 800, height: 1000 };
@@ -59,5 +59,33 @@ describe('media helpers', () => {
   it('reads the shape of a picture', () => {
     expect(ratioOf(wide)).toBe(1.5);
     expect(ratioOf(undefined)).toBeCloseTo(1.333, 2);
+  });
+});
+
+describe('videoRatio (the box of a video in the feed)', () => {
+  it('a tall 9:16 phone video gets a 4:5 box (the real test video was 720 x 1280)', () => {
+    expect(videoRatio({ width: 720, height: 1280 })).toBe(0.8);
+    expect(videoRatio({ width: 1080, height: 1920 })).toBe(0.8);
+  });
+
+  it('a wide video keeps its own shape, up to about 2:1', () => {
+    expect(videoRatio({ width: 1920, height: 1080 })).toBeCloseTo(16 / 9, 5);
+    expect(videoRatio({ width: 3000, height: 1000 })).toBe(1.91);
+  });
+
+  it('a square video stays square, and a 4:5 video stays 4:5', () => {
+    expect(videoRatio({ width: 1000, height: 1000 })).toBe(1);
+    expect(videoRatio({ width: 800, height: 1000 })).toBe(0.8);
+  });
+
+  it('a video without a size gets a tall 4:5 box until the phone has read the size', () => {
+    expect(UNKNOWN_VIDEO_RATIO).toBe(0.8);
+    expect(videoRatio({ width: null, height: null })).toBe(0.8);
+    expect(videoRatio(null)).toBe(0.8);
+    expect(videoRatio(undefined)).toBe(0.8);
+  });
+
+  it('on a 390px wide phone the box of the 720 x 1280 test video is 488px tall (it was 293px)', () => {
+    expect(Math.round(390 / videoRatio({ width: 720, height: 1280 }))).toBe(488);
   });
 });

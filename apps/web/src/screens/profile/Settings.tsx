@@ -17,6 +17,8 @@ import { errorText } from '@/lib/error-text';
 import { currentLang, LANGS, LANG_NAMES, setLang } from '@/i18n';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
+import { AUTOPLAY_CHOICES, type AutoplayChoice } from '@/lib/video-autoplay';
+import { useVideoPrefs } from '@/lib/video-prefs';
 
 /** Language, blocked people, log out and delete account. */
 export function Settings() {
@@ -28,6 +30,9 @@ export function Settings() {
   const signOut = useSession((s) => s.signOut);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const autoplay = useVideoPrefs((s) => s.autoplay);
+  const setAutoplay = useVideoPrefs((s) => s.setAutoplay);
+  const autoplayNames: Record<AutoplayChoice, string> = { wifi: t('profile.settingsPage.autoplayWifi'), always: t('profile.settingsPage.autoplayAlways'), never: t('profile.settingsPage.autoplayNever') };
 
   const remove = useMutation({
     mutationFn: () => meApi.remove(),
@@ -77,6 +82,29 @@ export function Settings() {
             })}
           </div>
           <p className="m-0 mt-2.5 text-xs leading-[18px] text-muted">{t('profile.settingsPage.languageNote')}</p>
+        </Section>
+
+        <Section title={t('profile.settingsPage.videos')} id="settings-videos">
+          <p id="settings-autoplay" className="m-0 mb-2 text-sm font-bold">
+            {t('profile.settingsPage.autoplay')}
+          </p>
+          <div role="group" aria-labelledby="settings-autoplay" className="flex gap-2">
+            {AUTOPLAY_CHOICES.map((id) => {
+              const on = id === autoplay;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setAutoplay(id)}
+                  className={cn('min-h-[46px] flex-1 rounded-xl border px-1 text-sm font-bold', on ? 'border-brand bg-brand-tint text-brand' : 'border-line-2 bg-white text-ink')}
+                >
+                  {autoplayNames[id]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="m-0 mt-2.5 text-xs leading-[18px] text-muted">{t('profile.settingsPage.autoplayNote')}</p>
         </Section>
 
         <Section title={t('profile.settingsPage.privacy')} id="settings-privacy">

@@ -24,7 +24,7 @@ export const post = {
   answersSolved_other: '{{count}} answers · Solved',
   bestAnswer: 'BEST ANSWER · {{name}}',
   commentsShares: '{{comments}} · {{shares}}',
-  video: 'Play video, {{time}}',
+  video: 'Open video, {{time}}',
   photoAlt: 'Photo by {{name}}',
   photoOf: 'Photo {{number}} of {{total}} by {{name}}',
   openPhotos_one: 'Open the post with {{count}} photo',
@@ -136,6 +136,7 @@ export const post = {
     comments: 'Comments',
     notVideo: 'This post has no video.',
     cantPlay: 'This video cannot be played.',
+    replay: 'Play again',
   },
   share: {
     title: 'Share this post',

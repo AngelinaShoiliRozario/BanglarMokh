@@ -27,7 +27,7 @@ export const post: Widen<typeof en> = {
   answersSolved_other: '{{count}} respostas · Resolvido',
   bestAnswer: 'MELHOR RESPOSTA · {{name}}',
   commentsShares: '{{comments}} · {{shares}}',
-  video: 'Reproduzir vídeo, {{time}}',
+  video: 'Abrir vídeo, {{time}}',
   photoAlt: 'Foto de {{name}}',
   photoOf: 'Foto {{number}} de {{total}} de {{name}}',
   openPhotos_one: 'Abrir a publicação com {{count}} foto',
@@ -139,6 +139,7 @@ export const post: Widen<typeof en> = {
     comments: 'Comentários',
     notVideo: 'Esta publicação não tem vídeo.',
     cantPlay: 'Não foi possível reproduzir este vídeo.',
+    replay: 'Ver outra vez',
   },
   share: {
     title: 'Partilhar esta publicação',

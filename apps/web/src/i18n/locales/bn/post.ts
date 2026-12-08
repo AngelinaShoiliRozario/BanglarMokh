@@ -27,7 +27,7 @@ export const post: Widen<typeof en> = {
   answersSolved_other: '{{count}}টি উত্তর · সমাধান হয়েছে',
   bestAnswer: 'সেরা উত্তর · {{name}}',
   commentsShares: '{{comments}} · {{shares}}',
-  video: 'ভিডিও চালান, {{time}}',
+  video: 'ভিডিও খুলুন, {{time}}',
   photoAlt: '{{name}}-এর ছবি',
   photoOf: '{{name}}-এর ছবি {{number}}/{{total}}',
   openPhotos_one: '{{count}}টি ছবিসহ পোস্ট খুলুন',
@@ -139,6 +139,7 @@ export const post: Widen<typeof en> = {
     comments: 'মন্তব্য',
     notVideo: 'এই পোস্টে কোনো ভিডিও নেই।',
     cantPlay: 'এই ভিডিওটি চালানো যাচ্ছে না।',
+    replay: 'আবার চালান',
   },
   share: {
     title: 'পোস্টটি শেয়ার করুন',

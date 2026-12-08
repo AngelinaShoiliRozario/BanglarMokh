@@ -12,10 +12,11 @@ import { mediaSrc } from '@/lib/api/http';
 import { useDeletePost, useToggleLike } from '@/lib/api/hooks/posts';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
-import { clock, compactNumber } from '@/lib/format';
-import { gridLayout, postImages, postVideo } from '@/lib/media';
+import { compactNumber } from '@/lib/format';
+import { postImages, postVideo } from '@/lib/media';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
+import { FeedVideo } from './FeedVideo';
 import { MediaGrid, PictureStack, type GridPicture } from './MediaGrid';
 import { PostAuthorRow, PostBadges } from './parts';
 import { SharePostSheet } from './SharePostSheet';
@@ -125,17 +126,7 @@ export function PostCard({ post, className, detail = false, preview }: PostCardP
           </Link>
         ))}
 
-      {videoView && (
-        <Link to={paths.video(post.id)} aria-label={t('post.video', { time: clock(videoView.durationSec ?? 0) })} className="relative block overflow-hidden bg-night-3" style={{ aspectRatio: String(videoRatio(videoView)) }}>
-          <video src={`${videoView.src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" className="absolute inset-0 block h-full w-full object-cover" />
-          <span className="absolute left-1/2 top-1/2 -ml-8 -mt-8 flex h-16 w-16 items-center justify-center rounded-full bg-white/90 text-ptGreen-600">
-            <Fa name="play" className="text-[26px]" />
-          </span>
-          {videoView.durationSec != null && (
-            <span className="absolute bottom-3 right-3 flex h-[26px] items-center rounded-[13px] bg-black/60 px-2.5 text-xs font-bold text-white">{clock(videoView.durationSec)}</span>
-          )}
-        </Link>
-      )}
+      {videoView && <FeedVideo postId={post.id} video={videoView} preview={!!preview} />}
 
       {showCounts && (
         <div className="flex items-center justify-between gap-3 px-3 py-2.5 text-[14px] leading-5 text-muted-2">
@@ -217,12 +208,6 @@ export function PostCard({ post, className, detail = false, preview }: PostCardP
       )}
     </article>
   );
-}
-
-/** The shape of a video in the feed: its own shape, but never taller than 5:4 or wider than about 2:1, like a single photo. */
-function videoRatio(v: { width: number | null; height: number | null }): number {
-  const layout = gridLayout([v]);
-  return layout?.kind === 'single' ? layout.ratio : 4 / 3;
 }
 
 export function PostMenu({ post, mine, open, onClose, onReport, onDeleted }: { post: Post; mine: boolean; open: boolean; onClose: () => void; onReport: () => void; onDeleted?: () => void }) {

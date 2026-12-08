@@ -66,6 +66,16 @@ export function apiAs(context: BrowserContext) {
   };
 }
 
+/** A tool to upload a file as this person (to set up data for a test). Returns the safe address, for example /uploads/ab12.mp4. */
+export function uploadAs(context: BrowserContext) {
+  return async function upload(kind: 'image' | 'video' | 'audio', file: { name: string; mimeType: string; buffer: Buffer }): Promise<string> {
+    const token = await accessToken(context);
+    const res = await context.request.post(`${WEB}/v1/uploads`, { params: { kind }, multipart: { file }, headers: { ...headers, Authorization: `Bearer ${token}` } });
+    expect(res.ok(), `upload ${kind} -> ${res.status()} ${await res.text()}`).toBeTruthy();
+    return ((await res.json()) as { url: string }).url;
+  };
+}
+
 export interface OpenOptions {
   lang?: Lang;
   screen?: Screen;

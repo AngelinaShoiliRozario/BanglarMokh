@@ -1,11 +1,14 @@
 import type { Post } from '@banglarmokh/contracts';
-import { Bookmark, Heart, MessageSquare, Pause, Play, Send, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Bookmark, EllipsisVertical, Heart, MessageSquare, Play, RotateCcw, Send, Volume2, VolumeX } from 'lucide-react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { CommentsSheet } from '@/components/comments/CommentsSheet';
 import { Screen } from '@/components/layout/Screen';
+import { PostMenu } from '@/components/post/PostCard';
+import { ProgressLine } from '@/components/post/ProgressLine';
 import { SharePostSheet } from '@/components/post/SharePostSheet';
+import { startPlayback, useVideoSound } from '@/components/post/useAutoPlay';
 import { usePostMeta } from '@/components/post/parts';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -17,12 +20,18 @@ import { mediaSrc } from '@/lib/api/http';
 import { useCreateReply, usePost, useToggleFollow, useToggleLike, useToggleSave } from '@/lib/api/hooks/posts';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
-import { clock, compactNumber } from '@/lib/format';
+import { compactNumber } from '@/lib/format';
 import { postVideo } from '@/lib/media';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
+import { useVideoPrefs } from '@/lib/video-prefs';
 
-/** Screen 9: full-screen video with Like, Comments, Send, Save, Follow and a comment box. */
+/**
+ * Screen 9: full-screen video with Like, Comments, Send, Save, Follow and a comment box.
+ * It starts at once (the person tapped to open it), with the sound the person chose. A tap on the video pauses or plays it.
+ * There is no big Play button: one thin line at the bottom of the video shows the place, and a finger on it moves the video.
+ * When the video ends it stops (no loop) and a replay sign shows.
+ */
 export function VideoPlayer() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -32,20 +41,22 @@ export function VideoPlayer() {
   const save = useToggleSave();
   const follow = useToggleFollow();
   const reply = useCreateReply(id ?? '');
+  const navigate = useNavigate();
   const video = useRef<HTMLVideoElement>(null);
   const counted = useRef(false);
+  const begun = useRef(false);
+  /** Was the video playing when the finger touched the line? Then it goes on after the finger leaves. */
+  const resume = useRef(false);
 
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [now, setNow] = useState(0);
   const [length, setLength] = useState(0);
   const [share, setShare] = useState(false);
   const [comments, setComments] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [draft, setDraft] = useState('');
-
-  useEffect(() => {
-    if (video.current) video.current.muted = muted;
-  }, [muted]);
+  const sound = useVideoSound(video, post.isSuccess);
 
   if (post.isPending) {
     return (
@@ -71,26 +82,24 @@ export function VideoPlayer() {
   }
 
   const src = mediaSrc(media.url);
-  const total = length || media.durationSec || 0;
   const mine = p.author.id === me.id;
 
+  const start = () => {
+    const el = video.current;
+    if (!el) return;
+    if (el.ended) el.currentTime = 0;
+    startPlayback(el, () => undefined); // the browser refused: the video stays paused and a tap starts it
+  };
   const toggle = () => {
     const el = video.current;
     if (!el) return;
-    if (el.paused) {
-      el.play().catch(() => toast.error(t('post.player.cantPlay')));
-      if (!counted.current) {
-        counted.current = true;
-        postsApi.view(p.id).catch(() => undefined);
-      }
-    } else {
-      el.pause();
-    }
+    if (el.paused || el.ended) start();
+    else el.pause();
   };
-
-  const seek = (value: number) => {
-    if (video.current) video.current.currentTime = value;
-    setNow(value);
+  const seek = (seconds: number) => {
+    if (video.current) video.current.currentTime = seconds;
+    setNow(seconds);
+    setEnded(false);
   };
 
   const sendComment = (e: FormEvent) => {
@@ -116,11 +125,31 @@ export function VideoPlayer() {
           preload="metadata"
           aria-label={t('post.photoAlt', { name: p.author.name })}
           className="absolute inset-0 h-full w-full bg-night object-contain"
-          onPlay={() => setPlaying(true)}
+          onPlay={() => {
+            setPlaying(true);
+            setEnded(false);
+            if (!counted.current) {
+              counted.current = true;
+              postsApi.view(p.id).catch(() => undefined);
+            }
+          }}
           onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
+          onEnded={() => {
+            setPlaying(false);
+            setEnded(true);
+          }}
+          onVolumeChange={sound.onVolumeChange}
           onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+          onLoadedMetadata={(e) => {
+            const el = e.currentTarget;
+            setLength(Number.isFinite(el.duration) ? el.duration : 0);
+            if (!begun.current) {
+              // The person opened this video on purpose, so it starts now (with sound only if they turned sound on).
+              begun.current = true;
+              el.muted = !useVideoPrefs.getState().soundOn;
+              startPlayback(el, () => undefined);
+            }
+          }}
           onError={() => toast.error(t('post.player.cantPlay'))}
         />
       )}
@@ -130,21 +159,35 @@ export function VideoPlayer() {
         <h1 className="m-0 flex-1 text-center text-[16px] font-extrabold">{t('post.player.title')}</h1>
         <button
           type="button"
-          aria-label={muted ? t('post.player.unmute') : t('post.player.mute')}
-          aria-pressed={muted}
-          onClick={() => setMuted((m) => !m)}
+          aria-label={sound.muted ? t('post.player.unmute') : t('post.player.mute')}
+          onClick={sound.toggle}
           className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-night/55 text-white"
         >
-          {muted ? <VolumeX size={20} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
+          {sound.muted ? <VolumeX size={20} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          aria-label={t('post.options')}
+          aria-haspopup="dialog"
+          onClick={() => setMenu(true)}
+          className="ml-1 flex h-11 w-11 flex-none items-center justify-center rounded-full bg-night/55 text-white"
+        >
+          <EllipsisVertical size={20} aria-hidden="true" />
         </button>
       </header>
 
-      <div className="relative z-10 flex min-h-0 flex-1 items-end justify-end px-3 pb-3">
-        <button type="button" onClick={toggle} aria-label={playing ? t('post.player.pause') : t('post.player.play')} className="absolute inset-0 flex items-center justify-center">
-          {!playing && (
-            <span className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-white/90 text-brand">
-              <Play size={34} className="ml-1 fill-brand" aria-hidden="true" />
+      <div className="relative z-10 flex min-h-0 flex-1 items-end justify-end px-3 pb-8">
+        <button type="button" onClick={toggle} aria-label={ended ? t('post.player.replay') : playing ? t('post.player.pause') : t('post.player.play')} className="absolute inset-0 flex items-center justify-center">
+          {ended ? (
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-night/60 text-white">
+              <RotateCcw size={28} aria-hidden="true" />
             </span>
+          ) : (
+            !playing && (
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-night/55 text-white">
+                <Play size={22} className="ml-0.5 fill-white" aria-hidden="true" />
+              </span>
+            )
           )}
         </button>
 
@@ -165,6 +208,20 @@ export function VideoPlayer() {
       </div>
 
       <section className="relative z-10 flex-none bg-gradient-to-t from-night via-night/90 to-transparent px-4 pb-4 pt-8">
+        <ProgressLine
+          current={now}
+          duration={length || media.durationSec || 0}
+          label={t('post.player.seek')}
+          className="bottom-full"
+          onSeek={seek}
+          onScrubStart={() => {
+            resume.current = !!video.current && !video.current.paused && !video.current.ended;
+            video.current?.pause();
+          }}
+          onScrubEnd={() => {
+            if (resume.current) start();
+          }}
+        />
         <div className="flex items-center gap-2.5">
           <Link to={paths.profile(p.author.id, me.id)} aria-label={t('post.openProfile', { name: p.author.name })}>
             <Avatar user={p.author} size={42} />
@@ -188,32 +245,7 @@ export function VideoPlayer() {
         </div>
         {p.text && <p className="m-0 mt-2.5 line-clamp-3 whitespace-pre-wrap break-words text-[14px] leading-5">{p.text}</p>}
 
-        <div className="mt-3 flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={playing ? t('post.player.pause') : t('post.player.play')}
-            className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-white/15"
-          >
-            {playing ? <Pause size={20} aria-hidden="true" /> : <Play size={20} className="ml-0.5" aria-hidden="true" />}
-          </button>
-          <span className="w-10 flex-none text-[12px] font-semibold tabular-nums">{clock(now)}</span>
-          <input
-            type="range"
-            min={0}
-            max={total || 1}
-            step={0.1}
-            value={Math.min(now, total || 1)}
-            disabled={total === 0}
-            aria-label={t('post.player.seek')}
-            aria-valuetext={`${clock(now)} / ${clock(total)}`}
-            onChange={(e) => seek(Number(e.target.value))}
-            className="h-11 min-w-0 flex-1 accent-white"
-          />
-          <span className="w-10 flex-none text-right text-[12px] font-semibold tabular-nums">{clock(total)}</span>
-        </div>
-
-        <form onSubmit={sendComment} className="mt-2 flex items-center gap-2">
+        <form onSubmit={sendComment} className="mt-3 flex items-center gap-2">
           <label htmlFor="video-comment" className="sr-only-label">
             {t('post.player.commentLabel')}
           </label>
@@ -232,6 +264,7 @@ export function VideoPlayer() {
         </form>
       </section>
 
+      <PostMenu post={p} mine={mine} open={menu} onClose={() => setMenu(false)} onReport={() => navigate(paths.report('post', p.id))} onDeleted={() => navigate(paths.home, { replace: true })} />
       <SharePostSheet post={share ? p : null} onClose={() => setShare(false)} />
       <CommentsSheet post={comments ? p : null} onClose={() => setComments(false)} />
     </Screen>
