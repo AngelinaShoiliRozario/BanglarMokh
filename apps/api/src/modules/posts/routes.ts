@@ -11,6 +11,7 @@ import {
   replySchema,
   userBriefSchema,
 } from '@banglarmokh/contracts';
+import { normalizeTag } from '@banglarmokh/contracts/tags';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { toPage } from '../../lib/pagination.js';
@@ -26,7 +27,9 @@ export const postRoutes: FastifyPluginAsyncZod = async (app) => {
   /** The community feed: public posts, my friends' posts, my groups' posts, my own posts. */
   app.get('/feed', { schema: { querystring: feedQuerySchema, response: { 200: pageOf(postSchema) } } }, async (req) => {
     const q = req.query;
-    const rows = await db.posts.feed(req.userId, { cursor: q.cursor, limit: q.limit, kind: q.kind, topic: q.topic, media: q.media });
+    // An old link like ?topic=housing becomes the tag with the same word. Both given: the tag wins.
+    const tag = q.tag ? normalizeTag(q.tag) : q.topic; // (a word that cannot be a tag was already refused with 400 by the query check)
+    const rows = await db.posts.feed(req.userId, { cursor: q.cursor, limit: q.limit, kind: q.kind, tag, media: q.media });
     const page = toPage(rows, q.limit);
     return { items: await svc.hydrate(page.items, req.userId), nextCursor: page.nextCursor };
   });

@@ -110,6 +110,7 @@ export function videoPost(over: Partial<Post> = {}, media: Partial<Post['media']
     kind: 'post',
     text: 'A short video',
     topic: null,
+    tags: [],
     audience: 'public',
     group: null,
     city: 'Lisbon',

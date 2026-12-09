@@ -1,11 +1,12 @@
 import type { CreatePostBody, Media, Post, Reply, ReplyMention, UserBrief } from '@banglarmokh/contracts';
 import { maxReplyDepth } from '@banglarmokh/contracts/constants';
 import { isMentionAt, withoutOverlaps } from '@banglarmokh/contracts/mentions';
+import { blockedTagsIn, checkTag, maxTags, tagPlaces } from '@banglarmokh/contracts/tags';
 import type { PostMediaRow, PostRow, ReplyRow, UserRow } from '../../db/index.js';
 import { forbidden, notFound, unprocessable } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 import { containsSensitiveNumber } from '../../lib/sensitive.js';
-import { likeSafe, normalizeName, snippet } from '../../lib/text.js';
+import { foldForSearch, likeSafe, normalizeName, snippet } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 import type { Deps } from '../../types.js';
 import { notify } from '../notifications/service.js';
@@ -44,12 +45,13 @@ export function createPostsService(deps: Deps) {
     const ids = rows.map((r) => r.id);
     const authorIds = [...new Set(rows.map((r) => r.authorId))];
     const solvedIds = rows.map((r) => r.solvedReplyId).filter((x): x is string => !!x);
-    const [liked, saved, following, solved, media] = await Promise.all([
+    const [liked, saved, following, solved, media, tags] = await Promise.all([
       db.reactions.among(viewerId, 'post_like', ids),
       db.reactions.among(viewerId, 'post_save', ids),
       db.reactions.among(viewerId, 'follow', authorIds),
       db.replies.byIds(solvedIds),
       db.posts.mediaOf(ids),
+      db.tags.forPosts(ids),
     ]);
     const solvedById = new Map(solved.map((r) => [r.id, r]));
     return rows.map((r) => {
@@ -59,6 +61,7 @@ export function createPostsService(deps: Deps) {
         kind: r.kind as Post['kind'],
         text: r.text,
         topic: (r.topic as Post['topic']) ?? null,
+        tags: tags.get(r.id) ?? [],
         audience: r.audience as Post['audience'],
         group: r.groupId && r.groupName ? { id: r.groupId, name: r.groupName } : null,
         city: r.city,
@@ -86,6 +89,30 @@ export function createPostsService(deps: Deps) {
     return row;
   }
 
+  /**
+   * Every tag of a new post, each once, in this order: the typed ones, the ones written in the text (#room), then the old topic.
+   * The server decides here, with the same rule as the phone (contracts/tags.ts) plus the server's own list of blocked words.
+   * A blocked word, or more than 5 tags, refuses the post with a clear reason.
+   */
+  function collectTags(body: CreatePostBody): Array<{ name: string; label: string }> {
+    const extra = deps.config.tagBlocklist;
+    const found: Array<{ name: string; label: string }> = [];
+    const add = (t: { name: string; label: string }) => {
+      if (!found.some((x) => x.name === t.name)) found.push(t);
+    };
+    for (const raw of body.tags ?? []) {
+      const c = checkTag(raw, extra);
+      if (!c.ok) throw unprocessable(c.reason === 'blocked' ? 'blocked_tag' : 'bad_tag', c.reason === 'blocked' ? 'This tag cannot be used' : 'This is not a usable tag');
+      add(c);
+    }
+    const blockedInText = blockedTagsIn(body.text, extra);
+    if (blockedInText.length > 0) throw unprocessable('blocked_tag', 'This tag cannot be used');
+    for (const p of tagPlaces(body.text, extra)) add(p);
+    if (body.topic) add({ name: body.topic, label: body.topic });
+    if (found.length > maxTags) throw unprocessable('too_many_tags', 'A post can have up to 5 tags');
+    return found;
+  }
+
   async function create(userId: string, body: CreatePostBody): Promise<Post> {
     const me = await db.users.byId(userId);
     if (!me) throw notFound();
@@ -97,8 +124,9 @@ export function createPostsService(deps: Deps) {
       if (!g.joined) throw forbidden('Join this group first', 'not_member');
       groupId = g.id;
     }
-    // Friends-only posts are semi-private. Everything else is seen by strangers, so no bank or card numbers.
-    if (body.audience !== 'friends' && containsSensitiveNumber(body.text)) throw unprocessable('sensitive_data', SENSITIVE_MSG);
+    const tags = collectTags(body);
+    // Friends-only posts are semi-private. Everything else is seen by strangers, so no bank or card numbers (a tag is public too).
+    if (body.audience !== 'friends' && containsSensitiveNumber([body.text, ...tags.map((t) => t.label)].join(' '))) throw unprocessable('sensitive_data', SENSITIVE_MSG);
     const media = body.media ?? [];
     // Every picture must be a file this person uploaded. (The body schema already limits the count and the mix.)
     await assertOwnedMedia(deps, userId, media.map((m) => ({ url: m.url, as: m.type })));
@@ -108,12 +136,16 @@ export function createPostsService(deps: Deps) {
     const id = newId();
     const now = nowIso();
     await db.transaction(async (tx) => {
+      // The tags are saved in the same step as the post: a post is never seen without them. A hidden tag cannot be used any more.
+      const saved = await tx.tags.ensure(tags, now);
+      if ([...saved.values()].some((t) => t.hidden)) throw unprocessable('blocked_tag', 'One of these tags cannot be used');
       await tx.posts.insert({
         id,
         authorId: userId,
         kind: body.kind,
         text: body.text,
         topic: body.topic ?? null,
+        searchText: foldForSearch(body.text),
         audience: body.audience,
         groupId,
         city: me.city,
@@ -128,6 +160,7 @@ export function createPostsService(deps: Deps) {
         updatedAt: now,
         deletedAt: null,
       });
+      await tx.tags.attach(id, tags.map((t) => saved.get(t.name)!.id), now);
       await tx.posts.insertMedia(
         media.map((m, position) => ({
           postId: id,

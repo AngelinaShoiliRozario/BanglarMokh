@@ -21,8 +21,9 @@ import { z } from 'zod';
 import type { JobRow } from '../../db/index.js';
 import { conflict, notFound, unprocessable } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
+import { parseMonthlyPay } from '../../lib/pay.js';
 import { toPage } from '../../lib/pagination.js';
-import { snippet } from '../../lib/text.js';
+import { listWords, snippet } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 import { limit } from '../../plugins/security.js';
 import { createChatsService } from '../chats/service.js';
@@ -62,7 +63,9 @@ export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/', { schema: { querystring: jobsQuerySchema, response: { 200: pageOf(jobSchema) } } }, async (req) => {
     const { cursor, limit: size, city, category, q } = req.query;
-    const rows = await db.jobs.list(req.userId, { cursor, limit: size, city, category, q });
+    const words = listWords(q);
+    if (words === null) return { items: [], nextCursor: null }; // text with no usable word finds nothing (never everything)
+    const rows = await db.jobs.list(req.userId, { cursor, limit: size, city, category, words });
     const page = toPage(rows, size);
     // "Views" = how many different people had the job in their list. The employer's own visits do not count.
     await db.jobs.recordViews(req.userId, page.items.filter((j) => j.ownerId !== req.userId).map((j) => j.id), nowIso());
@@ -90,7 +93,7 @@ export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
       const now = nowIso();
       await db.jobs.insert({
         id, companyId: company.id, title: b.title, city: b.city, location: b.location, category: b.category,
-        salary: b.salary, accommodation: b.accommodation, perks: JSON.stringify(b.perks), language: b.language,
+        salary: b.salary, payMonth: parseMonthlyPay(b.salary), accommodation: b.accommodation, perks: JSON.stringify(b.perks), language: b.language,
         status: 'active', createdAt: now, updatedAt: now,
       });
       reply.code(201);

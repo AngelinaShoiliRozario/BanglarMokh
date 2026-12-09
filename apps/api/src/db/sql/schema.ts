@@ -71,6 +71,8 @@ export interface PostsTable {
   kind: string; // post | help
   text: string;
   topic: string | null;
+  /** The text in the form search compares (lower case, no accents on Latin letters). The server fills it when the post is made. */
+  searchText: string;
   audience: string; // public | friends | group
   groupId: string | null;
   city: string | null;
@@ -269,6 +271,8 @@ export interface JobsTable {
   location: string;
   category: string;
   salary: string;
+  /** The monthly pay in euros, read from the salary text. null when the text does not clearly say a pay per month. Used by the search filter only. */
+  payMonth: number | null;
   accommodation: string; // provided | shared | none
   perks: string; // JSON text: ["12-month contract", ...]
   language: string;
@@ -344,6 +348,24 @@ export interface CvsTable {
   updatedAt: string;
 }
 
+/** One hashtag. `name` is its standard form (NFC, lower case) and is unique; `label` is how the first person wrote it. */
+export interface TagsTable {
+  id: string;
+  name: string;
+  label: string;
+  /** 1 = hidden by staff or by enough reports from trusted accounts: it shows no posts and cannot be used in new posts. */
+  hidden: number;
+  createdAt: string;
+}
+
+/** The tags of a post, in the order the author wrote them. */
+export interface PostTagsTable {
+  postId: string;
+  tagId: string;
+  position: number;
+  createdAt: string;
+}
+
 export interface DB {
   users: UsersTable;
   otpChallenges: OtpChallengesTable;
@@ -353,6 +375,8 @@ export interface DB {
   postMedia: PostMediaTable;
   replies: RepliesTable;
   replyMentions: ReplyMentionsTable;
+  tags: TagsTable;
+  postTags: PostTagsTable;
   reactions: ReactionsTable;
   stories: StoriesTable;
   friendRequests: FriendRequestsTable;

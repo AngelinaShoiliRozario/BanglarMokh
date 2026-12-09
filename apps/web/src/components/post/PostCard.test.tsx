@@ -20,6 +20,7 @@ function post(over: Partial<Post> = {}): Post {
     kind: 'post',
     text: 'Sunday at Praça do Comércio, what a day!',
     topic: null,
+    tags: [],
     audience: 'public',
     group: null,
     city: 'Lisbon',

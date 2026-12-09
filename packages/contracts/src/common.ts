@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cities, districts, langs, mediaUrlRegex, mentionAlertChoices, reportReasons, storyColors, topics } from './constants.js';
+import { checkTag, maxTagLength } from './tags.js';
 
 /** Everything in constants.ts is also available from the main entry point. */
 export * from './constants.js';
@@ -17,6 +18,19 @@ export const topicSchema = z.enum(topics);
 export const reportReasonSchema = z.enum(reportReasons);
 export const storyColorSchema = z.enum(storyColors);
 export const mentionAlertsSchema = z.enum(mentionAlertChoices);
+
+/**
+ * A tag as the phone sends it: "#Room", "room" or "ঘর". It is checked with the one shared rule (tags.ts) and the server turns it into its
+ * standard name. (The report's rule: 2 to 30 letters, vowel signs, digits and "_"; never 7 digits in a row; never an "@"; no blocked word.)
+ */
+export const tagInputSchema = z
+  .string()
+  .trim()
+  .max(maxTagLength + 1) // the "#" in front
+  .refine((v) => checkTag(v).ok, 'This is not a usable tag');
+/** A tag as the server shows it: its standard name (used in links and searches) and the label as it was first written. */
+export const tagInfoSchema = z.object({ name: z.string(), label: z.string() });
+export type TagInfo = z.infer<typeof tagInfoSchema>;
 export type MentionAlerts = z.infer<typeof mentionAlertsSchema>;
 
 /** Media URLs must match mediaUrlRegex (see constants.ts): only files we stored ourselves. */

@@ -56,6 +56,7 @@ function savedPost(over: Partial<Post> = {}): Post {
     kind: 'post',
     text: 'x',
     topic: null,
+    tags: [],
     audience: 'public',
     group: null,
     city: 'Lisbon',

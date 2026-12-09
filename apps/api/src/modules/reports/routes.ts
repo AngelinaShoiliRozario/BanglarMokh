@@ -91,6 +91,12 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
           hiddenNotice: { targetType: 'service', targetId: sv.id, snippet: sv.title.slice(0, 80) },
         };
       }
+      case 'tag': {
+        // Only a tag that a stranger can see (it has public posts and is not hidden) can be reported. 3 trusted reports hide it.
+        const t = await db.tags.byId(targetId);
+        if (!t || t.hidden || (await db.tags.publicPostCount(t.id)) === 0) throw notFound('Tag not found');
+        return { authorId: null, hide: () => db.tags.setHidden(t.id, true) };
+      }
       default:
         throw unprocessable('bad_target', 'This cannot be reported');
     }

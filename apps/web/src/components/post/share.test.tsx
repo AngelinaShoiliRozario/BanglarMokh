@@ -23,6 +23,7 @@ function post(over: Partial<Post> = {}): Post {
     kind: 'post',
     text: 'A private text that must never travel inside a link.',
     topic: null,
+    tags: [],
     audience: 'public',
     group: null,
     city: 'Lisbon',

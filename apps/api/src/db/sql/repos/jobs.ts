@@ -1,5 +1,5 @@
-import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
-import { likeSafe } from '../../../lib/text.js';
+import { sql, type Insertable, type Kysely, type RawBuilder, type Selectable } from 'kysely';
+import { lowerContains } from '../like.js';
 import type { DB, JobApplicationsTable, JobQuestionsTable, JobsTable } from '../schema.js';
 
 /** A job together with its company, the viewer's own application and two counters. */
@@ -48,6 +48,35 @@ const notBlocked = (viewerId: string, ownerColumn: 'c.owner_id') =>
        OR (b.blocker_id = ${sql.raw(ownerColumn)} AND b.blocked_id = ${viewerId})
   )`;
 
+/** The filters of the Jobs list and of the Jobs search. */
+export interface JobFilter {
+  city?: string;
+  category?: string;
+  /** Lower-case words. Each word must be found in the title, the company name, the city or the place of the job. */
+  words?: string[];
+  /** Only jobs where the employer gives a place to live (provided or shared). */
+  housing?: boolean;
+  /** At least this many euros a month, read from the pay text. A job without a clear monthly pay is not found. */
+  payMin?: number;
+}
+
+/**
+ * The ONE rule of "which jobs may this person see in a list", plus the filters. The list and the count both use it,
+ * so "Show 12 jobs" can never disagree with the jobs that are shown.
+ * Open jobs of active employers only, and nobody sees the job of someone who blocked them (or whom they blocked).
+ */
+function jobConditions(viewerId: string, f: JobFilter): Array<RawBuilder<boolean>> {
+  const parts: Array<RawBuilder<boolean>> = [sql<boolean>`j.status = 'active'`, sql<boolean>`u.status = 'active'`, notBlocked(viewerId, 'c.owner_id')];
+  if (f.city) parts.push(sql<boolean>`j.city = ${f.city}`);
+  if (f.category) parts.push(sql<boolean>`j.category = ${f.category}`);
+  if (f.housing) parts.push(sql<boolean>`j.accommodation <> 'none'`);
+  if (f.payMin !== undefined) parts.push(sql<boolean>`j.pay_month >= ${f.payMin}`);
+  for (const w of f.words ?? []) {
+    parts.push(sql<boolean>`(${lowerContains('j.title', w)} OR ${lowerContains('c.name', w)} OR ${lowerContains('j.city', w)} OR ${lowerContains('j.location', w)})`);
+  }
+  return parts;
+}
+
 export function createJobsRepo(db: Kysely<DB>) {
   const base = (viewerId: string) =>
     db
@@ -75,19 +104,27 @@ export function createJobsRepo(db: Kysely<DB>) {
       return base(viewerId).where('j.id', '=', id).executeTakeFirst();
     },
 
-    /** The public list: active jobs of active employers, minus people who blocked each other. */
-    async list(viewerId: string, o: { cursor?: string; limit: number; city?: string; category?: string; q?: string }): Promise<JobRow[]> {
-      let q = base(viewerId).where('j.status', '=', 'active').where('u.status', '=', 'active').where(notBlocked(viewerId, 'c.owner_id'));
+    /** The public list: active jobs of active employers, minus people who blocked each other. One more than `limit` comes back, so the caller sees if there is a next page. */
+    async list(viewerId: string, o: JobFilter & { cursor?: string; limit: number }): Promise<JobRow[]> {
+      let q = base(viewerId);
+      for (const part of jobConditions(viewerId, o)) q = q.where(part);
       if (o.cursor) q = q.where('j.id', '<', o.cursor);
-      if (o.city) q = q.where('j.city', '=', o.city);
-      if (o.category) q = q.where('j.category', '=', o.category);
-      if (o.q) {
-        const needle = likeSafe(o.q.toLowerCase());
-        if (needle === '') return []; // only "%" or "_" was typed: nothing can match, and it must not match everything
-        const like = `%${needle}%`;
-        q = q.where(sql<boolean>`(lower(j.title) LIKE ${like} OR lower(c.name) LIKE ${like})`);
-      }
       return q.orderBy('j.id', 'desc').limit(o.limit + 1).execute();
+    },
+
+    /** How many jobs match, counted up to `cap` (counting stops there). */
+    async count(viewerId: string, f: JobFilter, cap: number): Promise<number> {
+      let inner = db
+        .selectFrom('jobs as j')
+        .innerJoin('companies as c', 'c.id', 'j.companyId')
+        .innerJoin('users as u', 'u.id', 'c.ownerId')
+        .select(sql<number>`1`.as('one'));
+      for (const part of jobConditions(viewerId, f)) inner = inner.where(part);
+      const row = await db
+        .selectFrom(inner.limit(cap).as('matches'))
+        .select((eb) => eb.fn.countAll().as('n'))
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
     },
 
     /** The company's own jobs, open or closed (never the ones staff hid). */

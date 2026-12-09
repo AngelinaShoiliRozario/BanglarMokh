@@ -16,8 +16,10 @@ import { jobRoutes } from './modules/jobs/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { postRoutes } from './modules/posts/routes.js';
 import { reportRoutes } from './modules/reports/routes.js';
+import { searchRoutes } from './modules/search/routes.js';
 import { serviceRoutes } from './modules/services/routes.js';
 import { storyRoutes } from './modules/stories/routes.js';
+import { tagRoutes } from './modules/tags/routes.js';
 import { uploadRoutes } from './modules/uploads/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { setupAuth } from './plugins/auth.js';
@@ -97,6 +99,8 @@ export async function buildApp(deps: Deps, opts: { onRoute?: (route: RouteOption
       await v1.register(authRoutes, { prefix: '/auth' });
       await v1.register(userRoutes); // /me, /users/...
       await v1.register(postRoutes); // /feed, /posts/..., /replies/...
+      await v1.register(tagRoutes, { prefix: '/tags' });
+      await v1.register(searchRoutes, { prefix: '/search' });
       await v1.register(storyRoutes, { prefix: '/stories' });
       await v1.register(groupRoutes, { prefix: '/groups' });
       await v1.register(friendRoutes, { prefix: '/friends' });

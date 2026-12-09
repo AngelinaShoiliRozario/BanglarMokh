@@ -1,6 +1,8 @@
 import { sql, type Kysely } from 'kysely';
 import type { Migration, MigrationProvider } from 'kysely/migration';
 import { newId } from '../../lib/ids.js';
+import { parseMonthlyPay } from '../../lib/pay.js';
+import { foldForSearch } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 
 export type SqlDialect = 'sqlite' | 'postgres';
@@ -568,6 +570,75 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     },
   };
 
+  /**
+   * Change 5 (hashtags and search). Only adds tables and columns.
+   *  - tags and post_tags replace the six fixed topics. Every old topic becomes a tag with the same word, and every post that had a topic
+   *    gets its tag, so old links like ?topic=housing keep working. posts.topic stays for now; a final release removes it.
+   *  - posts.search_text is the text in the form search compares (lower case, no accents on Latin letters). Old posts are filled in here.
+   *  - jobs.pay_month is the monthly pay read from the salary text, for the "Pay per month" filter. Old jobs are filled in here.
+   */
+  const m007: Migration = {
+    async up(db: Kysely<any>) {
+      const s = db.schema;
+      await s
+        .createTable('tags')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('name', 'text', (c) => c.notNull().unique())
+        .addColumn('label', 'text', (c) => c.notNull())
+        .addColumn('hidden', 'integer', (c) => c.notNull().defaultTo(0))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addCheckConstraint('ck_tags_hidden', sql`hidden in (0,1)`)
+        .execute();
+      await s
+        .createTable('post_tags')
+        .addColumn('post_id', ID, (c) => c.notNull().references('posts.id').onDelete('cascade'))
+        .addColumn('tag_id', ID, (c) => c.notNull().references('tags.id').onDelete('cascade'))
+        .addColumn('position', 'integer', (c) => c.notNull().defaultTo(0))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addPrimaryKeyConstraint('pk_post_tags', ['post_id', 'tag_id'])
+        .execute();
+      await s.createIndex('idx_post_tags_tag_created').on('post_tags').columns(['tag_id', 'created_at']).execute();
+
+      await s.alterTable('posts').addColumn('search_text', 'text', (c) => c.notNull().defaultTo('')).execute();
+      await s.alterTable('jobs').addColumn('pay_month', 'integer').execute();
+
+      // The old topics become tags, and each post that had a topic gets that tag.
+      const topics = await sql<{ topic: string }>`select distinct topic from posts where topic is not null`.execute(db);
+      const at = nowIso();
+      for (const { topic } of topics.rows) {
+        await sql`insert into tags (id, name, label, hidden, created_at) values (${newId()}, ${topic}, ${topic}, 0, ${at})`.execute(db);
+      }
+      await sql`
+        insert into post_tags (post_id, tag_id, position, created_at)
+        select p.id, t.id, 0, p.created_at from posts p join tags t on t.name = p.topic where p.topic is not null
+      `.execute(db);
+
+      // The search text of old posts, a page at a time (the work is done in JavaScript, so both databases give the same answer).
+      for (;;) {
+        const page = await sql<{ id: string; text: string }>`select id, text from posts where search_text = '' and text <> '' order by id limit 500`.execute(db);
+        if (page.rows.length === 0) break;
+        for (const row of page.rows) {
+          const folded = foldForSearch(row.text);
+          // A text that folds to nothing would be picked up again and again: store a single space so the loop ends.
+          await sql`update posts set search_text = ${folded === '' ? ' ' : folded} where id = ${row.id}`.execute(db);
+        }
+      }
+
+      const jobs = await sql<{ id: string; salary: string }>`select id, salary from jobs`.execute(db);
+      for (const job of jobs.rows) {
+        const pay = parseMonthlyPay(job.salary);
+        if (pay !== null) await sql`update jobs set pay_month = ${pay} where id = ${job.id}`.execute(db);
+      }
+    },
+    async down(db: Kysely<any>) {
+      await db.schema.alterTable('jobs').dropColumn('pay_month').execute();
+      await db.schema.alterTable('posts').dropColumn('search_text').execute();
+      await db.schema.dropIndex('idx_post_tags_tag_created').execute();
+      await db.schema.dropTable('post_tags').execute();
+      await db.schema.dropTable('tags').execute();
+    },
+  };
+
   return {
     async getMigrations() {
       return {
@@ -577,6 +648,7 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         '004_media_and_branching': m004,
         '005_video_size': m005,
         '006_mentions': m006,
+        '007_tags_and_search': m007,
       };
     },
   };

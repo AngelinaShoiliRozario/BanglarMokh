@@ -114,20 +114,24 @@ async function main(): Promise<void> {
     }
 
     // Posts
-    const q1 = await P.rafi!.call('POST', '/v1/posts', { kind: 'help', topic: 'papers', audience: 'public', text: 'How do I renew my residence card? My appointment is next month and I am not sure which papers to bring.' });
+    const q1 = await P.rafi!.call('POST', '/v1/posts', { kind: 'help', tags: ['aima', 'papers'], audience: 'public', text: 'How do I renew my residence card? My appointment is next month and I am not sure which papers to bring.' });
     const a1 = await P.tanvir!.call('POST', `/v1/posts/${q1.id}/replies`, { text: 'Bring your passport, the old card, proof of address and your NISS statement. Arrive 20 minutes early.' });
     await P.farhana!.call('POST', `/v1/posts/${q1.id}/replies`, { text: 'Also print the booking confirmation. Phones sometimes do not work at the door.' });
     await P.jannat!.call('POST', `/v1/replies/${a1.id}/helpful`);
     await P.farhana!.call('POST', `/v1/replies/${a1.id}/helpful`);
     await P.rafi!.call('POST', `/v1/posts/${q1.id}/solution`, { replyId: a1.id });
 
-    const q2 = await P.farhana!.call('POST', '/v1/posts', { kind: 'help', topic: 'health', audience: 'public', text: 'Where can I register for a family doctor (médico de família) in Lisbon?' });
+    const q2 = await P.farhana!.call('POST', '/v1/posts', { kind: 'help', tags: ['health', 'saúde'], audience: 'public', text: 'Where can I register for a family doctor (médico de família) in Lisbon?' });
     await P.tanvir!.call('POST', `/v1/posts/${q2.id}/replies`, { text: 'Go to your local health centre (centro de saúde) with your passport and residence card.' });
-    await P.nusrat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', topic: 'housing', text: 'A room is free near Martim Moniz from next month. Message me if you are interested. Please never pay a deposit before you see the room.' });
-    await P.jannat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'Bangla book fair in Lisbon this Saturday. Families welcome!' });
+    await P.nusrat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', tags: ['housing', 'ঘর'], text: 'A room is free near Martim Moniz from next month. Message me if you are interested. Please never pay a deposit before you see the room. #room' });
+    await P.jannat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', tags: ['community'], text: 'Bangla book fair in Lisbon this Saturday. Families welcome! #bookfair' });
     await P.imran!.call('POST', '/v1/posts', { kind: 'post', audience: 'friends', text: 'Anyone want to share a ride to Faro on Sunday?' });
     await P.sumaiya!.call('POST', '/v1/posts', { kind: 'post', audience: 'group', groupId: gid('portuguese'), text: 'Free Portuguese class on Wednesday evenings. Bring a notebook.' });
-    await P.rafi!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', topic: 'language', text: 'Tip: the phrase "Pode repetir, por favor?" works every time. It means "Can you repeat that, please?"' });
+    await P.rafi!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', tags: ['language', 'portuguese'], text: 'Tip: the phrase "Pode repetir, por favor?" works every time. It means "Can you repeat that, please?"' });
+    // A few more tags used by different people, so "Trending" has something to show.
+    await P.shafiq!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'Looking for seasonal work in the Alentejo. Does any farm need help for the harvest? #job #alentejo' });
+    await P.imran!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'Our hotel in the Algarve needs a cleaner from next month. Message me. #job' });
+    await P.tanvir!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'You can book the AIMA appointment online. Check the official site only. #aima #papers' });
 
     // Stories
     await P.tanvir!.call('POST', '/v1/stories', { bgColor: 'green', caption: 'Eid dinner with friends', audience: 'friends' });
@@ -219,15 +223,15 @@ async function seedPictures(app: App, P: Seeded): Promise<void> {
   // 1 picture
   const sunset = await publish(P.rafi!, 'Sunset by the river after work. Lisbon never gets old.', [wide('sunset')]);
   // 2 pictures (wide: stacked), about a room for rent
-  await publish(P.nusrat!, 'The room near Martim Moniz: living room and window. Message me if you want to visit. Please never pay a deposit before you see the room.', [wide('room'), wide('rooftops')], { topic: 'housing' });
+  await publish(P.nusrat!, 'The room near Martim Moniz: living room and window. Message me if you want to visit. Please never pay a deposit before you see the room.', [wide('room'), wide('rooftops')], { tags: ['housing'] });
   // 3 pictures (first one wide)
-  const fair = await publish(P.jannat!, 'Bangla book fair this Saturday! Families welcome. Here is a look at the stalls.', [wide('books'), square('bunting'), tall('shapla')]);
+  const fair = await publish(P.jannat!, 'Bangla book fair this Saturday! Families welcome. Here is a look at the stalls. #bookfair', [wide('books'), square('bunting'), tall('shapla')], { tags: ['community'] });
   // 4 pictures
-  const dinner = await publish(P.tanvir!, 'Eid dinner with friends. Thank you everyone who came!', [square('dinner'), square('dinner'), square('azulejo'), square('shapla')]);
+  const dinner = await publish(P.tanvir!, 'Eid dinner with friends. Thank you everyone who came!', [square('dinner'), square('dinner'), square('azulejo'), square('shapla')], { tags: ['community'] });
   // 5 pictures
   await publish(P.imran!, 'Weekend in the Algarve with the hotel team.', [wide('coast'), wide('hills'), square('sunset'), square('rooftops'), wide('coast')]);
   // 8 pictures (the grid shows 5 and "+3")
-  await publish(P.farhana!, 'Getting ready for the 16 December programme. Flags, posters and a lot of tea.', [
+  await publish(P.farhana!, 'Getting ready for the 16 December programme. Flags, posters and a lot of tea. #community', [
     wide('bunting'), square('bunting'), tall('shapla'), wide('dinner'), square('books'), wide('classroom'), square('azulejo'), tall('bunting'),
   ]);
   // 3 pictures, first one tall (big picture on the left)

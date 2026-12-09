@@ -26,6 +26,7 @@ export function buildPreviewPost({ me, kind, text, topic, audience, group }: Pre
     kind,
     text,
     topic,
+    tags: [],
     audience,
     group: audience === 'group' ? group : null,
     city: me.city,

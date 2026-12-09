@@ -29,6 +29,7 @@ function post(over: Partial<Post> = {}): Post {
     kind: 'post',
     text: 'The text of the post',
     topic: null,
+    tags: [],
     audience: 'public',
     group: null,
     city: 'Lisbon',

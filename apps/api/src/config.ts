@@ -1,3 +1,4 @@
+import { normalizeTag } from '@banglarmokh/contracts/tags';
 import { hkdfSync } from 'node:crypto';
 import { z } from 'zod';
 
@@ -31,6 +32,10 @@ const envSchema = z.object({
   FFMPEG_PATH: z.string().trim().default('ffmpeg'),
   FFPROBE_PATH: z.string().trim().default('ffprobe'),
   SMS_DAILY_LIMIT: z.coerce.number().int().min(1).max(1_000_000).default(500),
+  /** More words that can never be a tag (comma-separated, on top of the built-in list). */
+  TAG_BLOCKLIST: z.string().default(''),
+  /** Photos and videos that nobody attached to anything are removed after this many hours (0 = never). */
+  UPLOAD_CLEANUP_HOURS: z.coerce.number().int().min(0).max(720).default(24),
   DEV_OTP_ECHO: bool('false'),
   RATE_LIMIT: bool('true'),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
@@ -52,6 +57,10 @@ export interface Config {
   uploadDir: string;
   smsProvider: 'console' | 'twilio';
   smsDailyLimit: number;
+  /** Extra words that cannot be tags (standard form: no #, lower case). */
+  tagBlocklist: string[];
+  /** Unused uploads are removed after this many hours (0 = never). */
+  uploadCleanupHours: number;
   ffmpegPath: string;
   ffprobePath: string;
   twilio: { accountSid: string; authToken: string; from?: string; messagingServiceSid?: string } | null;
@@ -132,6 +141,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     uploadDir: e.UPLOAD_DIR,
     smsProvider: e.SMS_PROVIDER,
     smsDailyLimit: e.SMS_DAILY_LIMIT,
+    tagBlocklist: e.TAG_BLOCKLIST.split(',').map((w) => normalizeTag(w)).filter(Boolean),
+    uploadCleanupHours: e.UPLOAD_CLEANUP_HOURS,
     ffmpegPath: e.FFMPEG_PATH,
     ffprobePath: e.FFPROBE_PATH,
     twilio,

@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./constants": "./src/constants.ts",
-    "./mentions": "./src/mentions.ts"
+    "./mentions": "./src/mentions.ts",
+    "./tags": "./src/tags.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

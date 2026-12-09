@@ -206,7 +206,7 @@ export type Notification = z.infer<typeof notificationSchema>;
 
 /* ---------- reports ---------- */
 
-export const reportTargetSchema = z.enum(['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service']);
+export const reportTargetSchema = z.enum(['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service', 'tag']);
 export const createReportBodySchema = z.object({
   targetType: reportTargetSchema,
   targetId: idSchema,

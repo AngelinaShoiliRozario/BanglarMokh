@@ -1,5 +1,32 @@
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import type { DB } from '../schema.js';
+
+/**
+ * EVERY column that holds the address of an uploaded file. The clean-up keeps a file as long as one of these points to it.
+ * A new column that can hold a file address MUST be added here (a test reads the real tables and fails if one is missing),
+ * or the clean-up would delete a file that is still in use.
+ */
+export const FILE_REFERENCES: ReadonlyArray<{ table: string; column: string }> = [
+  { table: 'users', column: 'avatar_url' },
+  { table: 'users', column: 'cover_url' },
+  { table: 'post_media', column: 'url' },
+  { table: 'stories', column: 'media_url' },
+  { table: 'conversations', column: 'photo_url' },
+  { table: 'messages', column: 'media_url' },
+];
+
+/** Columns named like an address that are NOT uploaded files (the test accepts these). */
+export const NOT_FILE_REFERENCES: ReadonlyArray<{ table: string; column: string }> = [
+  { table: 'uploads', column: 'url' }, // the record of the file itself
+  { table: 'stories', column: 'link_url' }, // a web link on a story, not a file of ours
+];
+
+/** "Nothing points to the file of this upload row." The table and column names come from the fixed list above, never from input. */
+const notReferenced = (uploadsAlias: string) =>
+  sql<boolean>`${sql.join(
+    FILE_REFERENCES.map((r) => sql`NOT EXISTS (SELECT 1 FROM ${sql.table(r.table)} AS r WHERE r.${sql.ref(r.column)} = ${sql.ref(`${uploadsAlias}.url`)})`),
+    sql` AND `,
+  )}`;
 
 export function createUploadsRepo(db: Kysely<DB>) {
   return {
@@ -41,6 +68,17 @@ export function createUploadsRepo(db: Kysely<DB>) {
     },
     async removeAllOf(ownerId: string): Promise<void> {
       await db.deleteFrom('uploads').where('ownerId', '=', ownerId).execute();
+    },
+    /** Files uploaded before `cutoff` that nothing points to, oldest first. `afterId` continues after the last id of the page before. */
+    async unusedBefore(cutoff: string, afterId: string | null, limit: number): Promise<Array<{ id: string; url: string }>> {
+      let q = db.selectFrom('uploads').select(['uploads.id as id', 'uploads.url as url']).where('uploads.createdAt', '<', cutoff).where(notReferenced('uploads'));
+      if (afterId) q = q.where('uploads.id', '>', afterId);
+      return q.orderBy('uploads.id').limit(limit).execute();
+    },
+    /** Delete the record of one file, but only if nothing points to it at this very moment (checked again inside the same statement). */
+    async removeIfUnused(id: string): Promise<boolean> {
+      const res = await db.deleteFrom('uploads').where('id', '=', id).where(notReferenced('uploads')).executeTakeFirst();
+      return Number(res.numDeletedRows) > 0;
     },
     async countSince(ownerId: string, since: string): Promise<number> {
       const row = await db

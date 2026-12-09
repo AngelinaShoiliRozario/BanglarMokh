@@ -24,6 +24,7 @@ function post(n: number, over: Partial<Post> = {}): Post {
     kind: 'post',
     text: `Post number ${n}`,
     topic: null,
+    tags: [],
     audience: 'public',
     group: null,
     city: 'Lisbon',

@@ -16,6 +16,7 @@ import type { ServiceRow } from '../../db/index.js';
 import { conflict, notFound, unprocessable } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 import { toPage } from '../../lib/pagination.js';
+import { listWords } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 import { limit } from '../../plugins/security.js';
 import { createChatsService } from '../chats/service.js';
@@ -49,7 +50,9 @@ export const serviceRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/', { schema: { querystring: servicesQuerySchema, response: { 200: pageOf(serviceSchema) } } }, async (req) => {
     const { cursor, limit: size, category, q, scope } = req.query;
-    const rows = await db.services.list(req.userId, { cursor, limit: size, category, q, mine: scope === 'mine' });
+    const words = listWords(q);
+    if (words === null) return { items: [], nextCursor: null }; // text with no usable word finds nothing (never everything)
+    const rows = await db.services.list(req.userId, { cursor, limit: size, category, words, mine: scope === 'mine' });
     const page = toPage(rows, size);
     return { items: page.items.map((r) => toService(r, req.userId)), nextCursor: page.nextCursor };
   });

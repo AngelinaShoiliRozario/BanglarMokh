@@ -4,10 +4,13 @@ import {
   isoDateSchema,
   mediaUrlSchema,
   storyColorSchema,
+  tagInfoSchema,
+  tagInputSchema,
   topicSchema,
 } from './common.js';
 import { maxPostImages } from './constants.js';
 import { maxMentions } from './mentions.js';
+import { checkTag, findTags, maxTags } from './tags.js';
 import { userBriefSchema } from './users.js';
 
 /* ---------- posts ---------- */
@@ -35,7 +38,10 @@ export const postSchema = z.object({
   id: idSchema,
   kind: postKindSchema,
   text: z.string(),
+  /** The old fixed topic. Kept for now so old links and old apps keep working; the tags below replace it. */
   topic: topicSchema.nullable(),
+  /** Up to 5 tags, in the order they were written. A tag that staff hid is left out. */
+  tags: z.array(tagInfoSchema),
   audience: audienceSchema,
   group: z.object({ id: idSchema, name: z.string() }).nullable(),
   city: z.string().nullable(),
@@ -54,12 +60,21 @@ export const postSchema = z.object({
 });
 export type Post = z.infer<typeof postSchema>;
 
+/** Every different tag of a new post: the typed ones, then the ones inside the text, then the old topic. */
+function allTagNames(v: { text: string; tags?: string[] | undefined; topic?: string | undefined }): string[] {
+  const typed = (v.tags ?? []).map((t) => checkTag(t)).flatMap((c) => (c.ok ? [c.name] : []));
+  return [...new Set([...typed, ...findTags(v.text), ...(v.topic ? [v.topic] : [])])];
+}
+
 export const createPostBodySchema = z
   .object({
     kind: postKindSchema,
     // Words may be empty only for a normal post that has a photo or a video (see the refine below).
     text: z.string().trim().max(2000),
+    /** The old fixed topic (old apps). It becomes a tag with the same word. */
     topic: topicSchema.optional(),
+    /** Up to 5 tags. Tags written inside the text (#room) count too: the server reads them from the text with the same rule. */
+    tags: z.array(tagInputSchema).max(maxTags).optional(),
     audience: audienceSchema,
     groupId: idSchema.optional(),
     media: z
@@ -76,7 +91,10 @@ export const createPostBodySchema = z
   // Like Facebook: a photo or a video can be posted without words. A question for help always needs words.
   .refine((v) => v.text.length > 0 || (v.kind === 'post' && (v.media?.length ?? 0) > 0), { message: 'Write something, or add a photo or a video', path: ['text'] })
   .refine((v) => v.audience !== 'group' || !!v.groupId, { message: 'groupId is required for group posts', path: ['groupId'] })
-  .refine((v) => v.kind !== 'help' || !!v.topic, { message: 'topic is required for help posts', path: ['topic'] })
+  // All the tags of the post: the typed ones, the ones written in the text, and the old topic.
+  .refine((v) => allTagNames(v).length <= maxTags, { message: 'A post can have up to 5 tags', path: ['tags'] })
+  // A question for help needs at least one tag, so helpers can find it.
+  .refine((v) => v.kind !== 'help' || allTagNames(v).length > 0, { message: 'Add at least one tag, so helpers can find your question', path: ['tags'] })
   // One video, or pictures. Never both, never two videos, never the same file twice.
   .refine((v) => !v.media || v.media.filter((m) => m.type === 'video').length === 0 || v.media.length === 1, {
     message: 'A post can have up to 10 photos or one video, not both',
@@ -89,7 +107,10 @@ export const feedQuerySchema = z.object({
   cursor: z.string().max(64).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   kind: postKindSchema.optional(),
+  /** The old fixed topic. Old links like ?topic=housing keep working: they become the tag with the same word. */
   topic: topicSchema.optional(),
+  /** Only posts with this tag ("#room" or "room"). */
+  tag: tagInputSchema.optional(),
   /** "video" shows only posts that have a video (the Videos chip). */
   media: z.enum(['video']).optional(),
 });
