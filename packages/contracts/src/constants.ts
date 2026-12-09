@@ -30,6 +30,23 @@ export const postSearchWhens = ['any', 'today', 'week', 'month'] as const;
 export const postSearchSorts = ['newest', 'helpful'] as const;
 export const searchTotalCap = 1000;
 
+/* ---------- Profile and CV (Change 6) ---------- */
+/** How well someone speaks a language: the European scale (A1 = first words, C2 = nearly perfect), plus "native". Best first. */
+export const languageLevels = ['native', 'c2', 'c1', 'b2', 'b1', 'a2', 'a1'] as const;
+/** The languages a CV can be written in. Portuguese comes first because the employers are in Portugal. */
+export const cvLangs = ['pt', 'en', 'bn'] as const;
+/** For how many days a private CV link works. The person picks one of these. */
+export const cvLinkDays = [1, 7, 30] as const;
+/** Who may see "Open to work": everybody, only companies that BanglarMokh has checked, or nobody. */
+export const openToWorkAudiences = ['everyone', 'employers', 'nobody'] as const;
+/** Who may see the work card (trade, languages, skills, work history, training): friends (the default) or everybody. */
+export const workVisibilities = ['friends', 'everyone'] as const;
+export const trainingKinds = ['training', 'licence'] as const;
+/** The four free levels of trust. Only a check that really happened gives a tick. */
+export const trustLevels = ['phone', 'id', 'work_ready', 'trusted'] as const;
+/** The most a person can keep (stops long lists and spam). */
+export const profileLimits = { skills: 12, languages: 6, workHistory: 20, trainings: 20, activeCvLinks: 10 } as const;
+
 /** A post can have up to this many photos (or one video). */
 export const maxPostImages = 10;
 /**

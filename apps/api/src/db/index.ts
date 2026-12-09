@@ -15,6 +15,7 @@ import { createFriendsRepo } from './sql/repos/friends.js';
 import { createGroupsRepo } from './sql/repos/groups.js';
 import { createNotificationsRepo } from './sql/repos/notifications.js';
 import { createPostsRepo } from './sql/repos/posts.js';
+import { createProfileRepo } from './sql/repos/profile.js';
 import { createReactionsRepo } from './sql/repos/reactions.js';
 import { createRepliesRepo } from './sql/repos/replies.js';
 import { createReportsRepo } from './sql/repos/reports.js';
@@ -37,6 +38,7 @@ export type { ApplicantRow, ApplicationDetail, JobRow, QuestionRow } from './sql
 export type { BookingRow, ServiceRow } from './sql/repos/services.js';
 export type { CompanyRow } from './sql/repos/companies.js';
 export type { CvRow } from './sql/repos/cv.js';
+export type { CvLinkRow, TrainingRow, WorkRow } from './sql/repos/profile.js';
 export type { ReactionKind } from './sql/repos/reactions.js';
 export { directKey } from './sql/repos/chats.js';
 
@@ -62,6 +64,7 @@ export function createRepos(db: Kysely<DB>) {
     jobs: createJobsRepo(db),
     services: createServicesRepo(db),
     cvs: createCvRepo(db),
+    profile: createProfileRepo(db),
     marketplace: createMarketplaceRepo(db),
   };
 }

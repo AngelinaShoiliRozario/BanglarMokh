@@ -16,6 +16,8 @@ import { healthRoutes } from './modules/health/routes.js';
 import { jobRoutes } from './modules/jobs/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { postRoutes } from './modules/posts/routes.js';
+import { profileRoutes } from './modules/profile/routes.js';
+import { publicRoutes } from './modules/profile/public.js';
 import { reportRoutes } from './modules/reports/routes.js';
 import { searchRoutes } from './modules/search/routes.js';
 import { serviceRoutes } from './modules/services/routes.js';
@@ -99,6 +101,8 @@ export async function buildApp(deps: Deps, opts: { onRoute?: (route: RouteOption
       });
       await v1.register(authRoutes, { prefix: '/auth' });
       await v1.register(userRoutes); // /me, /users/...
+      await v1.register(profileRoutes); // /me/work-history, /me/cv-links, /features
+      await v1.register(publicRoutes, { prefix: '/public' }); // no login: a private CV link and the QR page
       await v1.register(postRoutes); // /feed, /posts/..., /replies/...
       await v1.register(tagRoutes, { prefix: '/tags' });
       await v1.register(searchRoutes, { prefix: '/search' });

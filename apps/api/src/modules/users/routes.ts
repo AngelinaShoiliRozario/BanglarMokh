@@ -21,6 +21,7 @@ import { limit } from '../../plugins/security.js';
 import { likeSafe, normalizeName } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 import { createPostsService } from '../posts/service.js';
+import { assertCleanText, assertNotImpersonating } from '../marketplace/guards.js';
 import { assertOwnedMedia, blockUser, brief } from '../shared.js';
 import { buildMe, buildProfile } from './mappers.js';
 
@@ -30,6 +31,18 @@ const SERVICE_NOTICES = ['service_booking', 'booking_update'] as const;
 
 /** Names that could make someone look like staff are not allowed (scam protection). */
 const RESERVED = /(banglarmokh|moderator|admin(istrator)?|support|official|verified)/i;
+
+/** Keeps the first of each repeated item. "Cooking" and "cooking" are one skill. */
+function uniqueBy<T>(items: T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const k = key(item);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+const uniqueText = (items: string[]): string[] => uniqueBy(items, (s) => s.toLowerCase());
 
 export const userRoutes: FastifyPluginAsyncZod = async (app) => {
   const deps = app.deps;
@@ -47,6 +60,9 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch('/me', { schema: { body: updateMeBodySchema, response: { 200: meSchema } } }, async (req) => {
     const b = req.body;
     if (b.name !== undefined && RESERVED.test(b.name)) throw unprocessable('reserved_name', 'Please choose another name');
+    // The work card is read by employers: no bank, card or passport numbers, and no words that pretend to be a trust badge.
+    assertCleanText(b.trade, b.bio, ...(b.skills ?? []), ...(b.languages ?? []).map((l) => l.name));
+    assertNotImpersonating(b.trade, ...(b.skills ?? []), ...(b.languages ?? []).map((l) => l.name));
     await assertOwnedMedia(deps, req.userId, [
       { url: b.avatarUrl, as: 'image' },
       { url: b.coverUrl, as: 'image' },
@@ -63,6 +79,15 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
     if (b.coverUrl !== undefined) patch.coverUrl = b.coverUrl;
     if (b.uiLang !== undefined) patch.uiLang = b.uiLang;
     if (b.mentionAlerts !== undefined) patch.mentionAlerts = b.mentionAlerts;
+    if (b.trade !== undefined) patch.trade = b.trade || null;
+    if (b.skills !== undefined) patch.skills = JSON.stringify(uniqueText(b.skills));
+    if (b.languages !== undefined) patch.languages = JSON.stringify(uniqueBy(b.languages, (l) => l.name.toLowerCase()));
+    if (b.openToWork !== undefined) {
+      patch.openToWork = b.openToWork.on ? 1 : 0;
+      patch.openFrom = b.openToWork.on ? b.openToWork.from : null;
+      patch.openAudience = b.openToWork.audience;
+    }
+    if (b.workVisibility !== undefined) patch.workVisibility = b.workVisibility;
     await db.users.update(req.userId, patch, nowIso());
     return buildMe(db, (await db.users.byId(req.userId))!);
   });
@@ -73,6 +98,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
     const files = await db.uploads.urlsOf(req.userId);
     await db.transaction(async (tx) => {
       await tx.marketplace.eraseUser(req.userId); // CV, company, jobs, services, bookings, applications
+      await tx.profile.eraseUser(req.userId); // work history, training, CV links, QR code
       await tx.mentions.eraseUser(req.userId); // mentions OF this person and mentions written BY this person
       await tx.users.eraseContent(req.userId, now);
       await tx.users.anonymize(req.userId, now);

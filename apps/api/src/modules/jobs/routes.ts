@@ -14,7 +14,6 @@ import {
   pageOf,
   questionParamsSchema,
   updateJobBodySchema,
-  type CvSnapshot,
 } from '@banglarmokh/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -30,6 +29,7 @@ import { createChatsService } from '../chats/service.js';
 import { assertCleanText, assertNotImpersonating, requireCompany } from '../marketplace/guards.js';
 import { toJob, toQuestion } from '../marketplace/mappers.js';
 import { notify } from '../notifications/service.js';
+import { applicationCv } from '../profile/service.js';
 
 export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
   const deps = app.deps;
@@ -132,12 +132,11 @@ export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
       if (job.ownerId === req.userId) throw unprocessable('own_job', 'You cannot apply to your own job');
       if (job.status !== 'active') throw unprocessable('job_closed', 'This job is closed');
       assertCleanText(req.body.note);
-      const cv = await db.cvs.byUser(req.userId);
-      if (!cv) throw unprocessable('cv_required', 'Complete your CV first');
+      const snapshot = await applicationCv(db, req.userId);
+      if (!snapshot) throw unprocessable('cv_required', 'Complete your profile first (your trade and skills)');
       if (job.applicationStatus !== null) throw conflict('already_applied', 'You already applied to this job');
 
       // The employer gets a COPY of the CV as it is now. Later edits do not change what they already received.
-      const snapshot: CvSnapshot = { fullName: cv.fullName, phone: cv.phone, legalStatus: cv.legalStatus, city: cv.city, skills: cv.skills };
       const now = nowIso();
       try {
         await db.transaction(async (tx) => {

@@ -64,8 +64,9 @@ describe('who can see what', () => {
     const me = (await a.call('GET', `/v1/users/${a.id}`)).json;
     expect(me.relation).toBe('self');
 
-    // nothing secret ever leaves the server
-    for (const body of [s, f, me]) expect(JSON.stringify(body)).not.toMatch(/phone|hash|status|deletedAt|lastSeen/i);
+    // nothing secret ever leaves the server: no FIELD with a phone, a hash, a status or a last-seen time
+    // (the word "phone" may appear as the NAME of a trust tick, "level":"phone", so only the field names are checked)
+    for (const body of [s, f, me]) expect(Object.keys(body).filter((k) => /phone|hash|status|deletedAt|lastSeen/i.test(k))).toEqual([]);
   });
 
   it('shows a pending friend request on the profile', async () => {

@@ -36,6 +36,14 @@ const envSchema = z.object({
   TAG_BLOCKLIST: z.string().default(''),
   /** Photos and videos that nobody attached to anything are removed after this many hours (0 = never). */
   UPLOAD_CLEANUP_HOURS: z.coerce.number().int().min(0).max(720).default(24),
+  /**
+   * Switches for the risky parts of the profile work. They stay OFF until the people and papers around them are ready
+   * (a lawyer's review, trained checkers, a key kept apart from the database). See docs/SECURITY.md.
+   */
+  FEATURE_VERIFICATION: bool('false'),
+  FEATURE_PRIVATE_DOCUMENTS: bool('false'),
+  FEATURE_COMPANY_CHECKS: bool('false'),
+  FEATURE_REFERENCES: bool('false'),
   DEV_OTP_ECHO: bool('false'),
   RATE_LIMIT: bool('true'),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
@@ -44,6 +52,14 @@ const envSchema = z.object({
   REPORT_MIN_ACCOUNT_AGE_HOURS: z.coerce.number().int().min(0).max(720).default(24),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
+
+/** Which parts of the app are switched on. The web app asks for this once (GET /v1/features). */
+export interface FeatureFlags {
+  verification: boolean;
+  privateDocuments: boolean;
+  companyChecks: boolean;
+  references: boolean;
+}
 
 export interface Config {
   env: 'development' | 'test' | 'production';
@@ -61,6 +77,7 @@ export interface Config {
   tagBlocklist: string[];
   /** Unused uploads are removed after this many hours (0 = never). */
   uploadCleanupHours: number;
+  features: FeatureFlags;
   ffmpegPath: string;
   ffprobePath: string;
   twilio: { accountSid: string; authToken: string; from?: string; messagingServiceSid?: string } | null;
@@ -143,6 +160,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     smsDailyLimit: e.SMS_DAILY_LIMIT,
     tagBlocklist: e.TAG_BLOCKLIST.split(',').map((w) => normalizeTag(w)).filter(Boolean),
     uploadCleanupHours: e.UPLOAD_CLEANUP_HOURS,
+    features: {
+      verification: e.FEATURE_VERIFICATION,
+      privateDocuments: e.FEATURE_PRIVATE_DOCUMENTS,
+      companyChecks: e.FEATURE_COMPANY_CHECKS,
+      references: e.FEATURE_REFERENCES,
+    },
     ffmpegPath: e.FFMPEG_PATH,
     ffprobePath: e.FFPROBE_PATH,
     twilio,

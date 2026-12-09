@@ -10,7 +10,7 @@ afterAll(async () => {
 });
 
 /** Routes that are allowed to work without a login. Everything else must say "401". */
-const PUBLIC = new Set(['POST /v1/auth/otp/request', 'POST /v1/auth/otp/verify', 'POST /v1/auth/refresh', 'POST /v1/auth/logout', 'GET /healthz', 'GET /readyz']);
+const PUBLIC = new Set(['POST /v1/auth/otp/request', 'POST /v1/auth/otp/verify', 'POST /v1/auth/refresh', 'POST /v1/auth/logout', 'GET /healthz', 'GET /readyz', 'GET /v1/public/cv/:token', 'GET /v1/public/trust/:code']);
 
 describe('every private route asks for a login', () => {
   it('returns 401 without a token, for every route in the app', async () => {

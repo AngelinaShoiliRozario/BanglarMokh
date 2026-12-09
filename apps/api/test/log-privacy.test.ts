@@ -17,4 +17,14 @@ describe('the request log', () => {
   it('leaves a path with no query as it is', () => {
     expect(requestForLog({ method: 'POST', url: '/v1/posts', ip: '::1' }).url).toBe('/v1/posts');
   });
+
+  it('hides the secret of a private CV link and of a QR page, so a log cannot open anybody\'s CV', () => {
+    const secret = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
+    const cv = requestForLog({ method: 'GET', url: `/v1/public/cv/${secret}`, ip: '::1' });
+    expect(cv.url).toBe('/v1/public/cv/[secret]');
+    expect(requestForLog({ method: 'GET', url: `/v1/public/trust/${secret}?x=1`, ip: '::1' }).url).toBe('/v1/public/trust/[secret]');
+    expect(JSON.stringify(cv)).not.toContain(secret);
+    // Other paths are not touched.
+    expect(requestForLog({ method: 'GET', url: '/v1/me/cv-links', ip: '::1' }).url).toBe('/v1/me/cv-links');
+  });
 });

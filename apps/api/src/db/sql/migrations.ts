@@ -639,6 +639,90 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     },
   };
 
+  const m008: Migration = {
+    async up(db: Kysely<any>) {
+      const s = db.schema;
+      // The work card. Every column is new and has a default, so old rows stay valid.
+      await s.alterTable('users').addColumn('trade', 'text').execute();
+      await s.alterTable('users').addColumn('skills', 'text', (c) => c.notNull().defaultTo('[]')).execute();
+      await s.alterTable('users').addColumn('languages', 'text', (c) => c.notNull().defaultTo('[]')).execute();
+      await s.alterTable('users').addColumn('open_to_work', 'integer', (c) => c.notNull().defaultTo(0).check(sql`open_to_work in (0,1)`)).execute();
+      await s.alterTable('users').addColumn('open_from', 'text').execute();
+      await s
+        .alterTable('users')
+        .addColumn('open_audience', 'text', (c) => c.notNull().defaultTo('employers').check(sql`open_audience in ('everyone','employers','nobody')`))
+        .execute();
+      await s
+        .alterTable('users')
+        .addColumn('work_visibility', 'text', (c) => c.notNull().defaultTo('friends').check(sql`work_visibility in ('friends','everyone')`))
+        .execute();
+
+      await s
+        .createTable('work_history')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('title', 'text', (c) => c.notNull())
+        .addColumn('employer', 'text', (c) => c.notNull())
+        .addColumn('city', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('start_month', 'text', (c) => c.notNull())
+        .addColumn('end_month', 'text')
+        .addColumn('confirmed_at', TS)
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .execute();
+      await s.createIndex('idx_work_history_user').on('work_history').column('user_id').execute();
+
+      await s
+        .createTable('trainings')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('kind', 'text', (c) => c.notNull().check(sql`kind in ('training','licence')`))
+        .addColumn('title', 'text', (c) => c.notNull())
+        .addColumn('issuer', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('year', 'integer')
+        .addColumn('valid_until', 'text')
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .execute();
+      await s.createIndex('idx_trainings_user').on('trainings').column('user_id').execute();
+
+      await s
+        .createTable('cv_links')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('token_hash', 'text', (c) => c.notNull().unique())
+        .addColumn('lang', 'text', (c) => c.notNull().check(sql`lang in ('pt','en','bn')`))
+        .addColumn('show_photo', 'integer', (c) => c.notNull().defaultTo(0).check(sql`show_photo in (0,1)`))
+        .addColumn('show_tick', 'integer', (c) => c.notNull().defaultTo(1).check(sql`show_tick in (0,1)`))
+        .addColumn('phone', 'text')
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('expires_at', TS, (c) => c.notNull())
+        .addColumn('opens', 'integer', (c) => c.notNull().defaultTo(0))
+        .addColumn('stopped_at', TS)
+        .execute();
+      await s.createIndex('idx_cv_links_user').on('cv_links').column('user_id').execute();
+
+      await s
+        .createTable('trust_pages')
+        .addColumn('user_id', ID, (c) => c.primaryKey().references('users.id').onDelete('cascade'))
+        .addColumn('code', 'text', (c) => c.notNull().unique())
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .execute();
+    },
+    async down(db: Kysely<any>) {
+      await db.schema.dropTable('trust_pages').execute();
+      await db.schema.dropIndex('idx_cv_links_user').execute();
+      await db.schema.dropTable('cv_links').execute();
+      await db.schema.dropIndex('idx_trainings_user').execute();
+      await db.schema.dropTable('trainings').execute();
+      await db.schema.dropIndex('idx_work_history_user').execute();
+      await db.schema.dropTable('work_history').execute();
+      for (const c of ['work_visibility', 'open_audience', 'open_from', 'open_to_work', 'languages', 'skills', 'trade']) {
+        await db.schema.alterTable('users').dropColumn(c).execute();
+      }
+    },
+  };
+
   return {
     async getMigrations() {
       return {
@@ -649,6 +733,7 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         '005_video_size': m005,
         '006_mentions': m006,
         '007_tags_and_search': m007,
+        '008_profile_and_cv': m008,
       };
     },
   };

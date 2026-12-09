@@ -19,6 +19,7 @@ export const FILE_REFERENCES: ReadonlyArray<{ table: string; column: string }> =
 export const NOT_FILE_REFERENCES: ReadonlyArray<{ table: string; column: string }> = [
   { table: 'uploads', column: 'url' }, // the record of the file itself
   { table: 'stories', column: 'link_url' }, // a web link on a story, not a file of ours
+  { table: 'cv_links', column: 'show_photo' }, // a yes/no switch (the CV shows the profile photo), not a file
 ];
 
 /** "Nothing points to the file of this upload row." The table and column names come from the fixed list above, never from input. */

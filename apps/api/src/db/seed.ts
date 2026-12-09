@@ -26,6 +26,57 @@ interface Person {
   call?: Call;
 }
 
+/**
+ * The work card of some demo people (trade, skills, languages, jobs and training). Shafiq opens his card to everybody and is open
+ * to work, so a stranger can see one; the others keep it for friends (the default), so the privacy rule can be seen too.
+ */
+const WORK: Record<
+  string,
+  {
+    trade: string;
+    skills: string[];
+    languages: Array<{ name: string; level: string }>;
+    visibility?: 'everyone';
+    openToWork?: { on: boolean; from: string | null; audience: 'everyone' | 'employers' | 'nobody' };
+    jobs: Array<{ title: string; employer: string; city: string; startMonth: string; endMonth: string | null }>;
+    training: Array<{ kind: 'training' | 'licence'; title: string; issuer?: string; year?: number | null; validUntil?: string | null }>;
+  }
+> = {
+  rafi: {
+    trade: 'Community helper',
+    skills: ['Translation', 'Paperwork help', 'Driving'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'Portuguese', level: 'b1' }, { name: 'English', level: 'b2' }],
+    jobs: [{ title: 'Warehouse assistant', employer: 'Logistica Sul', city: 'Lisbon', startMonth: '2024-03', endMonth: null }],
+    training: [{ kind: 'licence', title: 'Driving licence B', validUntil: '2031-05-01' }],
+  },
+  tanvir: {
+    trade: 'Kitchen helper',
+    skills: ['Cooking', 'Cleaning', 'Food safety'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'Portuguese', level: 'a2' }],
+    jobs: [{ title: 'Kitchen helper', employer: 'Cantina Alfama', city: 'Lisbon', startMonth: '2023-09', endMonth: null }],
+    training: [{ kind: 'training', title: 'HACCP food safety', issuer: 'ACT Lisboa', year: 2025 }],
+  },
+  shafiq: {
+    trade: 'Farm worker',
+    skills: ['Fruit picking', 'Tractor driving', 'Irrigation'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'Portuguese', level: 'a1' }],
+    visibility: 'everyone',
+    openToWork: { on: true, from: '2027-01-10', audience: 'everyone' },
+    jobs: [
+      { title: 'Farm worker', employer: 'Herdade do Sol', city: 'Odemira', startMonth: '2023-04', endMonth: '2026-11' },
+      { title: 'Fruit picker', employer: 'Quinta Verde', city: 'Alentejo', startMonth: '2022-06', endMonth: '2023-03' },
+    ],
+    training: [{ kind: 'training', title: 'Safe use of pesticides', issuer: 'DGAV', year: 2024 }],
+  },
+  sumaiya: {
+    trade: 'Bangla teacher',
+    skills: ['Teaching children', 'Reading and writing'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'English', level: 'c1' }, { name: 'Portuguese', level: 'b1' }],
+    jobs: [],
+    training: [],
+  },
+};
+
 const PEOPLE: Person[] = [
   { key: 'rafi', name: 'Rafi Ahmed', nameBn: 'রাফি আহমেদ', city: 'Lisbon', district: 'Sylhet', country: 'PT', number: '912000001', bio: 'From Sylhet. I live in Lisbon and like to help new arrivals.', speaks: 'Bangla, Portuguese, English' },
   { key: 'tanvir', name: 'Tanvir Hasan', city: 'Lisbon', district: 'Dhaka', country: 'PT', number: '912000002', bio: 'Kitchen worker. Happy to share tips about work rights.' },
@@ -89,7 +140,21 @@ async function main(): Promise<void> {
     p.id = data.user.id;
     p.token = data.accessToken;
     p.call = caller(data.accessToken);
-    if (data.isNewUser) await p.call('PATCH', '/v1/me', { name: p.name, nameBn: p.nameBn, city: p.city, district: p.district, bio: p.bio, speaks: p.speaks });
+    if (data.isNewUser) {
+      await p.call('PATCH', '/v1/me', { name: p.name, nameBn: p.nameBn, city: p.city, district: p.district, bio: p.bio, speaks: p.speaks });
+      const w = WORK[p.key];
+      if (w) {
+        await p.call('PATCH', '/v1/me', {
+          trade: w.trade,
+          skills: w.skills,
+          languages: w.languages,
+          ...(w.visibility ? { workVisibility: w.visibility } : {}),
+          ...(w.openToWork ? { openToWork: w.openToWork } : {}),
+        });
+        for (const job of w.jobs) await p.call('POST', '/v1/me/work-history', job);
+        for (const item of w.training) await p.call('POST', '/v1/me/trainings', item);
+      }
+    }
   }
   for (const p of PEOPLE) await signIn(p);
   const P = Object.fromEntries(PEOPLE.map((p) => [p.key, p])) as Record<string, Required<Person>>;
