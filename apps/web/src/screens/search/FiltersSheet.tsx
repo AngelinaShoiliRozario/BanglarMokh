@@ -137,10 +137,11 @@ function FiltersForm({ tab, q, value, onApply }: Omit<FiltersSheetProps, 'open' 
               options={[{ id: '', label: t('search.filters.anyCategory') }, ...jobCategories.map((c) => ({ id: c as string, label: t(`jobs.categories.${c}`) }))]}
             />
           </Group>
-          <div className="flex items-center justify-between gap-3">
+          {/* The whole row is the tap area (44 px high): the switch alone is only 32 px. A tap on the words flips the switch. */}
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
             <span className="text-[15px] font-bold text-ink">{t('search.filters.housing')}</span>
             <Switch label={t('search.filters.housing')} checked={draft.housing} onChange={(v) => set('housing', v)} />
-          </div>
+          </label>
           <Group label={t('search.filters.pay')}>
             <FilterPills<string>
               label={t('search.filters.pay')}

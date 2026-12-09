@@ -73,8 +73,6 @@ export const search = {
     },
   },
   tag: {
-    posts_one: '{{count}} post',
-    posts_other: '{{count}} posts',
     report: 'Report this tag',
     write: 'Write a post with #{{label}}',
     hiddenTitle: 'This tag is hidden',

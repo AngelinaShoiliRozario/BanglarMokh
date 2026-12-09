@@ -76,8 +76,6 @@ export const search: Widen<typeof en> = {
     },
   },
   tag: {
-    posts_one: '{{count}}টি পোস্ট',
-    posts_other: '{{count}}টি পোস্ট',
     report: 'এই ট্যাগ রিপোর্ট করুন',
     write: '#{{label}} দিয়ে পোস্ট লিখুন',
     hiddenTitle: 'এই ট্যাগটি লুকানো আছে',

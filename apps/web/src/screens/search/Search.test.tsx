@@ -657,6 +657,19 @@ describe('Search: filters', () => {
     await waitFor(() => expect(lastCall(searchApi.jobs)?.[1]).toMatchObject({ category: 'agriculture', housing: true, payMin: 1000 }));
   });
 
+  it('Jobs: a tap on the words "Housing included" flips the switch too (the whole row is the tap area)', async () => {
+    const user = userEvent.setup();
+    await open('/search?q=work&tab=jobs');
+    await user.click(await screen.findByRole('button', { name: 'Filters' }));
+    const sheet = screen.getByRole('dialog', { name: 'Filters' });
+    const housing = within(sheet).getByRole('switch', { name: 'Housing included' });
+    expect(housing).toHaveAttribute('aria-checked', 'false');
+    await user.click(within(sheet).getByText('Housing included'));
+    expect(housing).toHaveAttribute('aria-checked', 'true');
+    await user.click(housing);
+    expect(housing).toHaveAttribute('aria-checked', 'false');
+  });
+
   it('Jobs: "nothing found with these filters" tells the person to remove a filter', async () => {
     await open('/search?q=work&tab=jobs&housing=1');
     expect(await screen.findByText('Nothing found with these filters. Try removing a filter.')).toBeInTheDocument();
@@ -753,6 +766,33 @@ describe('Search: the page of a tag', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Nobody has used #newword yet' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Write a post with #newword' })).toHaveAttribute('href', paths.newPost({ tag: 'newword' }));
     expect(screen.queryByRole('link', { name: 'Report this tag' })).not.toBeInTheDocument();
+  });
+
+  it('a tag that lives only in posts this person may see (friends or group) still shows those posts, under a plain header with no Report button', async () => {
+    // The server does not show such a tag to everybody (that would tell a stranger that somebody wrote it), but it does return the posts.
+    vi.mocked(searchApi.posts).mockResolvedValue(postsResult([post(1)], { tag: null }));
+    await open(`/search?q=${encodeURIComponent('#Quokka')}`);
+    expect(await screen.findByRole('heading', { level: 2, name: '#Quokka' })).toBeInTheDocument();
+    expect(screen.getByText('1 post')).toBeInTheDocument();
+    expect(screen.getByText('Post number 1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Write a post with #Quokka' })).toHaveAttribute('href', paths.newPost({ tag: 'Quokka' }));
+    expect(screen.queryByRole('link', { name: 'Report this tag' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Nobody has used/ })).not.toBeInTheDocument();
+  });
+
+  it('with a filter on, the number is in the list line only (one number on the page, not two)', async () => {
+    asTag();
+    await open(`/search?q=${encodeURIComponent('#room')}&type=photos`);
+    expect(await screen.findByRole('heading', { level: 2, name: '#Room' })).toBeInTheDocument();
+    expect(await screen.findByText('2 posts')).toBeInTheDocument();
+    expect(screen.getAllByText('2 posts')).toHaveLength(1);
+  });
+
+  it('a tag nobody used, with a filter on and nothing found, asks to remove the filter (it does not claim "nobody used it")', async () => {
+    vi.mocked(searchApi.posts).mockResolvedValue(postsResult([], { tag: null }));
+    await open(`/search?q=${encodeURIComponent('#newword')}&type=videos`);
+    expect(await screen.findByText('Nothing found with these filters. Try removing a filter.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Nobody has used/ })).not.toBeInTheDocument();
   });
 
   it('a tag with no visible posts for these filters says so, and still shows the tag', async () => {

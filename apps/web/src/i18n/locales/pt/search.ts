@@ -76,8 +76,6 @@ export const search: Widen<typeof en> = {
     },
   },
   tag: {
-    posts_one: '{{count}} publicação',
-    posts_other: '{{count}} publicações',
     report: 'Denunciar esta etiqueta',
     write: 'Escrever uma publicação com #{{label}}',
     hiddenTitle: 'Esta etiqueta está escondida',

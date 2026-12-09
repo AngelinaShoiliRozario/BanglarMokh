@@ -36,6 +36,7 @@ DATABASE_URL=postgres://banglarmokh:password@localhost:5432/banglarmokh   # late
 | `npm run db:copy` of the demo database (SQLite to PostgreSQL), then login as the same person | pass: not a new user, friends, chats and stories are all there |
 | Posts with up to 10 photos and replies to replies (migration `004_media_and_branching`): every API test on PostgreSQL 16.15 (including the SQLite to PostgreSQL copy test), then `db:migrate` and `seed` on an empty database | pass: 212 tests; demo posts with 1, 2, 3, 4, 5 and 8 photos and replies down to level 2 |
 | @mentions (migration `006_mentions`: the table `reply_mentions` and the column `users.mention_alerts`): every API test on PostgreSQL 16, and the same tests on SQLite | pass: 268 tests on PostgreSQL, 267 on SQLite (plus 1 PostgreSQL-only check); `migration-mentions.test.ts` starts from a database that has only the old tables, runs the migration, and runs it back |
+| Tags and search (migration `007_tags_and_search`: the tables `tags` and `post_tags`, the columns `posts.search_text` and `jobs.pay_month`; the old `topic` of a post becomes a tag) | `migration-tags.test.ts` starts from a database that has only the old tables and a post with a topic, runs the migration, checks the new tag and the search text, and runs it back. The same API tests run on SQLite and on PostgreSQL 16 |
 
 To repeat the PostgreSQL test yourself:
 

@@ -9,6 +9,7 @@ import { FilterPills } from '@/components/ui/Chip';
 import { BackButton } from '@/components/ui/IconButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { EmptyState } from '@/components/ui/States';
+import { cn } from '@/lib/cn';
 import { cityLabel } from '@/lib/format';
 import { rememberSearch } from '@/lib/recent-searches';
 import { useDebounced } from '@/lib/use-debounced';
@@ -137,6 +138,7 @@ export function Search() {
       {searchable && isFilterTab(tab) && (
         <FilterBar
           tab={tab}
+          spaced={tagMode}
           active={active}
           onOpen={() => setSheet(true)}
           onClear={(key: FilterKey) => setParams((p) => patchParams(p, clearOne(key)), { replace: true })}
@@ -188,10 +190,23 @@ export function Search() {
 }
 
 /** The row under the tabs: the Filters button, and one removable chip for every filter that is on. */
-function FilterBar({ tab, active, onOpen, onClear }: { tab: FilterTab; active: readonly ActiveFilter[]; onOpen: () => void; onClear: (key: FilterKey) => void }) {
+function FilterBar({
+  tab,
+  active,
+  spaced,
+  onOpen,
+  onClear,
+}: {
+  tab: FilterTab;
+  active: readonly ActiveFilter[];
+  /** There is no row of tabs above (a tag page): leave a little room under the search box. */
+  spaced: boolean;
+  onOpen: () => void;
+  onClear: (key: FilterKey) => void;
+}) {
   const { t } = useTranslation();
   return (
-    <div role="group" aria-label={t('search.filters.activeLabel')} className="no-scrollbar flex flex-none gap-2 overflow-x-auto bg-white px-3 pb-2.5">
+    <div role="group" aria-label={t('search.filters.activeLabel')} className={cn('no-scrollbar flex flex-none gap-2 overflow-x-auto bg-white px-3 pb-2.5', spaced && 'pt-2')}>
       <button
         type="button"
         aria-haspopup="dialog"

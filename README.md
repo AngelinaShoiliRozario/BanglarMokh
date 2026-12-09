@@ -17,7 +17,9 @@ A mobile-first social app for the **Bangla community in Portugal**. People ask q
 | Shared types and rules | `packages/contracts` | zod |
 | Database | `apps/api/src/db` | SQLite now, PostgreSQL later ([docs/DATABASE.md](docs/DATABASE.md)) |
 
-**Screens:** welcome, login with phone and code, profile setup, feed, help questions with answers, post (with up to 10 photos or one video, and a **preview** before posting; a video fills a tall box, plays by itself without sound when you can see most of it — on Wi-Fi by default, never in Data saver — one at a time, with one sound button and a thin progress line; **Settings → Videos** lets each person choose Wi-Fi only, Always or Never) and reply (**comments can have replies**, the **Comment** button opens only the comments, and typing **@** lists the people who can see the post so you can tag one; **Settings → Mentions** says who may alert you), **share a post** (copy the link, the phone's share menu, or send it in a chat), chats and group chats, group info, friends and requests, groups, profile and edit profile, notifications, settings, stories (create and view), a short **Safety** page about scams, report, and the call screens (incoming, voice, video, group).
+**Screens:** welcome, login with phone and code, profile setup, feed, help questions with answers, **search** (one page for posts, people, groups, jobs and services, and the page of a **#tag**), post (with up to 10 photos or one video, and a **preview** before posting; a video fills a tall box, plays by itself without sound when you can see most of it — on Wi-Fi by default, never in Data saver — one at a time, with one sound button and a thin progress line; **Settings → Videos** lets each person choose Wi-Fi only, Always or Never) and reply (**comments can have replies**, the **Comment** button opens only the comments, and typing **@** lists the people who can see the post so you can tag one; **Settings → Mentions** says who may alert you), **share a post** (copy the link, the phone's share menu, or send it in a chat), chats and group chats, group info, friends and requests, groups, profile and edit profile, notifications, settings, stories (create and view), a short **Safety** page about scams, report, and the call screens (incoming, voice, video, group).
+
+**Tags and search:** a post has up to 5 **tags** (#room, #nif, #aima, #job ...), in Bangla, English or Portuguese. A help question needs at least one, so helpers can find it. Photos are shrunk on the phone and sent as soon as they are picked, so posting is fast, and a warning says not to show passports, residence cards, tax or bank papers in a photo. **Search** has tabs (Top, Posts, People, Groups, Jobs, Services) and a Filters sheet that says "Show 42 posts" before anything changes. Everything is kept in the address, so Back, a reload and a shared link show the same result. **#room** opens the page of that tag, with a Report button. The start of the page shows tags that different people used lately. **Recent searches stay on the phone only** and are cleared at log out. Search only shows what the person may see (never a private group, never a friends-only post of a stranger), one letter never searches, and the server never writes search words in its log.
 
 **Jobs and services:** a job list with search, filters, details, apply with your CV, public questions and answers, and a message to the employer. An **employer portal** to create a company, post jobs, answer questions and manage applicants (new, seen, interview, hired, not selected). A service list (electrician, cleaner, driver ...), booking a day and a time, **My bookings** and **My services** with accept, decline, finish, cancel and a star rating. A **one-click Portuguese CV** (live preview, save, print as PDF) on the profile. Payments (verified badge, Pro, boost a job) are only a **"coming soon" screen** for now. How scams are kept out is in [docs/SECURITY.md](docs/SECURITY.md#4-jobs-services-and-bookings-the-marketplace).
 
@@ -49,6 +51,7 @@ Open <http://localhost:5173>. Log in with the demo number **912 000 001** (Portu
 | `npm run db:migrate` | creates or updates the database tables |
 | `npm run seed` | demo data (refuses to run in production) |
 | `npm run db:copy -- --from sqlite:... --to postgres://...` | one-time copy of the data when you switch to PostgreSQL |
+| `npm run staff:cleanup-uploads -w @banglarmokh/api -- [--dry-run] [--hours=N]` | **staff only:** removes photos and videos that were uploaded but never used in anything (the server also does it by itself every hour). `--dry-run` only counts |
 | `npm run staff:verify-company -w @banglarmokh/api -- <company-id> [--remove]` | **staff only:** gives a company the green Verified check, or takes it away (there is no web route for this on purpose) |
 
 **Tests:** 995 automatic tests (728 for the web app, 267 for the API), plus 1 API check that runs only on PostgreSQL. The web tests cover link safety, file checks, the API client (token refresh), route guards, login, stories, calls, translations, and the jobs, services, bookings, employer portal, CV, share and report screens, and the post card, photo grid, comments with replies, create-post with preview, the pop-up sheets, the one bottom bar, the home header that folds away while you scroll, the Community screen and its old addresses, the story row, the home feed and the Safety page, the video box, auto-play rules, the thin progress line and the video player, and the tight comment rows, the grey loading shapes, the @name picker (typing, keys, how places move while you edit) and the **Alerts when someone mentions me** setting. The API tests cover login, posts, chats, friends, groups, stories, reports, uploads, @mentions, jobs, services, bookings and the security rules around them.
@@ -65,12 +68,12 @@ TEST_DATABASE_URL=postgres://user:password@localhost:5432/postgres npm test -w @
 ```
 apps/api/src
   modules/      one folder per feature (auth, users, posts, chats, friends, groups, stories, uploads, reports, notifications,
-                jobs, companies, services, bookings, cv). `marketplace/` holds what jobs and services share (scam checks, safe answers)
+                jobs, companies, services, bookings, cv, tags, search). `marketplace/` holds what jobs and services share (scam checks, safe answers)
   db/sql/       the ONLY place that knows which database is used (connection.ts, migrations.ts, repos/)
   providers/    things you can swap: sms.ts (login codes), storage.ts (uploaded files)
   plugins/      security headers, CORS, rate limits, login check
 apps/web/src
-  screens/      one folder per area (auth, feed, community, safety, chats, friends, groups, profile, stories, calls, jobs, services, bookings, company ...). `community/` is the screen that holds `friends/` and `groups/` as its two sides
+  screens/      one folder per area (auth, feed, search, community, safety, chats, friends, groups, profile, stories, calls, jobs, services, bookings, company ...). `community/` is the screen that holds `friends/` and `groups/` as its two sides
   components/   buttons, sheets, layout (the thin home header, and the one five-button bottom bar), market/ (parts for jobs and services), post/ (post card, photo grid, preview, share sheet), comments/ (the comment list and the comments panel), the logo
   lib/          API client, session, links, upload checks, formatting
   i18n/         texts in English, Bangla and Portuguese
@@ -93,6 +96,8 @@ The full list with comments is in `apps/api/.env.example`. The important ones:
 | `SMS_PROVIDER` | `console` (development: prints the code) or `twilio` (sends a real SMS). **Production needs `twilio`**: the API refuses to start with `console`, because nobody could log in |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | the Twilio account and the sender (a phone number, a sender name, or `TWILIO_MESSAGING_SERVICE_SID` instead). Only Portugal and Bangladesh numbers are served |
 | `SMS_DAILY_LIMIT` | the most login codes the whole app sends in 24 hours (default 500). The log warns at 80% and shows an error at 100%, and then no more codes are sent until the number drops |
+| `TAG_BLOCKLIST` | more words that can never be a tag (comma-separated), on top of the built-in list |
+| `UPLOAD_CLEANUP_HOURS` | photos and videos that nobody used are removed after this many hours (default 24, `0` = never) |
 | `DEV_OTP_ECHO` | development only: shows the login code on screen. The API refuses to start in production with this on |
 
 Make a secret: `openssl rand -base64 48`
@@ -133,12 +138,15 @@ These are real gaps, not details. Please do them before you invite people.
 
 11. **Videos need ffmpeg.** Install `ffmpeg` (it includes `ffprobe`) on the API server. After you update, run `npm run staff:backfill-videos -w @banglarmokh/api -- --dry-run`, then without `--dry-run`: it measures the old videos and removes their hidden data. **Back up `UPLOAD_DIR` first**, because cleaned files replace the old ones (same name, same link).
 
+12. **Tags and search.** Read the tag reports yourself at the start: a tag with 3 reports from trusted accounts hides itself, but staff should look at what people report. Add words to `TAG_BLOCKLIST` when you see new scam words (fake visas, fake papers). Check that the hourly clean-up of unused photos runs (`npm run staff:cleanup-uploads -- --dry-run` shows what it would remove).
+
 ## Known limits
 
 - **Calls are a preview.** The call screens look like the design, but there is no real call: the app never asks for the camera or the microphone and sends nothing. Every call screen says so. A real call needs WebRTC and a signalling server.
 - Chat uses short polling (every 4 seconds), not websockets. There is no typing indicator.
-- Uploaded files are public by their long, unguessable address. Unused uploads are never cleaned up. Videos are measured and copied clean with ffmpeg (hidden data removed, no re-encoding), so a server needs `ffmpeg` and `ffprobe`. A video is not made smaller, so the 40 MB limit stays.
+- Uploaded files are public by their long, unguessable address (so a photo in a friends-only or group post can be opened by anyone who has its link; signed links are a later step). Photos and videos that nobody used are removed after `UPLOAD_CLEANUP_HOURS` (24 hours by default). Videos are measured and copied clean with ffmpeg (hidden data removed, no re-encoding), so a server needs `ffmpeg` and `ffprobe`. A video is not made smaller, so the 40 MB limit stays.
 - Notification types for story links and calls exist in the screens but the API never creates them yet.
+- **Search** uses a simple word match (`LIKE`), which is fine while the app is small. When there are many thousands of posts, move it to PostgreSQL full-text search or a search service. Comments are not paged yet (the server stops at 300 per post). An old `topic` column stays in the database for old app versions; it will be dropped in a later clean-up.
 - Friend lists show at most 300 people. There is no mutual-friends count.
 - **Jobs and services:** there is no word filter for "pay first" scams, so the warning banner in every job chat and the report button do that work. Chat messages are not scanned for phone numbers. A service's finished-jobs count can be pushed up by two friends booking each other. Employers cannot delete a public question, only answer it. The "views" number on the employer panel counts people who had the job in their list, not people who opened it. Payments are not live.
 - The look follows the "Culture bg" design, see [docs/DESIGN.md](docs/DESIGN.md). The design has no Jobs, Services, company, bookings or CV screens, so those use the same parts and the same look.
