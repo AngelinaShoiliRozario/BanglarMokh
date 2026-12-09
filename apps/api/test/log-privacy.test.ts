@@ -18,6 +18,16 @@ describe('the request log', () => {
     expect(requestForLog({ method: 'POST', url: '/v1/posts', ip: '::1' }).url).toBe('/v1/posts');
   });
 
+  it('hides the secret of a reference link and of the short link to a marked copy', () => {
+    const secret = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
+    const ref = requestForLog({ method: 'POST', url: `/v1/public/references/${secret}`, ip: '::1' });
+    const view = requestForLog({ method: 'GET', url: `/v1/companies/mine/private-view/${secret}`, ip: '::1' });
+    expect(ref.url).toBe('/v1/public/references/[secret]');
+    expect(view.url).toBe('/v1/companies/mine/private-view/[secret]');
+    expect(JSON.stringify([ref, view])).not.toContain(secret);
+    expect(requestForLog({ method: 'POST', url: '/v1/companies/mine/shares/018f0000-0000-7000-8000-000000000001/view', ip: '::1' }).url).toBe('/v1/companies/mine/shares/018f0000-0000-7000-8000-000000000001/view');
+  });
+
   it('hides the secret of a private CV link and of a QR page, so a log cannot open anybody\'s CV', () => {
     const secret = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
     const cv = requestForLog({ method: 'GET', url: `/v1/public/cv/${secret}`, ip: '::1' });

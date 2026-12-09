@@ -186,11 +186,37 @@ export function createJobsRepo(db: Kysely<DB>) {
         .execute();
     },
 
+    /** The plain job row, with no viewer (used by the papers flow, which has its own checks). */
+    basic: (id: string) => db.selectFrom('jobs').select(['id', 'companyId', 'title', 'status']).where('id', '=', id).executeTakeFirst(),
+
+    /** Staff suspended the company: its open jobs are hidden. They are not opened again by themselves. */
+    async hideActiveOfCompany(companyId: string, now: string): Promise<void> {
+      await db.updateTable('jobs').set({ status: 'hidden', updatedAt: now }).where('companyId', '=', companyId).where('status', '=', 'active').execute();
+    },
+
     /* ----- applications ----- */
 
     applications: {
       insert: async (row: Insertable<JobApplicationsTable>) => {
         await db.insertInto('jobApplications').values(row).execute();
+      },
+
+      /** Did this person apply for this job? */
+      async exists(jobId: string, applicantId: string): Promise<boolean> {
+        const r = await db.selectFrom('jobApplications').select('id').where('jobId', '=', jobId).where('applicantId', '=', applicantId).executeTakeFirst();
+        return !!r;
+      },
+
+      /** "People placed": applications of this company that ended with "hired". Counted by the app, never typed by the company. */
+      async hiredCount(companyId: string): Promise<number> {
+        const r = await db
+          .selectFrom('jobApplications as a')
+          .innerJoin('jobs as j', 'j.id', 'a.jobId')
+          .select((eb) => eb.fn.countAll().as('n'))
+          .where('j.companyId', '=', companyId)
+          .where('a.status', '=', 'hired')
+          .executeTakeFirst();
+        return Number(r?.n ?? 0);
       },
 
       async byId(id: string): Promise<ApplicationDetail | undefined> {

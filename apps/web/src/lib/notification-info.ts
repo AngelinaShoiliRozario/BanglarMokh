@@ -27,6 +27,10 @@ export const NOTIFICATION_LOOK: Record<Notification['type'], { icon: SolidIcon; 
   job_answer: { icon: 'comment-dots', text: 'text-blue-600', bg: 'bg-blue-600' },
   service_booking: { icon: 'screwdriver-wrench', text: 'text-ptRed-500', bg: 'bg-ptRed-500' },
   booking_update: { icon: 'calendar-check', text: 'text-ptRed-500', bg: 'bg-ptRed-500' },
+  document_request: { icon: 'lock', text: 'text-purple-700', bg: 'bg-purple-700' },
+  check_result: { icon: 'circle-check', text: 'text-ptGreen-600', bg: 'bg-ptGreen-600' },
+  permit_ending: { icon: 'clock', text: 'text-amber-600', bg: 'bg-amber-600' },
+  reference_answer: { icon: 'user-group', text: 'text-blue-600', bg: 'bg-blue-600' },
 };
 
 /** Who the news is "from". Job news about a company is sent in the name of the company, not of its owner. */
@@ -34,6 +38,10 @@ export function notificationWho(t: TFunction, n: Notification): string {
   if (n.actor) return n.actor.name;
   if (n.type === 'moderation') return brand.moderators;
   if ((n.type === 'application_status' || n.type === 'job_answer') && n.data.company) return n.data.company;
+  // A company asking to see papers, and the team that finished a check, write in their own name. A referee is not a user of the app.
+  if (n.type === 'document_request' && n.data.company) return n.data.company;
+  if (n.type === 'check_result' || n.type === 'permit_ending') return brand.name;
+  if (n.type === 'reference_answer' && n.data.name) return n.data.name;
   return t('notifications.someone');
 }
 
@@ -75,7 +83,34 @@ export function notificationText(t: TFunction, n: Notification): string {
       return t('notifications.text.service_booking', { title });
     case 'booking_update':
       return bookingUpdateText(t, n.data.status, title);
+    case 'document_request':
+      return documentRequestText(t, n.data.status, title);
+    case 'check_result':
+      return checkResultText(t, n.target?.type, n.data.status);
+    case 'permit_ending':
+      return t('notifications.text.permit_ending', { count: n.data.count ?? 0 });
+    case 'reference_answer':
+      return t(n.data.status === 'confirmed' ? 'notifications.text.reference_confirmed' : 'notifications.text.reference_declined', { company: n.data.company?.trim() || t('notifications.text.untitled') });
   }
+}
+
+/** Papers: the worker sees "asked" (pending); the company sees "allowed" or "did not allow". */
+function documentRequestText(t: TFunction, status: string | undefined, title: string): string {
+  switch (status) {
+    case 'allowed':
+      return t('notifications.text.papers_allowed', { title });
+    case 'declined':
+      return t('notifications.text.papers_declined', { title });
+    default:
+      return t('notifications.text.papers_asked', { title });
+  }
+}
+
+/** A finished check: an ID check of a person, or a check of a company. */
+function checkResultText(t: TFunction, targetType: string | undefined, status: string | undefined): string {
+  const side = targetType === 'company_check' ? 'company' : 'person';
+  const result = status === 'approved' ? 'approved' : status === 'revoked' ? 'revoked' : 'rejected';
+  return t(`notifications.text.check_${side}_${result}`);
 }
 
 function jobStatusLabel(t: TFunction, status: string | undefined): string {
@@ -143,5 +178,13 @@ export function notificationHref(n: Notification): string | null {
     case 'service_booking':
     case 'booking_update':
       return paths.bookings;
+    // A company asked to see my papers: I decide on my papers screen. The answer goes to the company's list of shared papers.
+    case 'document_request':
+      return n.data.status === 'pending' ? paths.documents : paths.companyPapers;
+    case 'check_result':
+      return n.target?.type === 'company_check' ? paths.companyChecks : paths.verify;
+    case 'permit_ending':
+    case 'reference_answer':
+      return paths.verify;
   }
 }

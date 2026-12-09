@@ -23,6 +23,7 @@ import { searchRoutes } from './modules/search/routes.js';
 import { serviceRoutes } from './modules/services/routes.js';
 import { storyRoutes } from './modules/stories/routes.js';
 import { tagRoutes } from './modules/tags/routes.js';
+import { trustRoutes } from './modules/trust/index.js';
 import { uploadRoutes } from './modules/uploads/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { setupAuth } from './plugins/auth.js';
@@ -117,6 +118,7 @@ export async function buildApp(deps: Deps, opts: { onRoute?: (route: RouteOption
       await v1.register(serviceRoutes, { prefix: '/services' });
       await v1.register(bookingRoutes, { prefix: '/bookings' });
       await v1.register(cvRoutes, { prefix: '/cv' });
+      await v1.register(trustRoutes); // papers, checks, references, staff: each part only when its FEATURE_ switch is on
       await v1.register(uploadRoutes, { prefix: '/uploads' });
     },
     { prefix: '/v1' },

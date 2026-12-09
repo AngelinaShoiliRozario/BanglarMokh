@@ -3,6 +3,7 @@ import type { Config } from './config.js';
 import { createDatabase } from './db/index.js';
 import { buildSms } from './providers/sms.js';
 import { LocalDiskStorage } from './providers/storage.js';
+import { LocalDiskVault, NoVault } from './providers/vault.js';
 import type { Deps } from './types.js';
 
 /**
@@ -18,5 +19,6 @@ export function buildDeps(config: Config): Deps {
     db: createDatabase(config.databaseUrl),
     sms: buildSms(config),
     storage: new LocalDiskStorage(resolve(config.uploadDir)),
+    vault: config.privateKey ? new LocalDiskVault(resolve(config.privateDir), config.privateKey) : new NoVault(),
   };
 }

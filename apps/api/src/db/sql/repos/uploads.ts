@@ -20,6 +20,14 @@ export const NOT_FILE_REFERENCES: ReadonlyArray<{ table: string; column: string 
   { table: 'uploads', column: 'url' }, // the record of the file itself
   { table: 'stories', column: 'link_url' }, // a web link on a story, not a file of ours
   { table: 'cv_links', column: 'show_photo' }, // a yes/no switch (the CV shows the profile photo), not a file
+  // The locked private store (papers). These point to private_files, never to the public uploads folder, so the upload cleaner must not look at them.
+  { table: 'documents', column: 'file_id' },
+  { table: 'document_shares', column: 'document_id' },
+  { table: 'verifications', column: 'selfie_file_id' },
+  { table: 'verifications', column: 'id_file_id' },
+  { table: 'company_checks', column: 'file_id' },
+  { table: 'company_checks', column: 'selfie_file_id' },
+  { table: 'company_checks', column: 'id_file_id' },
 ];
 
 /** "Nothing points to the file of this upload row." The table and column names come from the fixed list above, never from input. */

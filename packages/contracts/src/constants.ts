@@ -47,6 +47,44 @@ export const trustLevels = ['phone', 'id', 'work_ready', 'trusted'] as const;
 /** The most a person can keep (stops long lists and spam). */
 export const profileLimits = { skills: 12, languages: 6, workHistory: 20, trainings: 20, activeCvLinks: 10 } as const;
 
+/* ---------- Verification, private papers, company checks and references (Phases 6 and 7) ---------- */
+/** The papers a person can keep in their private box. Banking, health and criminal-record papers are NOT collected, on purpose. */
+export const documentKinds = ['passport', 'residence_permit', 'nif', 'niss', 'driving_licence', 'training'] as const;
+/** added = waiting for a check, checked = a person looked at it on a date, rejected, expired = the paper ran out. */
+export const documentStatuses = ['added', 'checked', 'rejected', 'expired'] as const;
+/** The paper shown for the ID check (level 2). */
+export const idPaperKinds = ['passport', 'residence_permit', 'id_card'] as const;
+export const verificationLevels = ['id', 'work_ready'] as const;
+export const verificationStatuses = ['pending', 'approved', 'rejected', 'expired', 'revoked'] as const;
+/** For how many days a company may look at the papers a worker allowed. 14 is the normal choice. */
+export const shareDays = [7, 14, 30] as const;
+export const documentRequestStatuses = ['pending', 'allowed', 'declined', 'withdrawn'] as const;
+export const companyKinds = ['company', 'agency'] as const;
+/** The checks of the company checklist. "contact_person" is the ID check of the owner (level 2), so it has no paper of its own. */
+export const companyCheckKinds = ['nipc', 'registry', 'tax', 'social_security', 'contact_person', 'licence'] as const;
+export const companyCheckStatuses = ['missing', 'pending', 'ok', 'failed', 'expired'] as const;
+export const referenceRelations = ['manager', 'colleague', 'client'] as const;
+export const referenceStatuses = ['sent', 'confirmed', 'declined', 'expired'] as const;
+/** How much Portuguese a job needs. */
+export const portugueseNeeds = ['basic', 'good'] as const;
+export const staffRoles = ['checker', 'admin'] as const;
+export const trustLimits = {
+  documentsPerPerson: 20,
+  /** Photos of papers one person may upload in 24 hours. */
+  privateUploadsPerDay: 10,
+  /** Requests for papers one company may send in 24 hours. */
+  requestsPerCompanyPerDay: 30,
+  referencesPerPerson: 6,
+  /** Confirmed references (from different companies) that give the "References" tick. */
+  referencesNeeded: 2,
+  /** Days the selfie and the ID photo of a check are kept after the decision. Then they are deleted. */
+  checkFilesKeepDays: 30,
+  /** The "Work-ready" tick asks for a new check this many days before the permit ends. */
+  permitReminderDays: 90,
+  /** Confirmed fee reports (from different, established accounts) that suspend an agency until a person looks. */
+  feeReportsToSuspend: 3,
+} as const;
+
 /** A post can have up to this many photos (or one video). */
 export const maxPostImages = 10;
 /**
@@ -70,6 +108,19 @@ export function isValidPtTaxId(value: string): boolean {
   for (let i = 0; i < 8; i += 1) sum += Number(digits[i]) * (9 - i);
   const check = 11 - (sum % 11);
   return Number(digits[8]) === (check >= 10 ? 0 : check);
+}
+
+/**
+ * Checks a Portuguese social security number (NISS): 11 digits that start with 1 or 2, and the check digit.
+ * Like the NIF check, it only catches typing mistakes. It does NOT prove that the number belongs to this person.
+ */
+export function isValidPtNiss(value: string): boolean {
+  const digits = value.replace(/[\s.-]/g, '');
+  if (!/^[12]\d{10}$/.test(digits)) return false;
+  const weights = [29, 23, 19, 17, 13, 11, 7, 5, 3, 2];
+  let sum = 0;
+  for (let i = 0; i < 10; i += 1) sum += Number(digits[i]) * weights[i]!;
+  return Number(digits[10]) === 9 - (sum % 10);
 }
 
 

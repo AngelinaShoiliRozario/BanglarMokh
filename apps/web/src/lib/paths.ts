@@ -18,6 +18,20 @@ export const paths = {
   publicCv: (token: string) => `/c/${token}`,
   /** The page a CV's QR code opens: only the name and the checks. It works without login. */
   trust: (code: string) => `/v/${code}`,
+  /** My papers: the locked box with my passport, permit and so on, and who may see them. Off until the feature is switched on. */
+  documents: '/profile/documents',
+  /** My checks: the ID check, the work-ready check and the references, with what each one means. */
+  verify: '/profile/verify',
+  /** The company side: the papers workers allowed me to see. */
+  companyPapers: '/company/papers',
+  /** The company side: the checks that show on my company page. */
+  companyChecks: '/company/checks',
+  /** The public page of one company or agency, with its dated checks. */
+  companyPage: (id: string) => `/companies/${id}`,
+  /** The page a reference link opens. It works without login. The secret is the last part of the address. */
+  reference: (token: string) => `/r/${token}`,
+  /** The staff screen (checkers). Not linked from anywhere in the app: staff type the address. */
+  staff: '/staff',
   search: '/search',
   /** The search page with the People tab already chosen (the "Find people" button of Community). */
   searchPeople: '/search?tab=people',
@@ -57,7 +71,7 @@ export const paths = {
   newGroup: '/chats/new',
   chat: (id: string) => `/chats/${id}`,
   chatInfo: (id: string) => `/chats/${id}/info`,
-  report: (type: 'post' | 'reply' | 'user' | 'story' | 'message' | 'chat' | 'job' | 'service' | 'tag', id: string) => `/report?type=${type}&id=${encodeURIComponent(id)}`,
+  report: (type: 'post' | 'reply' | 'user' | 'story' | 'message' | 'chat' | 'job' | 'service' | 'tag' | 'company', id: string) => `/report?type=${type}&id=${encodeURIComponent(id)}`,
   stories: (userId: string) => `/stories/${userId}`,
   newStory: '/story/new',
   group: (id: string) => `/groups/${id}`,

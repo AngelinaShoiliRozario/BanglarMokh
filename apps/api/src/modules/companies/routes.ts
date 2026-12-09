@@ -49,7 +49,7 @@ export const companyRoutes: FastifyPluginAsyncZod = async (app) => {
       try {
         await db.companies.insert({
           id: newId(), ownerId: req.userId, name: b.name, nipc: b.nipc ?? null, city: b.city, about: b.about,
-          verifiedAt: null, createdAt: now, updatedAt: now,
+          verifiedAt: null, kind: 'company', createdAt: now, updatedAt: now,
         });
       } catch (e) {
         // Two quick taps: the database allows one company per person, so the second insert fails.

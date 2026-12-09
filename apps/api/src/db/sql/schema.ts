@@ -270,6 +270,10 @@ export interface CompaniesTable {
   city: string;
   about: string;
   verifiedAt: string | null;
+  /** company | agency (Phase 7). */
+  kind: string;
+  /** Set when fee reports suspend an agency until a person reviews the case. */
+  suspendedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -428,6 +432,166 @@ export interface TrustPagesTable {
   createdAt: string;
 }
 
+/* ---------- Phase 6 and 7: private papers, checks, references, staff (migration 009) ---------- */
+
+/** One locked file. The bytes are in PRIVATE_DIR, encrypted. `wrappedKey` is the data key, locked with the master key. */
+export interface PrivateFilesTable {
+  id: string;
+  ownerId: string;
+  purpose: string; // vault | check
+  wrappedKey: string;
+  keyVersion: number;
+  size: number;
+  mime: string;
+  createdAt: string;
+  claimedAt: string | null;
+  deleteAfter: string | null;
+}
+
+export interface StaffUsersTable {
+  id: string;
+  username: string;
+  passwordHash: string;
+  totpSealed: string;
+  lastTotpStep: number | null;
+  role: string; // checker | admin
+  failedLogins: number;
+  lockedUntil: string | null;
+  disabledAt: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface StaffSessionsTable {
+  id: string;
+  staffId: string;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** Every look and every decision of a person of the team. Never holds a paper number. */
+export interface StaffAuditTable {
+  id: string;
+  staffId: string;
+  action: string;
+  subjectType: string;
+  subjectId: string;
+  createdAt: string;
+}
+
+export interface VerificationsTable {
+  id: string;
+  userId: string;
+  level: string; // id | work_ready
+  status: string; // pending | approved | rejected | expired | revoked
+  paper: string | null;
+  numberHash: string | null;
+  last3: string | null;
+  selfieFileId: string | null;
+  idFileId: string | null;
+  submittedAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  expiresAt: string | null;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentsTable {
+  id: string;
+  userId: string;
+  kind: string;
+  status: string; // added | checked | rejected | expired
+  fileId: string | null;
+  numberSealed: string | null;
+  numberHash: string | null;
+  last3: string | null;
+  /** YYYY-MM-DD */
+  validUntil: string | null;
+  checkedAt: string | null;
+  checkedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentRequestsTable {
+  id: string;
+  companyId: string;
+  jobId: string;
+  workerId: string;
+  /** JSON text: ["residence_permit","nif"] */
+  kinds: string;
+  status: string; // pending | allowed | declined | withdrawn
+  createdAt: string;
+  answeredAt: string | null;
+}
+
+/** One yes from the worker for one paper: which paper, which company and job (through the request), until when. */
+export interface DocumentSharesTable {
+  id: string;
+  requestId: string;
+  documentId: string;
+  showNumber: number;
+  expiresAt: string;
+  stoppedAt: string | null;
+  createdAt: string;
+}
+
+/** A look by the company. The row is made when the short link is asked for and counts as a look once it is used. No address is saved. */
+export interface DocumentViewsTable {
+  id: string;
+  shareId: string;
+  viewerId: string;
+  tokenHash: string;
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+}
+
+export interface WorkReferencesTable {
+  id: string;
+  userId: string;
+  workId: string;
+  refereeName: string;
+  refereeHash: string;
+  tokenHash: string;
+  status: string; // sent | confirmed | declined | expired
+  relation: string | null; // manager | colleague | client
+  createdAt: string;
+  expiresAt: string;
+  answeredAt: string | null;
+}
+
+export interface CompanyChecksTable {
+  id: string;
+  companyId: string;
+  kind: string; // nipc | registry | tax | social_security | contact_person | licence
+  status: string; // pending | ok | failed | expired
+  codeSealed: string | null;
+  licenceNo: string | null;
+  fileId: string | null;
+  selfieFileId: string | null;
+  idFileId: string | null;
+  validUntil: string | null;
+  submittedAt: string;
+  checkedAt: string | null;
+  checkedBy: string | null;
+  expiresAt: string | null;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobRequirementsTable {
+  jobId: string;
+  /** JSON text: ["residence_permit","nif"] */
+  docs: string;
+  portuguese: string | null; // basic | good
+  updatedAt: string;
+}
+
 export interface DB {
   users: UsersTable;
   workHistory: WorkHistoryTable;
@@ -463,4 +627,16 @@ export interface DB {
   services: ServicesTable;
   bookings: BookingsTable;
   cvs: CvsTable;
+  privateFiles: PrivateFilesTable;
+  staffUsers: StaffUsersTable;
+  staffSessions: StaffSessionsTable;
+  staffAudit: StaffAuditTable;
+  verifications: VerificationsTable;
+  documents: DocumentsTable;
+  documentRequests: DocumentRequestsTable;
+  documentShares: DocumentSharesTable;
+  documentViews: DocumentViewsTable;
+  workReferences: WorkReferencesTable;
+  companyChecks: CompanyChecksTable;
+  jobRequirements: JobRequirementsTable;
 }

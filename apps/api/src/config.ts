@@ -1,5 +1,6 @@
 import { normalizeTag } from '@banglarmokh/contracts/tags';
 import { hkdfSync } from 'node:crypto';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
 
 const bool = (def: 'true' | 'false') =>
@@ -44,6 +45,13 @@ const envSchema = z.object({
   FEATURE_PRIVATE_DOCUMENTS: bool('false'),
   FEATURE_COMPANY_CHECKS: bool('false'),
   FEATURE_REFERENCES: bool('false'),
+  /**
+   * The key that locks every private paper (passport, ID photo, selfie). 32 random bytes, as 64 hex letters or as base64.
+   * Keep it APART from the database and from the files: with only one of them, nothing can be read. Needed when any private part is ON.
+   */
+  PRIVATE_FILES_KEY: z.string().trim().optional(),
+  /** Where the locked papers are saved. Never inside UPLOAD_DIR (that folder is served to everybody). */
+  PRIVATE_DIR: z.string().default('./data/private'),
   DEV_OTP_ECHO: bool('false'),
   RATE_LIMIT: bool('true'),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
@@ -78,6 +86,9 @@ export interface Config {
   /** Unused uploads are removed after this many hours (0 = never). */
   uploadCleanupHours: number;
   features: FeatureFlags;
+  /** The master key of the private store (null while every private part is OFF and no key was given). */
+  privateKey: Buffer | null;
+  privateDir: string;
   ffmpegPath: string;
   ffprobePath: string;
   twilio: { accountSid: string; authToken: string; from?: string; messagingServiceSid?: string } | null;
@@ -87,7 +98,7 @@ export interface Config {
   refreshTtlSec: number;
   reportMinAccountAgeSec: number;
   logLevel: string;
-  keys: { jwt: Uint8Array; otp: Buffer; phone: Buffer };
+  keys: { jwt: Uint8Array; otp: Buffer; phone: Buffer; docNumber: Buffer };
 }
 
 const DEV_SECRET = 'dev-only-secret-never-use-in-production-0123456789abcdef';
@@ -141,6 +152,27 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
     twilio = { accountSid: sid, authToken: token, ...(from ? { from } : {}), ...(service ? { messagingServiceSid: service } : {}) };
   }
+
+  // The private store. A key that is given must be valid. A part that needs the store must have a key.
+  let privateKey: Buffer | null = null;
+  if (e.PRIVATE_FILES_KEY) {
+    const raw = e.PRIVATE_FILES_KEY;
+    const key = /^[0-9a-fA-F]{64}$/.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
+    if (key.length !== 32) throw new Error('PRIVATE_FILES_KEY must be 32 random bytes (64 hex letters, or base64). Make one with: openssl rand -base64 32');
+    privateKey = key;
+  }
+  const needsStore = e.FEATURE_PRIVATE_DOCUMENTS || e.FEATURE_VERIFICATION || e.FEATURE_COMPANY_CHECKS;
+  if (needsStore && !privateKey) {
+    throw new Error('PRIVATE_FILES_KEY is required when FEATURE_PRIVATE_DOCUMENTS, FEATURE_VERIFICATION or FEATURE_COMPANY_CHECKS is on');
+  }
+  if (privateKey && e.APP_SECRET && Buffer.from(e.APP_SECRET).equals(privateKey)) throw new Error('PRIVATE_FILES_KEY must not be the same as APP_SECRET');
+  // The private folder must never be a place that is served to everybody.
+  const rel = relative(resolve(e.UPLOAD_DIR), resolve(e.PRIVATE_DIR));
+  const rel2 = relative(resolve(e.PRIVATE_DIR), resolve(e.UPLOAD_DIR));
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)) || (!rel2.startsWith('..') && !isAbsolute(rel2))) {
+    throw new Error('PRIVATE_DIR must be a different folder from UPLOAD_DIR, and not inside it (UPLOAD_DIR is public)');
+  }
+
   const secret = e.APP_SECRET ?? DEV_SECRET;
   if (!e.APP_SECRET && e.NODE_ENV !== 'test') {
     console.warn('[config] APP_SECRET is not set. Using an insecure development secret.');
@@ -160,6 +192,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     smsDailyLimit: e.SMS_DAILY_LIMIT,
     tagBlocklist: e.TAG_BLOCKLIST.split(',').map((w) => normalizeTag(w)).filter(Boolean),
     uploadCleanupHours: e.UPLOAD_CLEANUP_HOURS,
+    privateKey,
+    privateDir: e.PRIVATE_DIR,
     features: {
       verification: e.FEATURE_VERIFICATION,
       privateDocuments: e.FEATURE_PRIVATE_DOCUMENTS,
@@ -175,6 +209,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     refreshTtlSec: e.REFRESH_TOKEN_TTL_DAYS * 86400,
     reportMinAccountAgeSec: e.REPORT_MIN_ACCOUNT_AGE_HOURS * 3600,
     logLevel: e.LOG_LEVEL,
-    keys: { jwt: derive(secret, 'jwt'), otp: derive(secret, 'otp'), phone: derive(secret, 'phone') },
+    keys: { jwt: derive(secret, 'jwt'), otp: derive(secret, 'otp'), phone: derive(secret, 'phone'), docNumber: derive(secret, 'docnum') },
   };
 }

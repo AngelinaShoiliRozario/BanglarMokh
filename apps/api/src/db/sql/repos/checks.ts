@@ -1,0 +1,114 @@
+import type { Kysely, Selectable } from 'kysely';
+import type { CompanyChecksTable, DB, JobRequirementsTable, WorkReferencesTable } from '../schema.js';
+
+export type CompanyCheckRow = Selectable<CompanyChecksTable>;
+export type JobRequirementsRow = Selectable<JobRequirementsTable>;
+export type ReferenceRow = Selectable<WorkReferencesTable>;
+
+const countOf = (r: { n: unknown } | undefined): number => Number(r?.n ?? 0);
+
+/** The checklist of a company or an agency, the papers a job needs, and the references of a person. */
+export function createChecksRepo(db: Kysely<DB>) {
+  return {
+    companyChecks: {
+      list: (companyId: string): Promise<CompanyCheckRow[]> => db.selectFrom('companyChecks').selectAll().where('companyId', '=', companyId).execute(),
+      get: (companyId: string, kind: string) => db.selectFrom('companyChecks').selectAll().where('companyId', '=', companyId).where('kind', '=', kind).executeTakeFirst(),
+      byId: (id: string) => db.selectFrom('companyChecks').selectAll().where('id', '=', id).executeTakeFirst(),
+      /** A new submission replaces the earlier row of the same kind. Call it inside a transaction. */
+      async replace(row: CompanyCheckRow): Promise<void> {
+        await db.deleteFrom('companyChecks').where('companyId', '=', row.companyId).where('kind', '=', row.kind).execute();
+        await db.insertInto('companyChecks').values(row).execute();
+      },
+      queue: (max: number) =>
+        db
+          .selectFrom('companyChecks as k')
+          .innerJoin('companies as c', 'c.id', 'k.companyId')
+          .select(['k.id', 'k.kind', 'k.submittedAt', 'k.companyId', 'c.name as companyName'])
+          .where('k.status', '=', 'pending')
+          .orderBy('k.submittedAt')
+          .orderBy('k.id')
+          .limit(max)
+          .execute(),
+      async decide(id: string, patch: { status: 'ok' | 'failed'; checkedAt: string; checkedBy: string; expiresAt: string | null; note: string }): Promise<boolean> {
+        const r = await db.updateTable('companyChecks').set({ ...patch, updatedAt: patch.checkedAt }).where('id', '=', id).where('status', '=', 'pending').executeTakeFirst();
+        return Number(r.numUpdatedRows) > 0;
+      },
+      /** Take a check back (proof of abuse) or mark it as run out. */
+      async setStatus(id: string, status: 'failed' | 'expired', note: string, at: string): Promise<boolean> {
+        const r = await db.updateTable('companyChecks').set({ status, note, updatedAt: at }).where('id', '=', id).where('status', '=', 'ok').executeTakeFirst();
+        return Number(r.numUpdatedRows) > 0;
+      },
+      /** Checks whose end date has passed. Returns the companies to look at again. */
+      async expireDue(now: string): Promise<string[]> {
+        const due = await db.selectFrom('companyChecks').select(['id', 'companyId']).where('status', '=', 'ok').where('expiresAt', 'is not', null).where('expiresAt', '<=', now).execute();
+        if (due.length === 0) return [];
+        await db.updateTable('companyChecks').set({ status: 'expired', updatedAt: now }).where('id', 'in', due.map((d) => d.id)).execute();
+        return [...new Set(due.map((d) => d.companyId))];
+      },
+    },
+
+    jobRequirements: {
+      get: (jobId: string) => db.selectFrom('jobRequirements').selectAll().where('jobId', '=', jobId).executeTakeFirst(),
+      many: (jobIds: string[]): Promise<JobRequirementsRow[]> => (jobIds.length ? db.selectFrom('jobRequirements').selectAll().where('jobId', 'in', jobIds).execute() : Promise.resolve([])),
+      async put(row: JobRequirementsRow): Promise<void> {
+        await db.deleteFrom('jobRequirements').where('jobId', '=', row.jobId).execute();
+        await db.insertInto('jobRequirements').values(row).execute();
+      },
+    },
+
+    references: {
+      async insert(row: ReferenceRow): Promise<void> {
+        await db.insertInto('workReferences').values(row).execute();
+      },
+      byTokenHash: (tokenHash: string) => db.selectFrom('workReferences').selectAll().where('tokenHash', '=', tokenHash).executeTakeFirst(),
+      /** My references with the job they are about. */
+      listOf: (userId: string) =>
+        db
+          .selectFrom('workReferences as r')
+          .innerJoin('workHistory as w', 'w.id', 'r.workId')
+          .select(['r.id', 'r.workId', 'r.refereeName', 'r.status', 'r.relation', 'r.createdAt', 'r.expiresAt', 'r.answeredAt', 'w.employer', 'w.title as jobTitle', 'w.startMonth', 'w.endMonth'])
+          .where('r.userId', '=', userId)
+          .orderBy('r.createdAt', 'desc')
+          .orderBy('r.id', 'desc')
+          .execute(),
+      async countOf(userId: string): Promise<number> {
+        return countOf(await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('userId', '=', userId).executeTakeFirst());
+      },
+      async confirmedCount(userId: string): Promise<number> {
+        return countOf(await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('userId', '=', userId).where('status', '=', 'confirmed').executeTakeFirst());
+      },
+      /** The employers (lower case) that already have a live reference, so a second one for the same company is refused. */
+      liveEmployers: (userId: string) =>
+        db
+          .selectFrom('workReferences as r')
+          .innerJoin('workHistory as w', 'w.id', 'r.workId')
+          .select(['w.employer', 'r.workId'])
+          .where('r.userId', '=', userId)
+          .where('r.status', 'in', ['sent', 'confirmed'])
+          .execute(),
+      /** Another person gave this phone as a referee for this person (the same phone cannot confirm two jobs of one person). */
+      async phoneUsedFor(userId: string, refereeHash: string): Promise<number> {
+        return countOf(
+          await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('userId', '=', userId).where('refereeHash', '=', refereeHash).where('status', 'in', ['sent', 'confirmed']).executeTakeFirst(),
+        );
+      },
+      /** Answer. It works once, only while the request is still open. */
+      async answer(id: string, patch: { status: 'confirmed' | 'declined'; relation: string | null; answeredAt: string }, now: string): Promise<boolean> {
+        const r = await db.updateTable('workReferences').set(patch).where('id', '=', id).where('status', '=', 'sent').where('expiresAt', '>', now).executeTakeFirst();
+        return Number(r.numUpdatedRows) > 0;
+      },
+      async expireDue(now: string): Promise<number> {
+        const r = await db.updateTable('workReferences').set({ status: 'expired' }).where('status', '=', 'sent').where('expiresAt', '<=', now).executeTakeFirst();
+        return Number(r.numUpdatedRows);
+      },
+      /** SMS to referees sent since the time (they share the daily budget of the login codes). */
+      async countSince(since: string): Promise<number> {
+        return countOf(await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('createdAt', '>=', since).executeTakeFirst());
+      },
+      async remove(id: string, userId: string): Promise<boolean> {
+        const r = await db.deleteFrom('workReferences').where('id', '=', id).where('userId', '=', userId).executeTakeFirst();
+        return Number(r.numDeletedRows) > 0;
+      },
+    },
+  };
+}

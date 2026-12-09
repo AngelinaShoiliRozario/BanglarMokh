@@ -9,6 +9,7 @@ import { loadConfig } from '../src/config.js';
 import { createDatabase } from '../src/db/index.js';
 import type { SmsProvider } from '../src/providers/sms.js';
 import { LocalDiskStorage } from '../src/providers/storage.js';
+import { LocalDiskVault } from '../src/providers/vault.js';
 import type { Deps } from '../src/types.js';
 
 /**
@@ -17,6 +18,9 @@ import type { Deps } from '../src/types.js';
  */
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'sqlite::memory:';
 export const isPostgres = TEST_DB.startsWith('postgres');
+
+/** A fixed key for tests only (32 bytes as hex). Real servers make their own with: openssl rand -base64 32 */
+export const TEST_PRIVATE_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 
 class FakeSms implements SmsProvider {
   sent: Array<{ to: string; message: string }> = [];
@@ -53,19 +57,28 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     databaseUrl = `${TEST_DB}${TEST_DB.includes('?') ? '&' : '?'}options=-c%20search_path%3D${schema}`;
   }
   const uploadDir = mkdtempSync(join(tmpdir(), 'bm-uploads-'));
+  const privateDir = mkdtempSync(join(tmpdir(), 'bm-private-'));
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: databaseUrl,
     APP_SECRET: 'test-secret-test-secret-test-secret-1234',
     CORS_ORIGINS: 'http://localhost:5173',
     UPLOAD_DIR: uploadDir,
+    PRIVATE_DIR: privateDir,
+    PRIVATE_FILES_KEY: TEST_PRIVATE_KEY,
     DEV_OTP_ECHO: 'true',
     RATE_LIMIT: 'false',
     REPORT_MIN_ACCOUNT_AGE_HOURS: '0',
     ...env,
   });
   const sms = new FakeSms();
-  const deps: Deps = { config, db: createDatabase(config.databaseUrl), sms, storage: new LocalDiskStorage(uploadDir) };
+  const deps: Deps = {
+    config,
+    db: createDatabase(config.databaseUrl),
+    sms,
+    storage: new LocalDiskStorage(uploadDir),
+    vault: new LocalDiskVault(privateDir, config.privateKey!),
+  };
   await deps.db.migrate();
   const routes: TestApp['routes'] = [];
   const app = await buildApp(deps, {
@@ -84,6 +97,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
       await deps.db.close();
       if (schema) await pgAdmin(`DROP SCHEMA ${schema} CASCADE`);
       rmSync(uploadDir, { recursive: true, force: true });
+      rmSync(privateDir, { recursive: true, force: true });
     },
   };
 }
@@ -259,4 +273,45 @@ export function makeVideo(o: TestVideo = {}): Buffer {
 export function probe(file: string): { streams: Array<Record<string, any>>; format: Record<string, any> } {
   const out = spawnSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file], { encoding: 'utf8' });
   return JSON.parse(out.stdout);
+}
+
+/* ---------- private papers ---------- */
+
+/** Upload a photo of a paper through the real private route. */
+export async function privateUpload(
+  t: TestApp,
+  person: Pick<Person, 'token'> | null,
+  purpose: 'vault' | 'check',
+  data: Buffer,
+  opts: { filename?: string; mime?: string } = {},
+) {
+  const boundary = `----bm${Math.random().toString(16).slice(2)}`;
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${opts.filename ?? 'paper.png'}"\r\nContent-Type: ${opts.mime ?? 'image/png'}\r\n\r\n`,
+  );
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  const res = await t.app.inject({
+    method: 'POST',
+    url: `/v1/private-files?purpose=${purpose}`,
+    payload: Buffer.concat([head, data, tail]),
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, ...(person ? { authorization: `Bearer ${person.token}` } : {}) },
+  });
+  let json: any = null;
+  try {
+    json = JSON.parse(res.body);
+  } catch {
+    json = res.body;
+  }
+  return { status: res.statusCode, json, headers: res.headers as Record<string, any> };
+}
+
+/** A picture that looks like a paper (not a flat colour, so a mark on it can be measured). */
+export async function makePaperPhoto(width = 320, height = 200): Promise<Buffer> {
+  const stripes = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const i = (y * width + x) * 3;
+    const v = ((x >> 3) + (y >> 3)) % 2 === 0 ? 230 : 190;
+    stripes[i] = v; stripes[i + 1] = v - 10; stripes[i + 2] = v - 40;
+  }
+  return sharp(stripes, { raw: { width, height, channels: 3 } }).png().toBuffer();
 }

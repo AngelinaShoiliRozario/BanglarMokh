@@ -41,3 +41,58 @@ describe('news: someone mentioned me in a comment', () => {
     expect(notificationText(t, news({}))).toBe('mentioned you in a comment.');
   });
 });
+
+describe('news about papers, checks, permits and references', () => {
+  const requestId = '44444444-4444-4444-8444-444444444444';
+  const paper = (over: Partial<Notification>) => news({ type: 'document_request', actor: null, target: { type: 'document_request', id: requestId }, data: { company: 'Cafe Lisboa', title: 'Waiter', status: 'pending' }, ...over });
+
+  it('sends a worker to the papers screen and a company to its shared papers', () => {
+    expect(notificationHref(paper({}))).toBe('/profile/documents');
+    expect(notificationHref(paper({ actor: person, data: { title: 'Waiter', status: 'allowed' } }))).toBe('/company/papers');
+    expect(notificationHref(paper({ actor: person, data: { title: 'Waiter', status: 'declined' } }))).toBe('/company/papers');
+  });
+
+  it('sends a finished check to the right screen', () => {
+    expect(notificationHref(news({ type: 'check_result', actor: null, target: { type: 'verification', id: requestId }, data: { status: 'approved' } }))).toBe('/profile/verify');
+    expect(notificationHref(news({ type: 'check_result', actor: null, target: { type: 'company_check', id: requestId }, data: { status: 'approved' } }))).toBe('/company/checks');
+    expect(notificationHref(news({ type: 'permit_ending', actor: null, target: null, data: { count: 12 } }))).toBe('/profile/verify');
+    expect(notificationHref(news({ type: 'reference_answer', actor: null, target: null, data: { status: 'confirmed', company: 'Cafe Lisboa', name: 'Rui' } }))).toBe('/profile/verify');
+  });
+
+  it('has an icon for each of them', () => {
+    for (const type of ['document_request', 'check_result', 'permit_ending', 'reference_answer'] as const) {
+      expect(NOTIFICATION_LOOK[type].icon.length).toBeGreaterThan(1);
+    }
+  });
+
+  for (const lang of ['en', 'bn', 'pt'] as const) {
+    it(`says each of them in ${lang} without leftover placeholders`, async () => {
+      await i18n.changeLanguage(lang);
+      const t = i18n.t.bind(i18n);
+      const all: Notification[] = [
+        paper({}),
+        paper({ actor: person, data: { title: 'Waiter', status: 'allowed' } }),
+        paper({ actor: person, data: { title: 'Waiter', status: 'declined' } }),
+        ...(['approved', 'rejected', 'revoked'] as const).flatMap((status) => [
+          news({ type: 'check_result', actor: null, target: { type: 'verification', id: requestId }, data: { status } }),
+          news({ type: 'check_result', actor: null, target: { type: 'company_check', id: requestId }, data: { status } }),
+        ]),
+        news({ type: 'permit_ending', actor: null, target: null, data: { count: 1 } }),
+        news({ type: 'permit_ending', actor: null, target: null, data: { count: 12 } }),
+        news({ type: 'reference_answer', actor: null, target: null, data: { status: 'confirmed', company: 'Cafe Lisboa', name: 'Rui' } }),
+        news({ type: 'reference_answer', actor: null, target: null, data: { status: 'declined', company: 'Cafe Lisboa', name: 'Rui' } }),
+      ];
+      const lines = all.map((n) => notificationText(t, n));
+      for (const line of lines) {
+        expect(line).not.toContain('{{');
+        expect(line.length).toBeGreaterThan(10);
+      }
+      // The job title and the company name are written into the sentence, and every sentence is different.
+      expect(lines[0]).toContain('Waiter');
+      expect(lines[11]).toContain('Cafe Lisboa');
+      expect(lines[10]).toContain('12');
+      expect(new Set(lines).size).toBe(lines.length);
+      await i18n.changeLanguage('en');
+    });
+  }
+});

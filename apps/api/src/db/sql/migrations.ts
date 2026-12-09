@@ -723,6 +723,272 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     },
   };
 
+  /**
+   * 009: private papers, ID and company checks, references, the staff screen.
+   * Everything here is new (add-only). Nothing is used until the matching FEATURE_ switch is on.
+   *  - private_files: one row for each locked file. The bytes are in PRIVATE_DIR, never in the public uploads folder.
+   *  - verifications: level 2 (ID) and level 3 (Work-ready), one row for each person and level.
+   *  - documents / document_requests / document_shares / document_views: the vault and the "can I see your papers?" flow.
+   *  - work_references: a person who worked with you confirms the job (level 4). The table is not called "references"
+   *    because that is a reserved word in SQL.
+   *  - company_checks, companies.kind / suspended_at: the checklist of a company or an agency.
+   *  - job_requirements: the papers and the Portuguese level a job needs.
+   *  - staff_users / staff_sessions / staff_audit: the people who check papers, their login and a log of every look.
+   * Phone numbers and paper numbers are never stored here in the clear: only a keyed hash (to find a number used twice),
+   * the last 3 characters (to show), and for NIF/NISS a locked copy (so the person can choose "show the number").
+   */
+  const m009: Migration = {
+    async up(db: Kysely<any>) {
+      const s = db.schema;
+
+      await s
+        .createTable('private_files')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('owner_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('purpose', 'text', (c) => c.notNull().check(sql`purpose in ('vault','check')`))
+        .addColumn('wrapped_key', 'text', (c) => c.notNull())
+        .addColumn('key_version', 'integer', (c) => c.notNull().defaultTo(1))
+        .addColumn('size', 'integer', (c) => c.notNull())
+        .addColumn('mime', 'text', (c) => c.notNull())
+        .addColumn('created_at', TS, (c) => c.notNull())
+        // Set when the file is attached to a paper, a check or a company check. A file nobody claims is deleted after a day.
+        .addColumn('claimed_at', TS)
+        // For the check box: the day the file must be deleted (30 days after the decision).
+        .addColumn('delete_after', TS)
+        .execute();
+      await s.createIndex('idx_private_files_owner').on('private_files').column('owner_id').execute();
+      await s.createIndex('idx_private_files_claimed').on('private_files').columns(['claimed_at', 'created_at']).execute();
+      await s.createIndex('idx_private_files_delete').on('private_files').column('delete_after').execute();
+
+      await s
+        .createTable('staff_users')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('username', 'text', (c) => c.notNull().unique())
+        .addColumn('password_hash', 'text', (c) => c.notNull())
+        .addColumn('totp_sealed', 'text', (c) => c.notNull())
+        // The last 30-second step of the authenticator app that was used. A code can be used only once.
+        .addColumn('last_totp_step', 'integer')
+        .addColumn('role', 'text', (c) => c.notNull().check(sql`role in ('checker','admin')`))
+        .addColumn('failed_logins', 'integer', (c) => c.notNull().defaultTo(0))
+        .addColumn('locked_until', TS)
+        .addColumn('disabled_at', TS)
+        .addColumn('last_login_at', TS)
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .execute();
+
+      await s
+        .createTable('staff_sessions')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('staff_id', ID, (c) => c.notNull().references('staff_users.id').onDelete('cascade'))
+        .addColumn('token_hash', 'text', (c) => c.notNull().unique())
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('expires_at', TS, (c) => c.notNull())
+        .execute();
+      await s.createIndex('idx_staff_sessions_staff').on('staff_sessions').column('staff_id').execute();
+
+      await s
+        .createTable('staff_audit')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('staff_id', ID, (c) => c.notNull().references('staff_users.id'))
+        .addColumn('action', 'text', (c) => c.notNull())
+        .addColumn('subject_type', 'text', (c) => c.notNull())
+        .addColumn('subject_id', 'text', (c) => c.notNull())
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .execute();
+      await s.createIndex('idx_staff_audit_created').on('staff_audit').column('created_at').execute();
+
+      await s
+        .createTable('verifications')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('level', 'text', (c) => c.notNull().check(sql`level in ('id','work_ready')`))
+        .addColumn('status', 'text', (c) => c.notNull().check(sql`status in ('pending','approved','rejected','expired','revoked')`))
+        .addColumn('paper', 'text', (c) => c.check(sql`paper is null or paper in ('passport','residence_permit','id_card')`))
+        // A keyed hash of the number on the ID paper. It finds the same paper used on two accounts. The number itself is not kept.
+        .addColumn('number_hash', 'text')
+        .addColumn('last3', 'text')
+        .addColumn('selfie_file_id', ID, (c) => c.references('private_files.id').onDelete('set null'))
+        .addColumn('id_file_id', ID, (c) => c.references('private_files.id').onDelete('set null'))
+        .addColumn('submitted_at', TS, (c) => c.notNull())
+        .addColumn('decided_at', TS)
+        .addColumn('decided_by', ID, (c) => c.references('staff_users.id').onDelete('set null'))
+        .addColumn('expires_at', TS)
+        .addColumn('note', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .addUniqueConstraint('uq_verifications_level', ['user_id', 'level'])
+        .execute();
+      await s.createIndex('idx_verifications_queue').on('verifications').columns(['status', 'submitted_at']).execute();
+      await s.createIndex('idx_verifications_hash').on('verifications').column('number_hash').execute();
+
+      await s
+        .createTable('documents')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('kind', 'text', (c) => c.notNull().check(sql`kind in ('passport','residence_permit','nif','niss','driving_licence','training')`))
+        .addColumn('status', 'text', (c) => c.notNull().defaultTo('added').check(sql`status in ('added','checked','rejected','expired')`))
+        .addColumn('file_id', ID, (c) => c.references('private_files.id').onDelete('set null'))
+        .addColumn('number_sealed', 'text')
+        .addColumn('number_hash', 'text')
+        .addColumn('last3', 'text')
+        .addColumn('valid_until', 'text')
+        .addColumn('checked_at', TS)
+        .addColumn('checked_by', ID, (c) => c.references('staff_users.id').onDelete('set null'))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .execute();
+      await s.createIndex('idx_documents_user').on('documents').column('user_id').execute();
+      // One passport, one permit, one NIF ... for each person. Training papers can be several.
+      await s
+        .createIndex('uq_documents_kind')
+        .on('documents')
+        .columns(['user_id', 'kind'])
+        .unique()
+        .where(sql<boolean>`kind <> 'training'`)
+        .execute();
+
+      await s
+        .createTable('document_requests')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('company_id', ID, (c) => c.notNull().references('companies.id').onDelete('cascade'))
+        .addColumn('job_id', ID, (c) => c.notNull().references('jobs.id').onDelete('cascade'))
+        .addColumn('worker_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('kinds', 'text', (c) => c.notNull())
+        .addColumn('status', 'text', (c) => c.notNull().defaultTo('pending').check(sql`status in ('pending','allowed','declined','withdrawn')`))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('answered_at', TS)
+        .execute();
+      await s.createIndex('idx_document_requests_worker').on('document_requests').columns(['worker_id', 'created_at']).execute();
+      await s.createIndex('idx_document_requests_company').on('document_requests').columns(['company_id', 'created_at']).execute();
+      // Two quick taps cannot send two open requests for the same job and person.
+      await s
+        .createIndex('uq_document_requests_open')
+        .on('document_requests')
+        .columns(['job_id', 'worker_id'])
+        .unique()
+        .where(sql<boolean>`status = 'pending'`)
+        .execute();
+
+      await s
+        .createTable('document_shares')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('request_id', ID, (c) => c.notNull().references('document_requests.id').onDelete('cascade'))
+        .addColumn('document_id', ID, (c) => c.notNull().references('documents.id').onDelete('cascade'))
+        .addColumn('show_number', 'integer', (c) => c.notNull().defaultTo(0).check(sql`show_number in (0,1)`))
+        .addColumn('expires_at', TS, (c) => c.notNull())
+        .addColumn('stopped_at', TS)
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addUniqueConstraint('uq_document_shares_once', ['request_id', 'document_id'])
+        .execute();
+      await s.createIndex('idx_document_shares_document').on('document_shares').column('document_id').execute();
+
+      await s
+        .createTable('document_views')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('share_id', ID, (c) => c.notNull().references('document_shares.id').onDelete('cascade'))
+        .addColumn('viewer_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('token_hash', 'text', (c) => c.notNull().unique())
+        .addColumn('expires_at', TS, (c) => c.notNull())
+        .addColumn('used_at', TS)
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .execute();
+      await s.createIndex('idx_document_views_share').on('document_views').columns(['share_id', 'used_at']).execute();
+
+      await s
+        .createTable('work_references')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('user_id', ID, (c) => c.notNull().references('users.id').onDelete('cascade'))
+        .addColumn('work_id', ID, (c) => c.notNull().references('work_history.id').onDelete('cascade'))
+        .addColumn('referee_name', 'text', (c) => c.notNull())
+        // A keyed hash of the phone of the referee. The number itself is used once to send the SMS and is not kept.
+        .addColumn('referee_hash', 'text', (c) => c.notNull())
+        .addColumn('token_hash', 'text', (c) => c.notNull().unique())
+        .addColumn('status', 'text', (c) => c.notNull().check(sql`status in ('sent','confirmed','declined','expired')`))
+        .addColumn('relation', 'text', (c) => c.check(sql`relation is null or relation in ('manager','colleague','client')`))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('expires_at', TS, (c) => c.notNull())
+        .addColumn('answered_at', TS)
+        .execute();
+      await s.createIndex('idx_work_references_user').on('work_references').column('user_id').execute();
+      await s
+        .createIndex('uq_work_references_live')
+        .on('work_references')
+        .columns(['user_id', 'work_id'])
+        .unique()
+        .where(sql<boolean>`status in ('sent','confirmed')`)
+        .execute();
+
+      await s.alterTable('companies').addColumn('kind', 'text', (c) => c.notNull().defaultTo('company').check(sql`kind in ('company','agency')`)).execute();
+      await s.alterTable('companies').addColumn('suspended_at', TS).execute();
+
+      await s
+        .createTable('company_checks')
+        .addColumn('id', ID, (c) => c.primaryKey())
+        .addColumn('company_id', ID, (c) => c.notNull().references('companies.id').onDelete('cascade'))
+        .addColumn('kind', 'text', (c) => c.notNull().check(sql`kind in ('nipc','registry','tax','social_security','contact_person','licence')`))
+        .addColumn('status', 'text', (c) => c.notNull().check(sql`status in ('pending','ok','failed','expired')`))
+        // The access code of the registry certificate is locked like a paper number. The licence number is public.
+        .addColumn('code_sealed', 'text')
+        .addColumn('licence_no', 'text')
+        .addColumn('file_id', ID, (c) => c.references('private_files.id').onDelete('set null'))
+        .addColumn('selfie_file_id', ID, (c) => c.references('private_files.id').onDelete('set null'))
+        .addColumn('id_file_id', ID, (c) => c.references('private_files.id').onDelete('set null'))
+        .addColumn('valid_until', 'text')
+        .addColumn('submitted_at', TS, (c) => c.notNull())
+        .addColumn('checked_at', TS)
+        .addColumn('checked_by', ID, (c) => c.references('staff_users.id').onDelete('set null'))
+        .addColumn('expires_at', TS)
+        .addColumn('note', 'text', (c) => c.notNull().defaultTo(''))
+        .addColumn('created_at', TS, (c) => c.notNull())
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .addUniqueConstraint('uq_company_checks_kind', ['company_id', 'kind'])
+        .execute();
+      await s.createIndex('idx_company_checks_queue').on('company_checks').columns(['status', 'submitted_at']).execute();
+
+      await s
+        .createTable('job_requirements')
+        .addColumn('job_id', ID, (c) => c.primaryKey().references('jobs.id').onDelete('cascade'))
+        .addColumn('docs', 'text', (c) => c.notNull().defaultTo('[]'))
+        .addColumn('portuguese', 'text', (c) => c.check(sql`portuguese is null or portuguese in ('basic','good')`))
+        .addColumn('updated_at', TS, (c) => c.notNull())
+        .execute();
+    },
+    async down(db: Kysely<any>) {
+      const s = db.schema;
+      await s.dropTable('job_requirements').execute();
+      await s.dropIndex('idx_company_checks_queue').execute();
+      await s.dropTable('company_checks').execute();
+      await s.alterTable('companies').dropColumn('suspended_at').execute();
+      await s.alterTable('companies').dropColumn('kind').execute();
+      await s.dropIndex('uq_work_references_live').execute();
+      await s.dropIndex('idx_work_references_user').execute();
+      await s.dropTable('work_references').execute();
+      await s.dropIndex('idx_document_views_share').execute();
+      await s.dropTable('document_views').execute();
+      await s.dropIndex('idx_document_shares_document').execute();
+      await s.dropTable('document_shares').execute();
+      await s.dropIndex('uq_document_requests_open').execute();
+      await s.dropIndex('idx_document_requests_company').execute();
+      await s.dropIndex('idx_document_requests_worker').execute();
+      await s.dropTable('document_requests').execute();
+      await s.dropIndex('uq_documents_kind').execute();
+      await s.dropIndex('idx_documents_user').execute();
+      await s.dropTable('documents').execute();
+      await s.dropIndex('idx_verifications_hash').execute();
+      await s.dropIndex('idx_verifications_queue').execute();
+      await s.dropTable('verifications').execute();
+      await s.dropIndex('idx_staff_audit_created').execute();
+      await s.dropTable('staff_audit').execute();
+      await s.dropIndex('idx_staff_sessions_staff').execute();
+      await s.dropTable('staff_sessions').execute();
+      await s.dropTable('staff_users').execute();
+      await s.dropIndex('idx_private_files_delete').execute();
+      await s.dropIndex('idx_private_files_claimed').execute();
+      await s.dropIndex('idx_private_files_owner').execute();
+      await s.dropTable('private_files').execute();
+    },
+  };
+
   return {
     async getMigrations() {
       return {
@@ -734,6 +1000,7 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         '006_mentions': m006,
         '007_tags_and_search': m007,
         '008_profile_and_cv': m008,
+        '009_trust_and_papers': m009,
       };
     },
   };

@@ -5,6 +5,7 @@ import type { DB } from './sql/schema.js';
 import { createAuthRepo } from './sql/repos/auth.js';
 import { createBlocksRepo } from './sql/repos/blocks.js';
 import { createChatsRepo } from './sql/repos/chats.js';
+import { createChecksRepo } from './sql/repos/checks.js';
 import { createCompaniesRepo } from './sql/repos/companies.js';
 import { createCvRepo } from './sql/repos/cv.js';
 import { createJobsRepo } from './sql/repos/jobs.js';
@@ -14,15 +15,19 @@ import { createServicesRepo } from './sql/repos/services.js';
 import { createFriendsRepo } from './sql/repos/friends.js';
 import { createGroupsRepo } from './sql/repos/groups.js';
 import { createNotificationsRepo } from './sql/repos/notifications.js';
+import { createPapersRepo } from './sql/repos/papers.js';
 import { createPostsRepo } from './sql/repos/posts.js';
+import { createPrivateFilesRepo } from './sql/repos/private-files.js';
 import { createProfileRepo } from './sql/repos/profile.js';
 import { createReactionsRepo } from './sql/repos/reactions.js';
 import { createRepliesRepo } from './sql/repos/replies.js';
 import { createReportsRepo } from './sql/repos/reports.js';
+import { createStaffRepo } from './sql/repos/staff.js';
 import { createStoriesRepo } from './sql/repos/stories.js';
 import { createTagsRepo } from './sql/repos/tags.js';
 import { createUploadsRepo } from './sql/repos/uploads.js';
 import { createUsersRepo } from './sql/repos/users.js';
+import { createVerificationRepo } from './sql/repos/verification.js';
 
 export type { UserRow } from './sql/repos/users.js';
 export type { PostMediaRow, PostRow } from './sql/repos/posts.js';
@@ -39,6 +44,11 @@ export type { BookingRow, ServiceRow } from './sql/repos/services.js';
 export type { CompanyRow } from './sql/repos/companies.js';
 export type { CvRow } from './sql/repos/cv.js';
 export type { CvLinkRow, TrainingRow, WorkRow } from './sql/repos/profile.js';
+export type { PrivateFileRow } from './sql/repos/private-files.js';
+export type { DocumentRow, RequestRow, ShareRow } from './sql/repos/papers.js';
+export type { VerificationRow } from './sql/repos/verification.js';
+export type { CompanyCheckRow, JobRequirementsRow, ReferenceRow } from './sql/repos/checks.js';
+export type { StaffRow } from './sql/repos/staff.js';
 export type { ReactionKind } from './sql/repos/reactions.js';
 export { directKey } from './sql/repos/chats.js';
 
@@ -66,6 +76,11 @@ export function createRepos(db: Kysely<DB>) {
     cvs: createCvRepo(db),
     profile: createProfileRepo(db),
     marketplace: createMarketplaceRepo(db),
+    privateFiles: createPrivateFilesRepo(db),
+    papers: createPapersRepo(db),
+    verification: createVerificationRepo(db),
+    checks: createChecksRepo(db),
+    staff: createStaffRepo(db),
   };
 }
 export type Repos = ReturnType<typeof createRepos>;
