@@ -4,6 +4,7 @@ import { nowIso } from '../../lib/time.js';
 import { limit } from '../../plugins/security.js';
 import { assertCleanText } from '../marketplace/guards.js';
 import { toCv } from '../marketplace/mappers.js';
+import { effectiveCv } from '../profile/service.js';
 
 /** One CV per person. It is private: an employer gets a copy only when the person applies to one of their jobs. */
 export const cvRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -11,10 +12,8 @@ export const cvRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = deps;
   app.addHook('onRequest', app.authenticate);
 
-  app.get('/', { schema: { response: { 200: cvResultSchema } } }, async (req) => {
-    const cv = await db.cvs.byUser(req.userId);
-    return { cv: cv ? toCv(cv) : null };
-  });
+  // The same CV the "Apply" button would send: the one made from the profile, or the old CV box for a person who only filled that in.
+  app.get('/', { schema: { response: { 200: cvResultSchema } } }, async (req) => ({ cv: await effectiveCv(db, req.userId) }));
 
   app.put('/', { config: limit(deps, 30, '1 hour'), schema: { body: putCvBodySchema, response: { 200: cvSchema } } }, async (req) => {
     const b = req.body;

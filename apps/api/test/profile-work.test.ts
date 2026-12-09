@@ -472,6 +472,23 @@ describe('applying for a job with the profile as the CV', () => {
     expect(list[0].cv.skills).toBe('Kitchen helper, Cooking, Cleaning');
   });
 
+  it('shows the same CV on GET /cv (the Apply button and the chat button read it), only to its owner', async () => {
+    const w = await worker();
+    const mine = (await w.call('GET', '/v1/cv')).json.cv;
+    expect(mine).toMatchObject({ fullName: 'Anika Rahman', phone: '', legalStatus: '', city: 'Porto', skills: 'Kitchen helper, Cooking, Cleaning' });
+    expect(typeof mine.updatedAt).toBe('string');
+    // somebody else, with an empty profile, gets nothing of it
+    const other = await signUp(t);
+    expect((await other.call('GET', '/v1/cv')).json).toEqual({ cv: null });
+    expect((await anon()('GET', '/v1/cv')).status).toBe(401);
+  });
+
+  it('prefers the profile over the old CV box when both exist', async () => {
+    const w = await worker();
+    await w.call('PUT', '/v1/cv', { fullName: 'Old Way', phone: '+351 912 000 000', legalStatus: '', city: 'Lisbon', skills: 'Cook' });
+    expect((await w.call('GET', '/v1/cv')).json.cv).toMatchObject({ fullName: 'Anika Rahman', phone: '' });
+  });
+
   it('still uses an old CV box when the profile has no trade or skills, and asks for one when there is nothing', async () => {
     const owner = await signUp(t);
     const job = await jobOf(owner);

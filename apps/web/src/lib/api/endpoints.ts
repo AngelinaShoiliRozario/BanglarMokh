@@ -8,6 +8,8 @@ import type {
   Conversation,
   Counters,
   CreateBookingBody,
+  CreateCvLinkBody,
+  CreatedCvLink,
   CreateCompanyBody,
   CreateJobBody,
   CreatePostBody,
@@ -15,6 +17,10 @@ import type {
   CreateServiceBody,
   CreateStoryBody,
   Cv,
+  CvDocument,
+  CvLang,
+  CvLink,
+  Features,
   Friend,
   FriendRequest,
   Group,
@@ -29,7 +35,6 @@ import type {
   PostSearchSort,
   PostSearchType,
   PostSearchWhen,
-  PutCvBody,
   Reply,
   SearchGroupsResult,
   SearchJobsResult,
@@ -45,12 +50,18 @@ import type {
   TagPage,
   TagSuggestion,
   TrendingTag,
+  Training,
+  TrainingBody,
+  TrustPage,
   UpdateCompanyBody,
   UpdateMeBody,
   UpdateServiceBody,
   UploadResult,
   UserBrief,
   UserProfile,
+  WorkCard,
+  WorkEntry,
+  WorkEntryBody,
 } from '@banglarmokh/contracts';
 import type { MentionPlace } from '@banglarmokh/contracts/mentions';
 import { http } from './http';
@@ -280,5 +291,31 @@ export const bookingsApi = {
 
 export const cvApi = {
   get: () => http.get<{ cv: Cv | null }>('/cv'),
-  put: (body: PutCvBody) => http.put<Cv>('/cv', body),
+};
+
+/** Change 6: the profile is the CV. Work card, work history, training, the CV paper, private links and the QR page. */
+export const profileApi = {
+  features: () => http.get<Features>('/features'),
+  /** The person's own work card (everything, whatever the audience switch says). */
+  myWork: () => http.get<WorkCard>('/me/work'),
+  /** Somebody else's work card. The server answers with empty lists when this viewer may not see it. */
+  workOf: (id: string) => http.get<WorkCard>(`/users/${id}/work`),
+  addWork: (body: WorkEntryBody) => http.post<WorkEntry>('/me/work-history', body),
+  updateWork: (id: string, body: WorkEntryBody) => http.put<WorkEntry>(`/me/work-history/${id}`, body),
+  removeWork: (id: string) => http.delete<{ ok: true }>(`/me/work-history/${id}`),
+  addTraining: (body: TrainingBody) => http.post<Training>('/me/trainings', body),
+  updateTraining: (id: string, body: TrainingBody) => http.put<Training>(`/me/trainings/${id}`, body),
+  removeTraining: (id: string) => http.delete<{ ok: true }>(`/me/trainings/${id}`),
+  cvDocument: (q: { lang: CvLang; photo: boolean; tick: boolean }) =>
+    http.get<CvDocument>('/me/cv-document', { query: { lang: q.lang, photo: q.photo ? '1' : '0', tick: q.tick ? '1' : '0' } }),
+  cvLinks: () => http.get<Items<CvLink>>('/me/cv-links'),
+  createCvLink: (body: CreateCvLinkBody) => http.post<CreatedCvLink>('/me/cv-links', body),
+  stopCvLink: (id: string) => http.post<{ ok: true }>(`/me/cv-links/${id}/stop`),
+  resetTrustCode: () => http.post<{ ok: true }>('/me/trust-code/reset'),
+};
+
+/** The two pages that work WITHOUT a login. They send no token on purpose. */
+export const publicApi = {
+  cv: (token: string) => http.get<CvDocument>(`/public/cv/${token}`, { auth: false }),
+  trust: (code: string) => http.get<TrustPage>(`/public/trust/${code}`, { auth: false }),
 };

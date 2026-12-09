@@ -10,8 +10,14 @@ export const paths = {
   bookings: '/bookings',
   /** My own profile (the round photo at the top of the home screen opens it). */
   myProfile: '/profile',
-  /** My own profile, scrolled to the CV builder. */
-  cv: '/profile#cv',
+  /** The screen where I change my own profile (name, photo, trade, skills, languages, "open to work"). */
+  editProfile: '/profile/edit',
+  /** My CV: made from my profile, with the PDF button and the private links. */
+  cv: '/cv',
+  /** The page a private CV link opens. It works without login. The secret is the last part of the address. */
+  publicCv: (token: string) => `/c/${token}`,
+  /** The page a CV's QR code opens: only the name and the checks. It works without login. */
+  trust: (code: string) => `/v/${code}`,
   search: '/search',
   /** The search page with the People tab already chosen (the "Find people" button of Community). */
   searchPeople: '/search?tab=people',

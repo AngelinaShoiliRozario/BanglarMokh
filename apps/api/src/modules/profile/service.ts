@@ -1,5 +1,6 @@
 import {
   languageSchema,
+  type Cv,
   type CvDocument,
   type CvSnapshot,
   type CvLang,
@@ -157,18 +158,27 @@ export const optionsOfLink = (link: CvLinkRow): CvOptions => ({
 });
 
 /**
- * The copy of the CV an employer receives when the person applies. It is made from the profile (one place to type everything).
+ * The CV as the Apply button and the chat button see it. It is made from the profile (one place to type everything).
  * The phone number is never part of it: the employer answers through the application chat. A person who only filled in the
  * old CV box (before the profile had a trade and skills) still works, with the numbers they typed there.
+ * "null" means: nothing to send yet, so the app offers "Fill in your profile".
  */
-export async function applicationCv(db: Database, userId: string): Promise<CvSnapshot | null> {
+export async function effectiveCv(db: Database, userId: string): Promise<Cv | null> {
   const me = await db.users.byId(userId);
   if (me) {
     const skills = parseSkills(me.skills);
     if (me.trade || skills.length > 0) {
-      return { fullName: me.name, phone: '', legalStatus: '', city: me.city ?? '', skills: [me.trade, ...skills].filter(Boolean).join(', ').slice(0, 200) };
+      return { fullName: me.name, phone: '', legalStatus: '', city: me.city ?? '', skills: [me.trade, ...skills].filter(Boolean).join(', ').slice(0, 200), updatedAt: nowIso() };
     }
   }
   const legacy = await db.cvs.byUser(userId);
-  return legacy ? { fullName: legacy.fullName, phone: legacy.phone, legalStatus: legacy.legalStatus, city: legacy.city, skills: legacy.skills } : null;
+  return legacy ? { fullName: legacy.fullName, phone: legacy.phone, legalStatus: legacy.legalStatus, city: legacy.city, skills: legacy.skills, updatedAt: legacy.updatedAt } : null;
+}
+
+/** The copy an employer receives when the person applies: the same CV, without the "updated" time. */
+export async function applicationCv(db: Database, userId: string): Promise<CvSnapshot | null> {
+  const cv = await effectiveCv(db, userId);
+  if (!cv) return null;
+  const { updatedAt: _updatedAt, ...snapshot } = cv;
+  return snapshot;
 }

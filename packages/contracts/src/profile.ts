@@ -151,6 +151,7 @@ export type CvLink = z.infer<typeof cvLinkSchema>;
 
 /** The secret part of the address is sent ONCE, when the link is made. Only its hash is kept. */
 export const createdCvLinkSchema = z.object({ link: cvLinkSchema, token: z.string() });
+export type CreatedCvLink = z.infer<typeof createdCvLinkSchema>;
 export const cvLinksResultSchema = z.object({ items: z.array(cvLinkSchema) });
 
 export const cvTokenParamsSchema = z.object({ token: z.string().min(20).max(64).regex(/^[A-Za-z0-9_-]+$/) });

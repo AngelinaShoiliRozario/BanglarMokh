@@ -1,7 +1,7 @@
 import type { Me, UpdateMeBody } from '@banglarmokh/contracts';
 import { cities, districts } from '@banglarmokh/contracts/constants';
 import { Camera, ShieldCheck, X } from 'lucide-react';
-import { useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/layout/Screen';
@@ -16,6 +16,8 @@ import { useUpdateMe } from '@/lib/api/hooks/users';
 import { errorText } from '@/lib/error-text';
 import { useSession } from '@/lib/session';
 import { ACCEPT, checkFile, uploadFile } from '@/lib/upload';
+import { EditWork, type WorkDraft } from './EditWork';
+import { FIELD, Field } from './formParts';
 
 type City = (typeof cities)[number];
 type District = (typeof districts)[number];
@@ -23,7 +25,6 @@ type District = (typeof districts)[number];
 const asCity = (v: string | null): City | null => ((cities as readonly string[]).includes(v ?? '') ? (v as City) : null);
 const asDistrict = (v: string | null): District | null => ((districts as readonly string[]).includes(v ?? '') ? (v as District) : null);
 
-const FIELD = 'h-12 w-full rounded-xl border border-line-2 bg-white px-3.5 text-sm font-semibold outline-none focus:border-brand';
 const BIO_MAX = 300;
 
 /** Change your own details. Only what you really changed is sent to the server. */
@@ -47,7 +48,15 @@ function EditForm({ me }: { me: Me }) {
   const [city, setCity] = useState<City | null>(asCity(me.city));
   const [district, setDistrict] = useState<District | null>(asDistrict(me.district));
   const [area, setArea] = useState(me.area ?? '');
-  const [speaks, setSpeaks] = useState(me.speaks ?? '');
+  const [work, setWork] = useState<WorkDraft>(() => ({
+    trade: me.trade ?? '',
+    skills: me.skills,
+    languages: me.languages,
+    openOn: me.openToWork?.on ?? false,
+    openFrom: me.openToWork?.from ?? '',
+    audience: me.openToWork?.audience ?? 'employers',
+    visibility: me.workVisibility,
+  }));
   const [avatarUrl, setAvatarUrl] = useState<string | null>(me.avatarUrl);
   const [coverUrl, setCoverUrl] = useState<string | null>(me.coverUrl);
   const [uploading, setUploading] = useState<'avatar' | 'cover' | null>(null);
@@ -60,12 +69,19 @@ function EditForm({ me }: { me: Me }) {
   if (city && city !== me.city) patch.city = city;
   if (district !== asDistrict(me.district)) patch.district = district;
   if ((area.trim() || null) !== me.area) patch.area = area.trim() || null;
-  if ((speaks.trim() || null) !== me.speaks) patch.speaks = speaks.trim() || null;
+  if ((work.trade.trim() || null) !== me.trade) patch.trade = work.trade.trim() || null;
+  if (JSON.stringify(work.skills) !== JSON.stringify(me.skills)) patch.skills = work.skills;
+  if (JSON.stringify(work.languages) !== JSON.stringify(me.languages)) patch.languages = work.languages;
+  const open = { on: work.openOn, from: work.openOn && work.openFrom ? work.openFrom : null, audience: work.audience };
+  const before = me.openToWork ?? { on: false, from: null, audience: 'employers' as const };
+  if (JSON.stringify(open) !== JSON.stringify({ on: before.on, from: before.from, audience: before.audience })) patch.openToWork = open;
+  if (work.visibility !== me.workVisibility) patch.workVisibility = work.visibility;
   if (avatarUrl !== me.avatarUrl) patch.avatarUrl = avatarUrl;
   if (coverUrl !== me.coverUrl) patch.coverUrl = coverUrl;
 
   const dirty = Object.keys(patch).length > 0;
-  const valid = name.trim().length >= 2 && city !== null;
+  // A trade is one short line of at least 2 letters (or empty).
+  const valid = name.trim().length >= 2 && city !== null && (work.trade.trim() === '' || work.trade.trim().length >= 2);
   const cover = mediaSrc(coverUrl);
 
   const pick = async (kind: 'avatar' | 'cover', e: ChangeEvent<HTMLInputElement>) => {
@@ -214,30 +230,16 @@ function EditForm({ me }: { me: Me }) {
             <input id={`${formId}-area`} value={area} maxLength={40} onChange={(e) => setArea(e.target.value)} className={FIELD} />
           </Field>
 
-          <Field label={t('profile.edit.speaks')} htmlFor={`${formId}-speaks`} hint={t('profile.edit.speaksExample')}>
-            <input id={`${formId}-speaks`} value={speaks} maxLength={80} onChange={(e) => setSpeaks(e.target.value)} className={FIELD} />
-          </Field>
+          <EditWork draft={work} onChange={(next) => setWork((w) => ({ ...w, ...next }))} />
 
           <div className="flex items-center gap-2.5 rounded-2xl bg-brand-tint px-4 py-3 text-xs font-semibold leading-[18px] text-ink-2">
             <ShieldCheck size={20} strokeWidth={2} className="flex-none text-brand" aria-hidden="true" />
-            {t('profile.edit.publicNote')}
+            {work.visibility === 'everyone' ? t('work.edit.publicNoteWork') : t('profile.edit.publicNote')}
           </div>
 
           <InlineError>{error}</InlineError>
         </div>
       </form>
     </Screen>
-  );
-}
-
-function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-bold text-muted">
-        {label}
-      </label>
-      {children}
-      {hint && <span className="text-[11px] text-muted-2">{hint}</span>}
-    </div>
   );
 }

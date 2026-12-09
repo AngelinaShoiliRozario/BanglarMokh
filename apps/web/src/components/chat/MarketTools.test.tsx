@@ -51,10 +51,10 @@ describe('CvChip ("Send my Portuguese CV" above the message box)', () => {
     expect(await screen.findByRole('button', { name: /Send my Portuguese CV/ })).toBeInTheDocument();
   });
 
-  it('without a CV it offers "Build my CV first" (a link to the CV builder) and no way to send', async () => {
+  it('without a CV it offers "Fill in my profile first" (a link to Edit profile, where the trade and skills are typed) and no way to send', async () => {
     vi.mocked(cvApi.get).mockResolvedValue({ cv: null });
     await renderApp(<CvChip chatId="chat-0000001" name="Imran" />);
-    expect(await screen.findByRole('link', { name: /Build my CV first/ })).toHaveAttribute('href', '/profile#cv');
+    expect(await screen.findByRole('link', { name: /Fill in my profile first/ })).toHaveAttribute('href', '/profile/edit');
     expect(screen.queryByRole('button', { name: /Send my Portuguese CV/ })).not.toBeInTheDocument();
   });
 
@@ -66,6 +66,20 @@ describe('CvChip ("Send my Portuguese CV" above the message box)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Send your CV?' });
     expect(dialog).toHaveTextContent('Imran Hossain will get a message with your name, phone, city, legal status and skills.');
     expect(chatsApi.send).not.toHaveBeenCalled();
+  });
+
+  it('a CV made from the profile has no phone number: the pop-up says so and the message has no empty "Contacto" line', async () => {
+    const user = userEvent.setup();
+    vi.mocked(cvApi.get).mockResolvedValue({ cv: { ...CV, phone: '', legalStatus: '' } });
+    vi.mocked(chatsApi.send).mockResolvedValue({ id: 'message-0001' } as never);
+    await renderApp(<CvChip chatId="chat-0000001" name="Imran Hossain" />);
+    await user.click(await screen.findByRole('button', { name: /Send my Portuguese CV/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send your CV?' });
+    expect(dialog).toHaveTextContent('Imran Hossain will get a message with your name, city and skills. Your phone number is not sent.');
+    await user.click(within(dialog).getByRole('button', { name: 'Send CV' }));
+    await waitFor(() => expect(chatsApi.send).toHaveBeenCalled());
+    const text = (vi.mocked(chatsApi.send).mock.calls[0]?.[1] as { text: string }).text;
+    expect(text.split('\n')).toEqual(['📄 Currículo Vitae', 'Rafi Ahmed', 'Cidade: Lisbon', 'Competências: Kitchen helper']);
   });
 
   it('"Cancel" sends nothing and closes the pop-up', async () => {

@@ -79,6 +79,11 @@ describe('cvMessageText', () => {
     ]);
   });
 
+  it('sends no empty phone line for a CV made from the profile (the employer answers in the chat)', () => {
+    const text = cvMessageText({ ...cv, phone: '', legalStatus: '' });
+    expect(text.split('\n')).toEqual(['📄 Currículo Vitae', 'Rafi Ahmed', 'Cidade: Lisbon', 'Competências: Kitchen helper']);
+  });
+
   it('leaves out the legal status line when it is empty', () => {
     const text = cvMessageText({ ...cv, legalStatus: '   ' });
     expect(text).not.toContain('Situação legal');
@@ -87,7 +92,7 @@ describe('cvMessageText', () => {
 });
 
 describe('PRICE', () => {
-  it('only holds the preview prices of the "coming soon" sheet', () => {
-    expect(PRICE).toEqual({ verify: '€4.99', pro: '€9.99', boost: '€14.99' });
+  it('only holds the preview price of the "coming soon" job boost. There is no price for a green tick: trust is never sold', () => {
+    expect(PRICE).toEqual({ boost: '€14.99' });
   });
 });

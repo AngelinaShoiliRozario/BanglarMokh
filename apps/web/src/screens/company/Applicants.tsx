@@ -67,7 +67,7 @@ function ApplicantRow({ applicant: a }: { applicant: Applicant }) {
   };
 
   const facts: Array<[string, string]> = [
-    [t('cv.fields.fullName'), a.cv.fullName],
+    [t('company.applicants.name'), a.cv.fullName],
     [t('company.applicants.legal'), a.cv.legalStatus],
     [t('company.applicants.city'), a.cv.city ? cityLabel(t, a.cv.city) : ''],
     [t('company.applicants.skills'), a.cv.skills],
@@ -134,7 +134,7 @@ function ApplicantRow({ applicant: a }: { applicant: Applicant }) {
                   {a.cv.phone}
                 </a>
               ) : (
-                '–'
+                <span className="font-medium text-muted">{t('company.applicants.phoneHidden')}</span>
               )}
             </dd>
             {facts.map(([label, value]) => (

@@ -35,6 +35,9 @@ const Profile = screen(() => import('@/screens/profile/Profile'), 'Profile');
 const MyProfile = screen(() => import('@/screens/profile/Profile'), 'MyProfile');
 const EditProfile = screen(() => import('@/screens/profile/EditProfile'), 'EditProfile');
 const Settings = screen(() => import('@/screens/profile/Settings'), 'Settings');
+const CvPage = screen(() => import('@/screens/cv/CvPage'), 'CvPage');
+const PublicCv = screen(() => import('@/screens/cv/PublicCv'), 'PublicCv');
+const TrustPage = screen(() => import('@/screens/cv/TrustPage'), 'TrustPage');
 const Report = screen(() => import('@/screens/report/Report'), 'Report');
 const Safety = screen(() => import('@/screens/safety/Safety'), 'Safety');
 const CreateStory = screen(() => import('@/screens/stories/CreateStory'), 'CreateStory');
@@ -88,6 +91,8 @@ export function AppRoutes() {
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/bookings" element={<Bookings />} />
             <Route path="/profile/edit" element={<EditProfile />} />
+            {/* My CV (made from the profile), with the PDF button and the private links */}
+            <Route path="/cv" element={<CvPage />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/u/:id" element={<Profile />} />
             <Route path="/report" element={<Report />} />
@@ -111,6 +116,10 @@ export function AppRoutes() {
             <Route path="/call/group/:chatId" element={<GroupCall />} />
           </Route>
         </Route>
+
+        {/* Two pages that open WITHOUT login, for an employer who does not have the app: a private CV link and the page behind a CV's QR code */}
+        <Route path="/c/:token" element={<PublicCv />} />
+        <Route path="/v/:code" element={<TrustPage />} />
 
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />

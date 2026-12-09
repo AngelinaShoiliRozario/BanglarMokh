@@ -66,7 +66,7 @@ function ApplyBody({ job, onClose }: { job: Job; onClose: () => void }) {
       {cv.data && !cv.data.cv && (
         <div className="flex flex-col items-center gap-3 rounded-2xl bg-note p-4 text-center">
           <p className="m-0 text-sm font-semibold leading-snug text-note-ink">{t('jobs.apply.noCv')}</p>
-          <ButtonLink to={paths.cv} onClick={onClose}>
+          <ButtonLink to={paths.editProfile} onClick={onClose}>
             {t('jobs.apply.buildCv')}
           </ButtonLink>
         </div>
@@ -81,7 +81,7 @@ function ApplyBody({ job, onClose }: { job: Job; onClose: () => void }) {
               </span>
               <div className="min-w-0">
                 <p className="m-0 truncate text-sm font-extrabold text-ink">{t('jobs.apply.cvTitle', { name: cv.data.cv.fullName })}</p>
-                <p className="m-0 text-xs leading-snug text-ptGreen-600">{t('jobs.apply.cvShared')}</p>
+                <p className="m-0 text-xs leading-snug text-ptGreen-600">{t(cv.data.cv.phone ? 'jobs.apply.cvShared' : 'jobs.apply.cvSharedProfile')}</p>
               </div>
             </div>
             <Fa name="circle-check" strokeWidth={2.2} className="flex-none text-[22px] text-ptGreen-600" />

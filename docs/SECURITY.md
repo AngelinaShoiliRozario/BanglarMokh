@@ -74,16 +74,16 @@ Jobs and services are where scammers go first ("pay me 300 euros and I will give
 | Protection | How it works | Where |
 |---|---|---|
 | The green check cannot be bought | A company gets the green **Verified** check only when a person from the team runs `npm run staff:verify-company -- <company-id>` (in `apps/api`) after checking the company in the official register. **There is no API route and no button for it.** If a company changes its name or its tax number (NIPC), the check is removed until the team looks again | `db/verify-company-cli.ts`, `modules/companies/routes.ts` |
-| Payments are off | "Get verified", "Pro" and "Boost job" open a **"coming soon"** sheet. It has **no box** for a card, MB WAY or Multibanco detail, the Pay button is off, and the server has **no payment route**. So nothing can be paid, nothing can be granted, and nobody can type a payment detail into the app | `components/market/PaymentSheet.tsx` |
+| Payments are off | The only pay pop-up left is "Boost job" (company screen). It opens a **"coming soon"** sheet. It has **no box** for a card, MB WAY or Multibanco detail, the Pay button is off, and the server has **no payment route**. So nothing can be paid, nothing can be granted, and nobody can type a payment detail into the app. The old "Get verified" and "Pro" pop-ups were removed: **a tick of trust can never be bought**, only a check by a person can give one | `components/market/PaymentSheet.tsx` |
 | No fake staff names | A job title, service title or company name that contains "banglarmokh", "moderator", "official", "verified" or "staff" is refused | `modules/marketplace/guards.ts` |
 | No sensitive numbers | Every marketplace text refuses bank card numbers, IBANs and passport-like numbers (`sensitive_data`) | `modules/marketplace/guards.ts` |
 | Who can write to whom | Normal chats are for friends only. A chat that starts from a job or a service is a **marketplace chat** and can only be opened from the listing: a person can write to the owner of a job or a service; an employer can write **only to a person who applied** to one of their jobs; the two people of a booking can write to each other. Nobody can message a stranger out of the blue | `modules/chats`, `modules/jobs`, `modules/services`, `modules/companies`, `modules/bookings` |
 | A warning inside the chat | Every marketplace chat shows a yellow note at the top ("Never pay money to get a job or a service. Do not send bank, card or passport numbers.") with a **Report this chat** link | `components/chat/MarketTools.tsx` |
 | Reports | A job or a service can be reported (fake offer, money asked, other scam, hate, false information, other). After 3 reports from trusted accounts it is hidden automatically, like a post. The person can block the owner in the same step | `modules/reports` |
-| Your CV is private | Only you can read your CV. When you apply, the employer gets a **copy** for that one job, and only the company that owns the job can read it. Sending the CV in a chat needs a pop-up that names who gets it, and then sends **one plain text message** | `modules/cv`, `modules/companies`, `CvChip` |
+| Your CV is private | Your CV is made from your profile, and only you can read it from your account. When you apply, the employer gets a **copy** for that one job (with **no phone number**: the server keeps only a hash of it), and only the company that owns the job can read it. Sending the CV in a chat needs a pop-up that names who gets it, and then sends **one plain text message**. Sharing it outside the app is a separate private link: see section 9 | `modules/cv`, `modules/profile`, `modules/companies`, `MarketTools` |
 | The booking address | The provider sees the address of a booking **only after accepting it**. Before that, the server hides it (not only the screen) | `modules/marketplace/mappers.ts` |
 | Only the owner can change | Every change to a job, company, service, booking, applicant or question checks that it is yours. If it is not, the server answers "not found" (404), so nobody can learn which ids exist | all `routes.ts` files |
-| Limits on writing | Per person per hour: create a company 5, create a job 10, create a service 10, apply 30, ask a question 30, book 20, save the CV 30, start a chat from a listing 30 | `limit(...)` in each route |
+| Limits on writing | Per person per hour: create a company 5, create a job 10, create a service 10, apply 30, ask a question 30, book 20, save the CV 30, start a chat from a listing 30. The limits of the work card, CV links and the QR code are in section 9 | `limit(...)` in each route |
 | Your own data | "Delete account" erases the CV, company, jobs, applications, questions, services and bookings | `marketplace.eraseUser` |
 
 **Check it:** `apps/api/test/marketplace.test.ts` (45 tests) tries the attacks. For example: nobody can give their own company the green check by sending extra fields; changing the name or tax number removes the check; the tax number is never shown to workers; an employer can only contact people who applied; another company cannot see or change an applicant; the provider sees the customer address only after accepting; 3 different people hide a job and the employer cannot bring it back; a person only ever sees their own CV; deleting an account removes the CV, company, jobs, services and bookings. `security.test.ts` and the last test of that file check that every one of these routes answers 401 without a login. The web side is covered by `jobs.test.tsx`, `services.test.tsx`, `bookings.test.tsx`, `company.test.tsx`, `cv.test.tsx`, `MarketTools.test.tsx`, `report.test.tsx` and `profile.test.tsx`.
@@ -110,7 +110,8 @@ Jobs and services are where scammers go first ("pay me 300 euros and I will give
 | No tracking | `Referrer-Policy: no-referrer`. No analytics, no fonts or scripts from other websites (fonts are bundled) |
 | Public story warning | When a story is public, the screen says: never write phone, passport or bank numbers |
 | Phone links | An employer sees an applicant's phone as a `tel:` link that keeps **only digits and +**, so a strange text can never turn into another kind of link |
-| The CV on paper | The PDF file name is built from letters, marks and numbers only (no slash, dot, quote or tag). Whatever is typed in a CV box is shown as plain text, also on the paper copy |
+| The CV on paper | The PDF is made by the phone's own print window ("Save as PDF"), so nothing is sent to a server. Its file name is built from letters, marks and numbers only (no slash, dot, quote or tag). Every word on the CV (a name, an employer, the bio) is shown as plain text, also on the paper copy and on the public page of a private link |
+| Public pages | The two pages that open without a login (`/c/…` a private CV link, `/v/…` a QR page) send no analytics, ask search engines to keep away (`robots` tag and `robots.txt`), change the tab title to a plain sentence with **no name in it**, and never put the secret in a `Referer` header (`no-referrer`) |
 | Icons | Icons are inline SVG made at build time. No icon font and no request to another website (so the CSP above keeps working) |
 | Calls | **The call screens are a preview.** They never ask for the camera or the microphone and send nothing. Each screen says so, and an automatic test checks that `getUserMedia` is never called |
 | Keyboard and screen readers | Pop-ups trap the focus and close with Escape. Auto-advance of stories stops when the person prefers reduced motion. Decorative patterns are hidden from screen readers and from high-contrast mode |
@@ -142,6 +143,17 @@ The API **will not start** in production if:
 The web app and the API should look like **one website** to the browser. The proxy below serves the built web files and forwards `/v1` and `/uploads` to the API. That keeps the cookie on one domain (the safest setup) and lets you send the security headers as real HTTP headers, which is stronger than the meta tag (for example `frame-ancestors` only works as a header).
 
 ```nginx
+# /etc/nginx/snippets/security-headers.conf
+# nginx forgets the add_header lines of the outer block when a location has its own add_header, so every location includes this file.
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'" always;
+```
+
+```nginx
 server {
     listen 443 ssl;
     http2 on;
@@ -151,13 +163,27 @@ server {
     root /var/www/banglarmokh/web;            # the folder apps/web/dist
     client_max_body_size 45m;                 # a little more than the 40 MB video limit
 
-    # Security headers for every answer
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "no-referrer" always;
-    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
-    add_header Cross-Origin-Opener-Policy "same-origin" always;
-    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'" always;
+    include snippets/security-headers.conf;   # every answer
+
+    # PRIVATE CV LINKS AND QR PAGES. The address holds a secret (/v1/public/cv/<secret>), so it is never written to the access log.
+    # Put this block BEFORE the /v1/ block. The API also sends X-Robots-Tag and its own log hides the secret.
+    location /v1/public/ {
+        access_log off;
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        include snippets/security-headers.conf;
+        add_header Cache-Control "no-store" always;
+    }
+    # The pages people open from a shared link or a QR code: the same app (index.html), but no log and no search engines.
+    location ~ ^/(c|v)/ {
+        access_log off;
+        include snippets/security-headers.conf;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+        try_files /index.html =404;
+    }
 
     # The API (JSON) and the uploaded files
     location /v1/ {
@@ -173,25 +199,61 @@ server {
 
     # Files with a hash in the name never change: cache them for a year
     location /assets/ {
+        include snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable";
-        add_header X-Content-Type-Options "nosniff" always;
     }
 
     # Every other address is the app (single-page app). Never cache index.html.
     location / {
+        include snippets/security-headers.conf;
         try_files $uri /index.html;
         add_header Cache-Control "no-cache";
-        add_header X-Content-Type-Options "nosniff" always;
     }
 }
 ```
 
 Notes:
 
-- nginx forgets the `add_header` lines of the outer block when a `location` has its own `add_header`. That is why the two locations repeat `X-Content-Type-Options`. If you add more headers in a location, copy the security headers there too, or use `include security-headers.conf;`.
+- nginx forgets the `add_header` lines of the outer block when a `location` has its own `add_header`. That is why every location above includes `snippets/security-headers.conf`. If you add a new location with its own `add_header`, include that file there too.
+- **The two `access_log off` blocks matter.** A private CV link opens `/c/<secret>` and the page then asks the API for `/v1/public/cv/<secret>`; a QR page does the same with `/v/<code>` and `/v1/public/trust/<code>`. If the web server wrote those addresses into its log, everybody who can read the log could open the CVs. Check with `curl -s -o /dev/null https://app.example.com/v1/public/cv/x` and then `grep public /var/log/nginx/access.log`: nothing must be written.
 - The `Permissions-Policy` above switches the camera and microphone **off** for the whole site. When real calling is built, change it to `camera=(self), microphone=(self)`.
 - Start the API with `TRUST_PROXY=true`, `HOST=127.0.0.1` (so only the proxy can reach it) and `NODE_ENV=production`.
 - The `Host` of the proxy and `CORS_ORIGINS` must match your real address, for example `CORS_ORIGINS=https://app.example.com`.
+
+## 9. Profile, work card, CV and private links
+
+A profile can hold a trade, skills, languages, work history and training. A person can turn it into a **CV on paper** (PDF), share it as a **private link**, and put a **QR code** on it. These are the first pages that open **without a login**, so they have their own rules. Each row says what protects people, and where to look.
+
+| Protection | How it works | Where |
+|---|---|---|
+| One rule for "who sees the work card" | A stranger sees only name, photo and city. A friend sees the work card (trade, skills, languages, work history, training). The person always sees their own. The person can open the card to everybody; the default is **friends only**. The same function answers the profile, work-history and training calls, so one call cannot show what another hides. A person who blocked the viewer looks like "not found" | `modules/profile/service.ts` (`canSeeWorkCard`) |
+| "Open to work" has its own audience | **Employers** (the default: companies that BanglarMokh has checked), **everyone**, or **nobody**. A visitor gets the answer only when the person is open to work and the audience allows that visitor. The person always sees their own setting | `openToWorkFor` |
+| No sensitive numbers, no fake badges | Trade, skills, job titles, employers and training refuse card numbers, IBANs, passport-like numbers, and words like "verified", "official" and "staff" | `modules/marketplace/guards.ts` |
+| Ticks are earned, not typed | Only the **Phone** tick exists now. It comes from the real sign-up code, with the date. A person cannot write a tick into their own profile, and a tick is never sold. The other ticks come with the checks that need people (see the switches below) | `trustTicks` |
+| The phone on a CV is typed for that one paper | The server keeps only a **hash** of a phone number, so it cannot print one. A person who wants a number on the paper types it for that one link or print. It is checked, shown on that paper only, and **never saved on the account**. The default is "Contact through the app" | `contactPhoneSchema`, `cv_links.phone` |
+| A private link has a long secret | 192 random bits. Only `sha256("cv-link:" + secret)` is saved, so a stolen database cannot open any link. The secret is shown **once**, in the share pop-up, and never again | `newCvToken` |
+| A link ends | 1, 7 or 30 days (7 is the default). A person can have at most 10 working links. **Stop sharing** ends a link at once. The person sees how many times it was opened and until when it works | `modules/profile/routes.ts` |
+| A bad link tells nothing | A wrong, old or stopped link, and a link of a deleted account, all give the **same** answer ("This link does not work any more", 404). Nobody can learn which links are real | `modules/profile/public.ts` |
+| Kept out of search engines, logs and the "Referer" | The public answers send `X-Robots-Tag: noindex, nofollow, noarchive`. The pages say the same in a `robots` tag, and `robots.txt` has `Disallow` for `/c/` and `/v/`. The pages send no `Referer`. The API's own request log writes `/v1/public/cv/[secret]`. **The web host must do the same**: see the nginx example and the go-live list | `lib/log.ts`, `lib/no-index.ts`, `public/robots.txt` |
+| The openers are not watched | No address, name or device of a person who opens a link is saved in the database. Only a counter goes up. (The normal request log still has the caller's address, like for every request, but the secret in it is hidden.) | `cvLinks.addOpen` |
+| The QR page shows almost nothing | The QR code on the paper opens `/v/<code>`: the **name** and the **ticks with their dates**, and nothing else (no paper, no number, no phone, no city). The code belongs to one person. "Make a new code" (5 per hour) makes the old QR stop working | `GET /v1/public/trust/:code` |
+| What a shared CV shows | Only what the person chose. The share pop-up lists it **before** the link is made: name, trade, city, skills, languages, work history, training, **and the "About me" text of the profile**. A photo, the tick with its QR, and a phone number are added only when the person switches them on (the tick is on by default, the photo and the phone are off) | `buildCvDocument` |
+| Plain text only | React writes every word of a CV as text, so a name, an employer or a bio can never become a link, a tag or a script. The link to WhatsApp is built with `encodeURIComponent` and opens with `rel="noopener noreferrer"` | `CvPaper`, `ShareCvSheet` |
+| The PDF is made on the phone | "Download PDF" opens the browser's print window. No paper is sent to a server, and the server has no PDF code to attack. The file name is letters, marks and numbers only | `lib/print-cv.ts` |
+| Limits | Per person per hour: add, change or delete a job 60, a training 60, make a CV link 20, stop a link 60, new QR code 5. Per address per minute: open a public CV or QR page 60. At most 20 jobs, 20 trainings, 12 skills, 6 languages and 10 working links per person | `limit(...)`, `profileLimits` |
+| Only the owner can change | Every change or "stop" checks the owner. For everybody else the answer is "not found" | `modules/profile/routes.ts` |
+| Your own data | "Delete account" removes the work history, training, links and QR code (`on delete cascade`, checked in `migration-profile.test.ts`) | migration `008_profile_and_cv` |
+| The risky parts are OFF | Private documents, ID checks, the checker screen for staff, company and agency checks, and references are switched **off** until the people and the papers around them are ready. A switch is a setting of the server (`FEATURE_VERIFICATION`, `FEATURE_PRIVATE_DOCUMENTS`, `FEATURE_COMPANY_CHECKS`, `FEATURE_REFERENCES`), and the web app reads it from `GET /v1/features` | `config.ts`, `modules/profile/routes.ts` |
+
+**Check it:** `apps/api/test/profile-work.test.ts` tries the attacks: a stranger cannot read the work card, the work history or the training (one rule for all three calls); a person who blocked me looks like "not found"; a secret is shown once and only its hash is saved; a wrong, a stopped and an old secret give the same answer; a link opens without a login, counts the open and carries `X-Robots-Tag`; a phone number is on the paper only when it was typed for that link and a bad one is refused; the 11th link is refused; only the owner can stop a link; a deleted account's link stops; the QR page shows only a name and ticks; a new QR code kills the old one. `log-privacy.test.ts` checks that the request log hides the secret. `migration-profile.test.ts` runs the migration on an old database, checks the safe defaults and the cascade, and runs it back. The web side: `screens/cv/cv.test.tsx` (the paper in 3 languages, the share pop-up, the secret shown once, the public page, `noindex`, the QR page), `edit-profile.test.tsx`, `work-panel.test.tsx` and `profile.test.tsx`. **In a real Chrome** (`apps/web/e2e/profile-cv.e2e.ts`, 12 tests): the person fills in the profile, makes the CV in 3 languages, the PDF has **one page** with no app buttons on it, the private link opens in a window with **no login**, "Stop sharing" makes it fail, the QR page opens, a new QR code makes the old QR page stop working, and a stranger and a friend see what they should.
+
+**Known gaps (please read):**
+
+- A private link is like a key: **anyone who gets the link can open it** until it ends or is stopped. The share pop-up says so, and "Stop sharing" is one tap. A PDF that somebody already saved cannot be taken back.
+- The counter cannot tell people from machines: WhatsApp and other apps may open a link once to make a small preview, so the number can be one higher than the number of people.
+- The "About me" text of the profile is on a shared CV (the pop-up says so). Do not write phone numbers or addresses there.
+- The print window is the browser's, so the page layout of the PDF depends on the phone's browser. It was checked in Chrome only, not in Safari.
+- The tick "Phone" says only that the person has a working SIM at sign-up. It is **not** a proof of who the person is. The checks that prove more (documents, a reference, the ID check) need trained people and are off.
 
 ## Go-live checklist
 
@@ -207,7 +269,8 @@ Copy this into an issue and tick it off.
 - [ ] `npm audit` is clean and `npm ci` is used for the build.
 - [ ] Tags: someone reads tag reports from day one, and adds new scam words to `TAG_BLOCKLIST`. The hourly clean-up of unused photos works (`npm run staff:cleanup-uploads -- --dry-run`).
 - [ ] `ffmpeg` and `ffprobe` are installed on the API server, and `npm run staff:backfill-videos` was run once (back up `UPLOAD_DIR` first).
-- [ ] **Terms of Use and Privacy Policy** pages exist and are linked from the welcome screen. The privacy policy explains what you store (name, city, photo, posts, hashed phone number, and for jobs and services the CV, company and bookings), why, for how long, and how to ask for deletion. The terms say that asking a worker for money for a job, a contract or papers is forbidden.
+- [ ] **Terms of Use and Privacy Policy** pages exist and are linked from the welcome screen. The privacy policy explains what you store (name, city, photo, posts, hashed phone number, and for jobs and services the work history, training, CV links, company and bookings), why, for how long, and how to ask for deletion. It also says what a **private CV link** shows, who can open it, for how long, and how to stop it. The terms say that asking a worker for money for a job, a contract or papers is forbidden.
+- [ ] **The web host does not write the secret addresses to its log** (`/c/…`, `/v/…`, `/v1/public/…`: see the nginx example), sends `X-Robots-Tag: noindex, nofollow, noarchive` for them, and `/robots.txt` of the web app is served. Test it with the `curl` and `grep` from section 8. Do the same for any other log (a CDN, a load balancer, an error tool) that sees addresses.
 
 **Soon after launch**
 - [ ] Somebody reads the **reports** every day (there is no admin screen yet), **including reported jobs, services and marketplace chats**. Decide what happens to hidden listings and repeat offenders.

@@ -84,6 +84,26 @@ These parts are not in the Culture bg design. They follow Facebook's well-known 
 
 **Check it:** `MediaGrid.test.tsx` and `lib/media.test.ts` (all layouts), `PostCard.test.tsx`, `comments/comments.test.tsx` (branching, "Replying to", the panel), `comments/mentions.test.tsx` and `lib/mentions.test.ts` (the @ list, keys, places that move while you edit), and the browser tests `e2e/comments.e2e.ts` (real sizes and tap areas) and `e2e/search.e2e.ts` (type, filter, tag page, recent searches, in three languages at phone size), `CreatePost.test.tsx` (upload, remove, preview, limits), `screens/search/Search.test.tsx`. The demo data (`npm run seed` in `apps/api`) has posts with 1, 2, 3, 4, 5 and 8 photos, made from small pictures the app draws itself, so you can see every layout.
 
+## Profile, work card and CV
+
+The profile is the place where a person shows who they are for work, with as little typing as possible, and where the CV comes from. One person types a fact once: the profile fills the CV, the application for a job, and the chat message with the CV.
+
+| Part | How it works | Where |
+|---|---|---|
+| **Profile tabs** | **Overview · Work & CV · Posts · Photos**. On another person's profile, the Work tab shows only what the work card rules allow (see [SECURITY.md](SECURITY.md#9-profile-work-card-cv-and-private-links)); a stranger gets "nothing to show yet" and never learns what is hidden | `screens/profile/Profile.tsx`, `WorkPanel.tsx` |
+| **Checks (ticks)** | A small row under the name: **Phone** now, with the date. "What do the ticks mean?" opens a sheet that says what each check means in plain words, and says that a tick is **not** a promise of a job and does **not** prove that a person is honest. ID, Work-ready and References are in the design, and show up only when the people and papers for them exist | `screens/profile/TrustStrip.tsx` |
+| **Open to work** | A small green pill under the name and the trade ("Open to work", or "Open to work from Feb 1, 2027" when the start is in the future). The person chooses who sees it: employers (default), everyone, or nobody | `screens/profile/EditWork.tsx` |
+| **Switch account** | The small button next to the profile switches between **Personal profile** and **Company page**, so a person who posts jobs does not hunt for it | `screens/profile/AccountSwitch.tsx` |
+| **Work & CV tab** | The jobs a person did (newest first, the one they still have on top) and the training and licences they hold. On your own page every row can be changed and there are "Add a job" and "Add training or licence" buttons. A pop-up has only the fields that matter (title, employer, city, from, until or "I still work here"). The months use the phone's own month picker, so nobody types a date | `WorkPanel.tsx` |
+| **Edit profile** | One page for the cover and profile photo, name, Bangla name, bio, city, district and area, trade, skills (chips, at most 12), languages with a level, "open to work", and who can see the work card. A grey line under each switch says what it does | `screens/profile/EditProfile.tsx`, `formParts.tsx` |
+| **CV page** (`/cv`) | The CV is made from the profile, never typed again. Choose the **language of the paper** (Português, English, বাংলা) independently of the language of the app, then **Show my photo**, **Show my checks and a QR code**, and **Show a phone number** (typed here, for this paper only). A **live preview** shows one A4 page. Two buttons: **Share a private link** and **Download PDF**. Below: the links already shared (how many times each was opened, until when, **Stop sharing**) and **Make a new QR code** | `screens/cv/CvPage.tsx`, `CvPaper.tsx`, `ShareCvSheet.tsx` |
+| **The paper** | A plain A4 page: name, trade and city, about me, languages, skills, work history, training, the checks with the QR code. The words of the paper (headings, levels, months) follow the language chosen for the paper. It prints on **one page**, with none of the app around it | `CvPaper.tsx`, print rules at the end of `styles/index.css` |
+| **Share pop-up** | Lists what the link will show **before** it is made, lets the person choose 1, 7 or 30 days, and then shows the address once with **Copy**, **WhatsApp** and a **QR code**. It says that the address is shown only once, and that anyone who has it can open the CV | `ShareCvSheet.tsx` |
+| **A page for the person who gets the link** | Opens without login: the app name, "Rafi shared this CV with you", a short private note, the paper, and **Download PDF**. A bad, old or stopped link says one plain sentence ("This link does not work any more") for every reason | `screens/cv/PublicCv.tsx` |
+| **The QR page** | Opens without login from the QR code on the paper: the name and the checks with their dates, what each check means, and the note that a tick is not a promise. Nothing else | `screens/cv/TrustPage.tsx` |
+
+**Check it:** `screens/cv/cv.test.tsx`, `screens/profile/profile.test.tsx`, `edit-profile.test.tsx`, `work-panel.test.tsx`, `lib/work.test.ts`, `lib/print-cv.test.ts`, and in a real Chrome `e2e/profile-cv.e2e.ts` (the whole path: fill the profile, make the CV in 3 languages, one-page PDF, private link in a window with no login, stop sharing, the QR page, and what a stranger and a friend see).
+
 ## How it was checked
 
 The screens were opened in headless Chrome at 390 × 844 and compared side by side with the design's pictures. Then the main screens (home, Jobs, Services, company portal, Chats, Groups, Friends, Profile, My bookings and the pop-up sheets) were opened again at **360 × 780** in English, Bangla and Portuguese to see that no button or title is cut off. The tests of the app (`npm test`) were kept green all the time.
@@ -91,6 +111,8 @@ The screens were opened in headless Chrome at 390 × 844 and compared side by si
 The new post screens (feed with the box and strip, comments panel with replies, post page, create post and preview) were opened again in English, Bangla and Portuguese at 390 × 844 and 360 × 740.
 
 The one bottom bar, Community, the new home feed (post box, story cards, scam line) and the Safety page were opened at 390 × 844 in English, and at 360 × 780 and 320 × 640 in Bangla and Portuguese. At 320 px the Portuguese word "Comunidade" touched "Conversas", so the bar words are 10 px below 360 px (see the bottom bar row above).
+
+The profile (Work & CV tab, Edit profile), the CV page with its preview and the share pop-up, the public CV page and the QR page were opened in a real Chrome by the browser tests, in English, Bangla and Portuguese, and the PDF was rendered to a picture and read: one A4 page, in Portuguese, with no button or menu of the app on it.
 
 A few long texts are still shortened with "…" on the smallest phones, on purpose (for example group names, the search hint, the city list in Portuguese, and the app name in the top row at 320 px). Job cards put "1-Tap Apply" on its own full-width row, so a long label in any language is never cut.
 
