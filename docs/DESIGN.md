@@ -8,11 +8,16 @@ The design calls its app **Shetu**. That is only a working name. The name in the
 
 | Part | What it has |
 |---|---|
-| **Home header** (top of Community, Jobs and Services) | the logo and name, a search button, a bell with a red number for new notifications (`9+` from ten), your round picture (opens your profile), and under them three tabs: **Community, Jobs, Services**. Jobs and Services show a small red dot when something is new there (for example an applicant or a booking). To leave more room for posts, the header has only 8 px above and below, and the three tabs **fold away while you scroll down** and come back as soon as you scroll up (or reach the top, or open another tab). The logo row always stays. |
-| **Mode switch** (under the header on Jobs, Services and the company portal) | a two-part switch: **Worker / User** and **Company / Agency**. The company portal is part of the Jobs tab. |
-| **Bottom bar** | five buttons: **Home, Groups, Post (the big green +), Chat, Friends**. Chat shows a red number for unread chats. Friends shows a red dot when there are new friend requests. Home stays chosen on Jobs, Services and the company portal, because they are tabs of the home screen. |
+| **Home header** (top of the feed, Jobs and Services) | one thin row (60 px): the logo and name, a search button, a bell with a red number for new notifications (`9+` from ten), and your round picture (opens your profile). There are no tabs under it any more. The whole row **folds away while you scroll down** and comes back as soon as you scroll up (or reach the top, or open another screen), which gives the screen about 55 px more room for posts. |
+| **Mode switch** (under the header on Jobs, Services and the company portal) | a two-part switch: **Worker / User** and **Company / Agency**. |
+| **Bottom bar** (the only bar) | five buttons: **Home, Community, Chat, Jobs, Services**. The five share the width equally, so they also fit a 320 px phone: the words are 11 px, and 10 px on phones narrower than 360 px, so a long word like "Comunidade" never touches its neighbour. Chat shows a red number for unread chats. Community shows a red dot when there are new friend requests. Jobs and Services show a red dot when something is new there (for example an applicant or a booking). Every button keeps its words. The old big green "+ Post" button is gone: the post box at the top of Home starts a post. The company portal has no bar. |
+| **Community** (bottom bar, `/community`) | the title, a Friends \| Groups switch (a red number on Friends for new requests), and under it the Friends screen (Requests, Suggestions, Your friends) or the Groups screen (search, filters, city and topic groups). The side lives in the address (`?view=groups`), so a link opens the same side. The old addresses `/friends` and `/groups` still work: they forward to Community and keep `?tab=`. |
+| **Home feed** (`/`) | from top to bottom: the post box (with Photo / Video, NIF help and Share a room), a row of **tall story cards**, **one line that warns about scams** with a *Learn more* link, and then the posts (the groups and friends strip comes after the first post). A story card is 100 × 160 px: *Create story* first, then yours, then your friends'. It shows the story's own picture, or its coloured background with the first words. A green ring around the small round picture means a story you have not seen. About three and a half cards show, so the row clearly scrolls sideways. The old topic filter chips are gone: the feed always shows everything the person may see. |
+| **Safety page** (`/safety`, from *Learn more*) | five short rules (never pay to get a job, keep secret numbers secret, see it before you pay, look for the Verified tick, report and block) and what to do if you already paid. It only shows text. It has no bottom bar and sends nothing. |
 
-Screen readers hear the real numbers and words ("Chat, 12 unread", "Jobs, something new"), not only the pictures. The tests for this are in `components/layout/BottomNav.test.tsx` and `HomeHeader.test.tsx`.
+On a 390 × 844 phone the header and the bar together are now 139 px tall (they were 193 px), and the first post starts about 442 px from the top (it was about 536 px). In Portuguese the scam line needs three lines, so the first post starts at about 460 px on a 360 px phone.
+
+Screen readers hear the real numbers and words ("Chat, 12 unread", "Jobs, something new", "Community, new friend requests", "Nusrat, new story"), not only the pictures. The tests for this are in `components/layout/BottomNav.test.tsx`, `HomeHeader.test.tsx`, `components/story/StoryRail.test.tsx`, `screens/feed/Feed.test.tsx`, `screens/safety/Safety.test.tsx`, `screens/community/Community.test.tsx` and `routes.test.tsx` (the old addresses).
 
 ## Where things live
 
@@ -80,6 +85,8 @@ The screens were opened in headless Chrome at 390 × 844 and compared side by si
 
 The new post screens (feed with the box and strip, comments panel with replies, post page, create post and preview) were opened again in English, Bangla and Portuguese at 390 × 844 and 360 × 740.
 
-A few long texts are still shortened with "…" on the smallest phones, on purpose (for example group names, the search hint and the city list in Portuguese). Job cards put "1-Tap Apply" on its own full-width row, so a long label in any language is never cut.
+The one bottom bar, Community, the new home feed (post box, story cards, scam line) and the Safety page were opened at 390 × 844 in English, and at 360 × 780 and 320 × 640 in Bangla and Portuguese. At 320 px the Portuguese word "Comunidade" touched "Conversas", so the bar words are 10 px below 360 px (see the bottom bar row above).
 
-**Not checked:** a real iPhone or Safari, and phones narrower than 360 px. Please try the app on a real phone before you launch.
+A few long texts are still shortened with "…" on the smallest phones, on purpose (for example group names, the search hint, the city list in Portuguese, and the app name in the top row at 320 px). Job cards put "1-Tap Apply" on its own full-width row, so a long label in any language is never cut.
+
+**Not checked:** a real iPhone or Safari, and the other screens on phones narrower than 360 px (only home, Community and Safety were opened at 320 px). Please try the app on a real phone before you launch.

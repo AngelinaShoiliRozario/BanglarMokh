@@ -2,12 +2,10 @@ import type { Widen } from '../../types';
 import type { feed as en } from '../en/feed';
 
 export const feed: Widen<typeof en> = {
-  chipsLabel: 'Filtrar o feed',
-  chips: { all: 'Tudo', help: 'Ajuda NIF e AIMA', housing: 'Quarto / Lugar', video: 'Vídeos' },
   yourStory: 'A sua história',
-  addStory: 'Adicionar à sua história',
-  addStoryCard: 'Adicionar história',
+  createStory: 'Criar história',
   storyOf: 'História de {{name}}',
+  storyOfNew: 'Nova história de {{name}}',
   storiesLabel: 'Histórias',
   composerLabel: 'Criar publicação',
   photoVideo: 'Foto / Vídeo',
@@ -15,10 +13,9 @@ export const feed: Widen<typeof en> = {
   roomShare: 'Partilhar quarto',
   notice: {
     label: 'Aviso de segurança',
-    lead: 'As ofertas nas publicações não são verificadas.',
-    body: 'Os empregos e serviços verificados estão nos seus próprios portais.',
-    openJobs: 'Abrir Emprego',
-    openServices: 'Abrir Serviços',
+    line: 'As ofertas nas publicações não são verificadas. Nunca pague para conseguir trabalho ou um visto.',
+    learnMore: 'Saber mais',
+    learnMoreLabel: 'Saber mais sobre como se proteger de burlas',
   },
   groupsHeading: 'Grupos e amigos',
   seePeople: 'Ver pessoas ({{count}}) →',
@@ -34,7 +31,6 @@ export const feed: Widen<typeof en> = {
   requestSent: 'Pedido enviado',
   addFriend: 'Adicionar amigo',
   empty: 'O seu feed está vazio. Entre num grupo ou adicione amigos para ver publicações aqui.',
-  emptyFilter: 'Ainda não há publicações aqui. Experimente outro tema.',
   showMore: 'Ver mais publicações',
   searchPage: {
     title: 'Pesquisar pessoas',

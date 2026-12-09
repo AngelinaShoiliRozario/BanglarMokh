@@ -86,8 +86,15 @@ export function FilterPills<T extends string>({
   );
 }
 
+interface SegmentOption<T extends string> extends PillOption<T> {
+  /** A small red number after the words (for example new friend requests). Nothing is drawn for 0. It is picture only: `ariaLabel` says it in words. */
+  badge?: number;
+  /** What a screen reader says for the button while the badge shows ("Friends, 2 new requests"), so the number is read once and in words. */
+  ariaLabel?: string;
+}
+
 interface SegmentedProps<T extends string> {
-  options: readonly PillOption<T>[];
+  options: readonly SegmentOption<T>[];
   value: T;
   onChange: (id: T) => void;
   label: string;
@@ -99,16 +106,23 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
     <div role="group" aria-label={label} className="flex gap-1 rounded-[14px] bg-slate-100 p-[3px] text-sm">
       {options.map((o) => {
         const on = o.id === value;
+        const badge = o.badge ?? 0;
         return (
           <button
             key={o.id}
             type="button"
             aria-pressed={on}
+            aria-label={badge > 0 ? o.ariaLabel : undefined}
             onClick={() => onChange(o.id)}
             className={cn('inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] px-1.5 py-1 text-center leading-tight transition-colors', on ? 'bg-white font-extrabold text-ptGreen-600 shadow-pop' : 'font-bold text-slate-600')}
           >
             {o.icon && <Fa name={o.icon} strokeWidth={2.2} className="text-base" />}
             {o.label}
+            {badge > 0 && (
+              <span aria-hidden="true" className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ptRed-500 px-1 text-[11px] font-extrabold leading-none text-white">
+                {badge > 9 ? '9+' : badge}
+              </span>
+            )}
           </button>
         );
       })}

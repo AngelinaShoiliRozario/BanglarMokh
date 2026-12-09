@@ -13,8 +13,16 @@ export const paths = {
   /** My own profile, scrolled to the CV builder. */
   cv: '/profile#cv',
   search: '/search',
-  groups: '/groups',
-  friends: '/friends',
+  /** Community: Friends and Groups together. It is one button of the bottom bar. */
+  community: '/community',
+  /**
+   * The Friends side and the Groups side of Community. The old addresses /friends and /groups still work:
+   * they forward here, so old links, bookmarks and notifications are not broken.
+   */
+  friends: '/community?view=friends',
+  groups: '/community?view=groups',
+  /** A short page about scams. The safety line on Home opens it. */
+  safety: '/safety',
   notifications: '/notifications',
   settings: '/settings',
   profile: (userId: string, meId?: string | null) => (userId === meId ? '/profile' : `/u/${userId}`),

@@ -2,12 +2,10 @@ import type { Widen } from '../../types';
 import type { feed as en } from '../en/feed';
 
 export const feed: Widen<typeof en> = {
-  chipsLabel: 'ফিড ফিল্টার',
-  chips: { all: 'সব পোস্ট', help: 'NIF ও AIMA সাহায্য', housing: 'রুম / সিট ভাড়া', video: 'ভিডিও' },
   yourStory: 'আপনার স্টোরি',
-  addStory: 'স্টোরিতে যোগ করুন',
-  addStoryCard: 'স্টোরি দিন',
+  createStory: 'স্টোরি তৈরি করুন',
   storyOf: '{{name}}, স্টোরি',
+  storyOfNew: '{{name}}, নতুন স্টোরি',
   storiesLabel: 'স্টোরি',
   composerLabel: 'পোস্ট লিখুন',
   photoVideo: 'ছবি / ভিডিও',
@@ -15,10 +13,9 @@ export const feed: Widen<typeof en> = {
   roomShare: 'রুম শেয়ার',
   notice: {
     label: 'নিরাপত্তার নোটিশ',
-    lead: 'পোস্টের প্রস্তাব যাচাই করা হয় না।',
-    body: 'যাচাই করা চাকরি ও সার্ভিস নিজেদের আলাদা পোর্টালে আছে।',
-    openJobs: 'চাকরি খুলুন',
-    openServices: 'সার্ভিস খুলুন',
+    line: 'পোস্টের প্রস্তাব যাচাই করা হয় না। চাকরি বা ভিসার জন্য কখনো টাকা দেবেন না।',
+    learnMore: 'আরও জানুন',
+    learnMoreLabel: 'আরও জানুন: প্রতারণা থেকে নিরাপদ থাকার উপায়',
   },
   groupsHeading: 'গ্রুপ ও ফ্রেন্ডস',
   seePeople: 'মানুষ দেখুন ({{count}}) →',
@@ -34,7 +31,6 @@ export const feed: Widen<typeof en> = {
   requestSent: 'অনুরোধ পাঠানো হয়েছে',
   addFriend: 'বন্ধু যোগ করুন',
   empty: 'আপনার ফিড খালি। পোস্ট দেখতে কোনো গ্রুপে যোগ দিন বা বন্ধু যোগ করুন।',
-  emptyFilter: 'এখানে এখনও কোনো পোস্ট নেই। অন্য বিষয় দেখুন।',
   showMore: 'আরও পোস্ট দেখুন',
   searchPage: {
     title: 'মানুষ খুঁজুন',

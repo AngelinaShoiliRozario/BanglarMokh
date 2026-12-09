@@ -29,9 +29,10 @@ function ModeSwitch({ company }: { company: boolean }) {
 }
 
 /**
- * Layout of the home screen (feed, Jobs, Services and the company portal): the header with its three tabs on top,
+ * Layout of the home screen (feed, Jobs, Services and the company portal): the thin header row on top (logo, search, bell, your photo),
  * the screen in the middle. The feed is the plain home; Jobs, Services and the company portal also get the mode switch.
- * The three tabs fold away while the person scrolls down the screen below, and come back when they scroll up.
+ * The header folds away while the person scrolls down the screen below, and comes back when they scroll up.
+ * Where to go next (Home, Community, Chat, Jobs, Services) is the bottom bar of MainLayout.
  */
 export function HomeLayout() {
   const { pathname } = useLocation();
@@ -40,7 +41,7 @@ export function HomeLayout() {
   const { ref, hidden } = useHideOnScroll<HTMLDivElement>(pathname);
   return (
     <>
-      <HomeHeader tabsHidden={hidden} />
+      <HomeHeader hidden={hidden} />
       {!feed && <ModeSwitch company={company} />}
       <div ref={ref} className="flex min-h-0 flex-1 flex-col">
         <Outlet />
@@ -49,7 +50,10 @@ export function HomeLayout() {
   );
 }
 
-/** Layout of the main screens: the screen fills the space, the five-button bar sits at the bottom (the company portal has none). */
+/**
+ * Layout of the main screens: the screen fills the space, the one five-button bar sits at the bottom
+ * (Home, Community, Chat, Jobs, Services; the company portal has none).
+ */
 export function MainLayout() {
   const { pathname } = useLocation();
   const company = pathname === paths.company;
