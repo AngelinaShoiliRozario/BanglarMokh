@@ -94,6 +94,13 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** false = no token and no refresh attempt (login routes). */
   auth?: boolean;
+  /**
+   * Called while a file is being sent, with a number from 0 to 1. Setting it sends the request with XMLHttpRequest, because fetch
+   * cannot tell how much of a file has gone. Only for uploads.
+   */
+  onUploadProgress?: (fraction: number) => void;
+  /** Time limit of this request in milliseconds. Uploads need more than the usual 20 seconds on a weak phone network. */
+  timeoutMs?: number;
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
@@ -113,7 +120,50 @@ function withTimeout(signal?: AbortSignal): AbortSignal {
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
+/**
+ * Sends a file with XMLHttpRequest so the screen can show how much has gone. The answer is turned into a normal Response,
+ * so everything after this (token renewal, error mapping) is the same code as for fetch.
+ */
+function sendWithProgress(method: string, path: string, opts: RequestOptions, token: string | null): Promise<Response> {
+  return new Promise<Response>((resolve, reject) => {
+    const signal = opts.signal;
+    const aborted = () => new DOMException('The request was cancelled', 'AbortError');
+    if (signal?.aborted) {
+      reject(aborted());
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, buildUrl(path, opts.query));
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = opts.timeoutMs ?? TIMEOUT_MS;
+    const stop = () => xhr.abort();
+    signal?.addEventListener('abort', stop, { once: true });
+    const done = () => signal?.removeEventListener('abort', stop);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) opts.onUploadProgress?.(Math.min(1, event.loaded / event.total));
+    };
+    xhr.onload = () => {
+      done();
+      const status = xhr.status;
+      const noBody = status === 204 || status === 205 || status === 304;
+      resolve(new Response(noBody ? null : xhr.responseText, { status, headers: { 'Content-Type': xhr.getResponseHeader('Content-Type') ?? 'application/json' } }));
+    };
+    xhr.onerror = () => {
+      done();
+      reject(new ApiError(0, 'network', 'Could not reach the server'));
+    };
+    xhr.ontimeout = xhr.onerror;
+    xhr.onabort = () => {
+      done();
+      reject(signal?.aborted ? aborted() : new ApiError(0, 'network', 'Could not reach the server'));
+    };
+    xhr.send(opts.form ?? null);
+  });
+}
+
 async function send(method: string, path: string, opts: RequestOptions, token: string | null): Promise<Response> {
+  if (opts.form && opts.onUploadProgress) return sendWithProgress(method, path, opts, token);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   let body: BodyInit | undefined;

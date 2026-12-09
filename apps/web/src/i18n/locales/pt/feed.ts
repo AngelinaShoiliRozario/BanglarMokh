@@ -32,11 +32,4 @@ export const feed: Widen<typeof en> = {
   addFriend: 'Adicionar amigo',
   empty: 'O seu feed está vazio. Entre num grupo ou adicione amigos para ver publicações aqui.',
   showMore: 'Ver mais publicações',
-  searchPage: {
-    title: 'Pesquisar pessoas',
-    placeholder: 'Escreva um nome',
-    hint: 'Escreva pelo menos 2 letras.',
-    none: 'Ninguém encontrado com este nome.',
-    label: 'Pesquisar por nome',
-  },
 };

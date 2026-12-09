@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { GRID_MAX_TILES, gridLayout, ratioOf } from '@/lib/media';
@@ -14,6 +15,14 @@ interface MediaGridProps {
   /** Spoken name of the author, for the picture descriptions. */
   author: string;
   className?: string;
+  /**
+   * Only the post editor uses these three, so the picture it shows is the very same grid as the feed's: each picture becomes a button
+   * (`onPick`, with its spoken name `pickLabel`), and `overlay` draws something on top of a picture (the circle that fills while it is sent).
+   * The feed gives none of them, so a post in the feed is exactly as before.
+   */
+  onPick?: (index: number) => void;
+  pickLabel?: (index: number) => string;
+  overlay?: (index: number) => ReactNode;
 }
 
 /**
@@ -21,12 +30,20 @@ interface MediaGridProps {
  * and when there are more than five the fifth one says "+N". Which layout is used comes from `gridLayout` (lib/media.ts).
  * The grid itself has no link: the post card wraps it in one.
  */
-export function MediaGrid({ pictures, author, className }: MediaGridProps) {
+export function MediaGrid({ pictures, author, className, onPick, pickLabel, overlay }: MediaGridProps) {
   const { t } = useTranslation();
   const layout = gridLayout(pictures);
   if (!layout) return null;
 
-  const tile = (index: number, tileClass: string, overlay?: number) => {
+  /** The editor's extras for one picture: what is drawn on top, and the button that covers it. Nothing at all in the feed. */
+  const extras = (index: number) => (
+    <>
+      {overlay?.(index)}
+      {onPick && <button type="button" aria-label={pickLabel?.(index)} onClick={() => onPick(index)} className="absolute inset-0 z-10 block h-full w-full cursor-pointer bg-transparent" />}
+    </>
+  );
+
+  const tile = (index: number, tileClass: string, more?: number) => {
     const p = pictures[index];
     if (!p) return null;
     return (
@@ -38,11 +55,12 @@ export function MediaGrid({ pictures, author, className }: MediaGridProps) {
           decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
         />
-        {overlay ? (
+        {more ? (
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/50 text-[34px] font-semibold text-white">
-            +{overlay}
+            +{more}
           </span>
         ) : null}
+        {extras(index)}
       </div>
     );
   };
@@ -58,6 +76,7 @@ export function MediaGrid({ pictures, author, className }: MediaGridProps) {
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
           />
+          {extras(0)}
         </div>
       );
     case 'two-stacked':

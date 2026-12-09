@@ -19,6 +19,7 @@ import { useSession } from '@/lib/session';
 import { FeedVideo } from './FeedVideo';
 import { MediaGrid, PictureStack, type GridPicture } from './MediaGrid';
 import { PostAuthorRow, PostBadges } from './parts';
+import { PostText } from './PostText';
 import { SharePostSheet } from './SharePostSheet';
 
 /** Pictures and video that are not on the server yet (the preview of a new post). They are blob: addresses made by this browser. */
@@ -105,17 +106,7 @@ export function PostCard({ post, className, detail = false, preview }: PostCardP
 
       <PostBadges post={post} />
 
-      {post.text && (
-        <p className={cn('m-0 whitespace-pre-wrap break-words px-3 text-[15px] leading-5 text-ink', pictures.length > 0 || withVideo ? 'pb-3' : 'pb-3.5')}>
-          {detail ? (
-            post.text
-          ) : (
-            <Link to={paths.post(post.id)} className="block">
-              {post.text}
-            </Link>
-          )}
-        </p>
-      )}
+      <PostText post={post} detail={detail} withMedia={pictures.length > 0 || withVideo} />
 
       {pictures.length > 0 &&
         (detail ? (

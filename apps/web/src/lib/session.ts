@@ -4,6 +4,7 @@ import { setLang } from '@/i18n';
 import { authApi, meApi, type Country } from './api/endpoints';
 import { ApiError, refreshAccessToken, tokens } from './api/http';
 import { queryClient } from './query-client';
+import { clearRecentSearches } from './recent-searches';
 
 /**
  * Who is logged in. Kept in memory only (the page can reload and boot() restores it from the refresh cookie).
@@ -109,6 +110,8 @@ export const useSession = create<SessionState>((set, get) => ({
     tokens.set(null);
     setHint(false);
     queryClient.clear();
+    // What this person searched for stays on this phone, so the next person on a shared phone must not see it.
+    clearRecentSearches();
     set({ status: 'anonymous', me: null, otp: null });
   },
 

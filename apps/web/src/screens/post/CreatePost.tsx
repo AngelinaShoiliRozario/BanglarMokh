@@ -1,15 +1,19 @@
-import type { CreatePostBody } from '@banglarmokh/contracts';
-import { maxPostImages, topics } from '@banglarmokh/contracts/constants';
+import type { CreatePostBody, TagInfo } from '@banglarmokh/contracts';
+import { maxPostImages } from '@banglarmokh/contracts/constants';
+import { blockedTagsIn } from '@banglarmokh/contracts/tags';
+import type { TFunction } from 'i18next';
 import { Check, ChevronDown, Eye, Globe, ImageIcon, Plus, ShieldAlert, Users, UsersRound, Video as VideoIcon, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Screen } from '@/components/layout/Screen';
+import { MediaGrid } from '@/components/post/MediaGrid';
 import { PostPreview, buildPreviewPost } from '@/components/post/PostPreview';
 import type { PreviewMedia } from '@/components/post/PostCard';
+import { TagInput } from '@/components/post/TagInput';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
-import { Chip, Segmented } from '@/components/ui/Chip';
+import { Segmented } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { Sheet } from '@/components/ui/Sheet';
 import { InlineError } from '@/components/ui/States';
@@ -20,21 +24,15 @@ import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { useGoBack } from '@/lib/navigation';
 import { paths } from '@/lib/paths';
+import { GRID_MAX_TILES } from '@/lib/media';
+import { PhotoQueue, type NewPhoto, type PhotoItem } from '@/lib/photo-uploads';
 import { useSession } from '@/lib/session';
-import { ACCEPT, checkFile, readImageSize, readVideoDuration, uploadFile, useObjectUrl, type FileProblem } from '@/lib/upload';
+import { joinTags, maxTags, tagForOldTopic, tagFromParam } from '@/lib/tags';
+import { ACCEPT, checkFile, readImageSize, readVideoDuration, shrinkImage, uploadFile, useObjectUrl, type FileProblem } from '@/lib/upload';
 import { firstName } from '@/lib/people';
 
-type Topic = (typeof topics)[number];
 type Mode = 'post' | 'help';
 type Audience = { type: 'public' } | { type: 'friends' } | { type: 'group'; id: string; name: string };
-/** A chosen photo: the file, a temporary address to show it with, and its size (so the grid can be chosen). */
-interface PickedImage {
-  id: number;
-  file: File;
-  url: string;
-  width: number | null;
-  height: number | null;
-}
 /** The chosen video and its length. */
 interface PickedVideo {
   file: File;
@@ -55,47 +53,57 @@ export function CreatePost() {
 
   const [mode, setMode] = useState<Mode>(params.get('kind') === 'help' ? 'help' : 'post');
   const [text, setText] = useState('');
-  // "?topic=housing" comes from the shortcuts on the home screen (Room Share, NIF / Help). Only known topics are accepted.
-  const [topic, setTopic] = useState<Topic | null>(() => topics.find((id) => id === params.get('topic')) ?? null);
-  const [chosen, setChosen] = useState<Audience | null>(null);
+  // "?tag=nif" comes from the shortcuts on the home screen (NIF / Help, Room Share). An old address with "?topic=housing" still works:
+  // it becomes the matching tag (#room). Only a usable tag is accepted.
+  const [chosen, setChosenTags] = useState<TagInfo[]>(() => {
+    const first = tagFromParam(params.get('tag')) ?? tagFromParam(tagForOldTopic(params.get('topic')));
+    return first ? [first] : [];
+  });
+  const [audienceChoice, setChosen] = useState<Audience | null>(null);
   const [picker, setPicker] = useState(false);
   // A post has up to ten photos, or one video. Never both: choosing one kind removes the other (and says so).
-  const [images, setImages] = useState<PickedImage[]>([]);
+  // Photos are sent as soon as they are picked, by this queue (see lib/photo-uploads.ts). Pressing Post only waits for the last ones.
+  const [queue] = useState(
+    () =>
+      new PhotoQueue({
+        prepare: shrinkImage,
+        send: (file, report, signal) => uploadFile('image', file, file.name, { onProgress: report, signal }),
+        describe: errorText,
+      }),
+  );
+  const { items, waitUntil } = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   const [video, setVideo] = useState<PickedVideo | null>(null);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  /** The small menu of one photo, or the list of all photos (for the ones the grid hides behind "+N"). */
+  const [menu, setMenu] = useState<{ kind: 'one'; id: number } | { kind: 'all' } | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
-  const nextId = useRef(1);
-  // When a post failed after some files were uploaded, do not upload the same files again.
+  // When a post failed after the video was uploaded, do not upload the same file again. (Photos remember it themselves.)
   const uploaded = useRef(new Map<Blob, string>());
   const videoUrl = useObjectUrl(video?.file ?? null);
 
-  // Temporary picture addresses are freed when the screen closes.
-  const imagesRef = useRef(images);
-  imagesRef.current = images;
-  useEffect(
-    () => () => {
-      for (const m of imagesRef.current) URL.revokeObjectURL(m.url);
-    },
-    [],
-  );
+  // Leaving the screen stops the sending and gives the temporary picture addresses back. The server removes unused uploads after 24 hours.
+  useEffect(() => () => queue.dispose(), [queue]);
 
   // "?group=<id>" comes from a group page: start with that group chosen, if the person is a member.
   const presetId = params.get('group');
   const preset = presetId ? groups.data?.items.find((g) => g.id === presetId && g.joined) : undefined;
-  const audience: Audience = chosen ?? (preset ? { type: 'group', id: preset.id, name: preset.name } : { type: 'public' });
+  const audience: Audience = audienceChoice ?? (preset ? { type: 'group', id: preset.id, name: preset.name } : { type: 'public' });
 
   if (!me) return null;
 
   const clean = text.trim();
-  const hasMedia = images.length > 0 || video !== null;
+  const hasMedia = items.length > 0 || video !== null;
   const left = MAX_TEXT - text.length;
-  // Like Facebook: a normal post can be only photos or a video. A question for help always needs words and a topic.
-  const valid = mode === 'help' ? clean.length > 0 && topic !== null : clean.length > 0 || hasMedia;
+  // The Tags box and the tags written in the text (#room) are one list: up to five. A blocked word is refused here, and by the server too.
+  const joined = joinTags(chosen, text);
+  const blocked = blockedTagsIn(text);
+  const tooManyTags = joined.all.length > maxTags;
+  // Like Facebook: a normal post can be only photos or a video. A question for help always needs words and at least one tag.
+  const valid = (mode === 'help' ? clean.length > 0 && joined.all.length > 0 : clean.length > 0 || hasMedia) && blocked.length === 0 && !tooManyTags;
   const sending = busy || create.isPending;
 
   /** Photos: any number at once, up to the limit. Wrong or too big files are skipped, and the first problem is told. */
@@ -108,29 +116,28 @@ export function CreatePost() {
 
     let problem: FileProblem | null = null;
     const same = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+    const have = queue.getSnapshot().items;
     const fresh: File[] = [];
     for (const file of files) {
       const found = checkFile('image', file);
       if (found) problem ??= found;
-      else if (!images.some((m) => same(m.file, file)) && !fresh.some((f) => same(f, file))) fresh.push(file);
+      else if (!have.some((m) => same(m.file, file)) && !fresh.some((f) => same(f, file))) fresh.push(file);
     }
-    const room = maxPostImages - images.length;
+    const room = maxPostImages - have.length;
     const take = fresh.slice(0, Math.max(0, room));
     const skipped = fresh.length - take.length;
 
-    const added: PickedImage[] = await Promise.all(
+    const added: NewPhoto[] = await Promise.all(
       take.map(async (file) => {
         const url = URL.createObjectURL(file);
         const size = await readImageSize(url);
-        return { id: nextId.current++, file, url, width: size?.width ?? null, height: size?.height ?? null };
+        return { file, url, width: size?.width ?? null, height: size?.height ?? null };
       }),
     );
-    setImages((prev) => {
-      // Never more than the limit, even if two choices finish at the same time.
-      const room2 = Math.max(0, maxPostImages - prev.length);
-      for (const extra of added.slice(room2)) URL.revokeObjectURL(extra.url);
-      return [...prev, ...added.slice(0, room2)];
-    });
+    // Never more than the limit, even if two choices finish at the same time: the room is counted again now.
+    const room2 = Math.max(0, maxPostImages - queue.getSnapshot().items.length);
+    for (const extra of added.slice(room2)) URL.revokeObjectURL(extra.url);
+    queue.add(added.slice(0, room2));
     if (added.length > 0 && video) {
       setVideo(null);
       setNote(t('post.create.replacesVideo'));
@@ -154,20 +161,18 @@ export function CreatePost() {
     setNote(null);
     const duration = await readVideoDuration(file);
     setVideo({ file, duration });
-    if (images.length > 0) {
-      for (const m of images) URL.revokeObjectURL(m.url);
-      setImages([]);
+    if (queue.getSnapshot().items.length > 0) {
+      queue.clear();
+      setMenu(null);
       setNote(t('post.create.replacesPhotos'));
     }
   };
 
-  const removeImage = (id: number) => {
-    setNote(null);
-    setImages((prev) => {
-      const gone = prev.find((m) => m.id === id);
-      if (gone) URL.revokeObjectURL(gone.url);
-      return prev.filter((m) => m.id !== id);
-    });
+  /** What the grid's tap button does: the one photo's menu, or (for the "+N" square) the list of all photos. */
+  const pickPhoto = (index: number) => {
+    const photo = items[index];
+    if (!photo) return;
+    setMenu(items.length > GRID_MAX_TILES && index === GRID_MAX_TILES - 1 ? { kind: 'all' } : { kind: 'one', id: photo.id });
   };
 
   const submit = async () => {
@@ -176,18 +181,16 @@ export function CreatePost() {
     setBusy(true);
     try {
       let media: CreatePostBody['media'];
-      if (images.length > 0) {
-        // One file after the other, so the server is not flooded and the person can see "photo 2 of 5".
-        const items: NonNullable<CreatePostBody['media']> = [];
-        for (const [index, m] of images.entries()) {
-          setProgress({ done: index + 1, total: images.length });
-          const url = uploaded.current.get(m.file) ?? (await uploadFile('image', m.file, m.file.name));
-          uploaded.current.set(m.file, url);
-          items.push({ type: 'image', url });
+      if (items.length > 0) {
+        // The photos have been sending since they were picked: only the unfinished ones are left to wait for.
+        await queue.settled();
+        const now = queue.getSnapshot().items;
+        if (now.length === 0 || now.some((m) => m.state !== 'done' || !m.remote)) {
+          setError(t('post.create.photosNotSent'));
+          return;
         }
-        media = items;
+        media = now.map((m) => ({ type: 'image' as const, url: m.remote ?? '' }));
       } else if (video) {
-        setProgress(null);
         const url = uploaded.current.get(video.file) ?? (await uploadFile('video', video.file, video.file.name));
         uploaded.current.set(video.file, url);
         media = [{ type: 'video', url, ...(video.duration !== null ? { durationSec: video.duration } : {}) }];
@@ -197,7 +200,8 @@ export function CreatePost() {
         text: clean,
         audience: audience.type,
         ...(audience.type === 'group' ? { groupId: audience.id } : {}),
-        ...(topic ? { topic } : {}),
+        // The tags of the box; the server reads the tags written in the text with the same rule.
+        ...(chosen.length > 0 ? { tags: chosen.map((tag) => tag.label) } : {}),
         ...(media ? { media } : {}),
       };
       const post = await create.mutateAsync(body);
@@ -206,7 +210,6 @@ export function CreatePost() {
       setError(errorText(e));
     } finally {
       setBusy(false);
-      setProgress(null);
     }
   };
 
@@ -214,13 +217,16 @@ export function CreatePost() {
     audience.type === 'public' ? t('post.create.audiencePublic') : audience.type === 'friends' ? t('post.create.audienceFriends') : t('post.create.audienceGroup', { name: audience.name });
   const AudienceIcon = audience.type === 'public' ? Globe : audience.type === 'friends' ? Users : UsersRound;
 
-  const photoOn = images.length > 0;
+  const photoOn = items.length > 0;
   const canPreview = clean.length > 0 || hasMedia;
+  const pictures = items.map((m) => ({ src: m.url, width: m.width, height: m.height }));
+  const stillSending = items.some((m) => m.state === 'waiting' || m.state === 'sending');
+  const ready = items.filter((m) => m.state === 'done').length;
 
-  // What the Preview shows: the post as the server would send it, with the pictures of this screen.
-  const previewPost = buildPreviewPost({ me, kind: mode, text: clean, topic, audience: audience.type, group: audience.type === 'group' ? { id: audience.id, name: audience.name } : null });
+  // What the Preview shows: the post as the server would send it, with the pictures and the tags of this screen.
+  const previewPost = buildPreviewPost({ me, kind: mode, text: clean, tags: joined.all, audience: audience.type, group: audience.type === 'group' ? { id: audience.id, name: audience.name } : null });
   const previewMedia: PreviewMedia = {
-    pictures: images.map((m) => ({ src: m.url, width: m.width, height: m.height })),
+    pictures,
     video: video && videoUrl ? { src: videoUrl, width: null, height: null, durationSec: video.duration } : null,
   };
 
@@ -283,41 +289,45 @@ export function CreatePost() {
             className="block min-h-[130px] w-full resize-none border-0 bg-transparent p-0 text-[19px] leading-7 text-ink outline-none"
           />
           {left <= 200 && <p className="m-0 mt-1 text-right text-[12px] text-muted-2">{t('post.create.left', { count: left })}</p>}
+          {blocked.length > 0 && <InlineError>{t('post.tags.blockedInText', { tag: blocked[0] })}</InlineError>}
+          {tooManyTags && <InlineError>{t('post.tags.tooMany', { max: maxTags })}</InlineError>}
         </div>
 
-        {images.length > 0 && (
-          <section aria-label={t('post.create.photo')} className="flex flex-none flex-col gap-2">
-            <h2 className="m-0 text-[13px] font-bold text-muted">{t('post.create.photoCount', { count: images.length, max: maxPostImages })}</h2>
-            <ul className="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
-              {images.map((m, i) => (
-                <li key={m.id} className="relative aspect-square overflow-hidden rounded-lg bg-slate-200">
-                  <img src={m.url} alt="" decoding="async" className="block h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    aria-label={t('post.create.removePhoto', { number: i + 1 })}
-                    disabled={sending}
-                    onClick={() => removeImage(m.id)}
-                    className="on-dark absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-full bg-ink/70 text-white disabled:opacity-50"
-                  >
-                    <X size={16} strokeWidth={3} aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-              {images.length < maxPostImages && (
-                <li>
-                  <button
-                    type="button"
-                    aria-label={t('post.create.addMore')}
-                    disabled={sending}
-                    onClick={() => photoInput.current?.click()}
-                    className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-line-2 bg-field px-1 text-center text-[12px] font-semibold leading-4 text-muted transition-colors hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    <Plus size={22} strokeWidth={2.2} aria-hidden="true" />
-                    <span aria-hidden="true">{t('post.create.addMore')}</span>
-                  </button>
-                </li>
+        {items.length > 0 && (
+          <section aria-label={t('post.create.photo')} className="-mx-4 flex flex-none flex-col gap-2">
+            {/* The same grid, drawn by the same code, as the feed uses: what you see here is what people see. */}
+            <MediaGrid
+              pictures={pictures}
+              author={me.name}
+              onPick={pickPhoto}
+              pickLabel={(i) => pickLabel(t, items, i)}
+              overlay={(i) => <PhotoStatus item={items[i]} />}
+            />
+            <p className="m-0 px-4 text-[13px] leading-[18px] text-muted">{t('post.create.feedLine')}</p>
+            <div className="flex items-center justify-between gap-2 px-4">
+              <h2 className="m-0 text-[13px] font-bold text-muted">{t('post.create.photoCount', { count: items.length, max: maxPostImages })}</h2>
+              {items.length < maxPostImages && (
+                <button
+                  type="button"
+                  aria-label={t('post.create.addMore')}
+                  disabled={sending}
+                  onClick={() => photoInput.current?.click()}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-slate-100 px-4 text-[14px] font-bold text-ink transition-colors hover:bg-slate-200 disabled:opacity-50"
+                >
+                  <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+                  <span aria-hidden="true">{t('post.create.addMoreShort')}</span>
+                </button>
               )}
-            </ul>
+            </div>
+            {stillSending && (
+              <p role="status" className="m-0 px-4 text-[13px] leading-5 text-muted">
+                {waitUntil !== null ? t('post.create.waiting') : t('post.create.photosReady', { done: ready, total: items.length })}
+              </p>
+            )}
+            <p className="m-0 mx-4 flex items-start gap-2 rounded-[14px] bg-[#fbf1e1] px-3.5 py-3 text-[13px] leading-[19px] text-[#5c3d00]">
+              <ShieldAlert size={18} className="mt-px flex-none" aria-hidden="true" />
+              {t('post.create.docWarn')}
+            </p>
           </section>
         )}
 
@@ -342,24 +352,12 @@ export function CreatePost() {
           </p>
         )}
 
-        <section className="flex flex-none flex-col gap-2.5" aria-labelledby="topic-title">
-          <h2 id="topic-title" className="m-0 text-[13px] font-bold text-muted">
-            {mode === 'help' ? t('post.create.topic') : t('post.create.topicOptional')}
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {topics.map((id) => (
-              // In a normal post the topic is optional, so tapping the chosen topic again removes it. A question needs a topic.
-              <Chip key={id} selected={topic === id} onSelect={() => setTopic(topic === id && mode === 'post' ? null : id)} className="h-[38px] px-3.5 text-[13px]">
-                {t(`common.topics.${id}`)}
-              </Chip>
-            ))}
-          </div>
-          {mode === 'help' && (
-            <p className="m-0 rounded-[14px] bg-tone-4-bg px-3.5 py-3 text-[13px] leading-[19px] text-[#1b3d5e]">
-              <Trans i18nKey="post.create.helpNote" components={{ b: <strong /> }} />
-            </p>
-          )}
-        </section>
+        <TagInput chosen={chosen} onChange={setChosenTags} fromText={joined.fromText} required={mode === 'help'} disabled={sending} />
+        {mode === 'help' && (
+          <p className="m-0 flex-none rounded-[14px] bg-tone-4-bg px-3.5 py-3 text-[13px] leading-[19px] text-[#1b3d5e]">
+            <Trans i18nKey="post.create.helpNote" components={{ b: <strong /> }} />
+          </p>
+        )}
 
         {/* Safety reminder: shown for every post, because public posts are visible to everyone. */}
         <p id="post-warn" className="m-0 flex flex-none items-start gap-2 rounded-[14px] bg-[#fbf1e1] px-3.5 py-3 text-[13px] leading-[19px] text-[#5c3d00]">
@@ -372,9 +370,9 @@ export function CreatePost() {
             <InlineError>{error}</InlineError>
           </div>
         )}
-        {busy && hasMedia && (
+        {busy && video && (
           <p role="status" className="m-0 flex-none text-[13px] text-muted">
-            {progress ? t('post.create.uploadingOf', progress) : t('post.create.uploading')}
+            {t('post.create.uploading')}
           </p>
         )}
       </main>
@@ -385,7 +383,7 @@ export function CreatePost() {
           <AddButton
             label={t('post.create.photo')}
             on={photoOn}
-            disabled={sending || images.length >= maxPostImages}
+            disabled={sending || items.length >= maxPostImages}
             icon={<ImageIcon size={20} strokeWidth={2.2} className="text-brand" aria-hidden="true" />}
             onClick={() => photoInput.current?.click()}
           />
@@ -420,6 +418,26 @@ export function CreatePost() {
         posting={sending}
         post={previewPost}
         media={previewMedia}
+      />
+
+      <PhotosSheet
+        menu={menu}
+        items={items}
+        onClose={() => setMenu(null)}
+        onMakeFirst={(id) => {
+          queue.makeFirst(id);
+          if (menu?.kind === 'one') setMenu(null);
+        }}
+        onRemove={(id) => {
+          queue.remove(id);
+          setNote(null);
+          if (menu?.kind === 'one' || queue.getSnapshot().items.length === 0) setMenu(null);
+        }}
+        onRetry={(id) => {
+          queue.retry(id);
+          setError(null);
+          if (menu?.kind === 'one') setMenu(null);
+        }}
       />
 
       <Sheet open={picker} onClose={() => setPicker(false)} title={t('post.create.chooseAudience')}>
@@ -488,5 +506,96 @@ function AudienceOption({ selected, icon, title, body, onSelect }: OptionProps) 
       </span>
       {selected && <Check size={20} className="flex-none text-brand" aria-hidden="true" />}
     </button>
+  );
+}
+
+
+/** The spoken name of the button that covers one picture of the grid. */
+function pickLabel(t: TFunction, items: readonly PhotoItem[], index: number): string {
+  const number = index + 1;
+  const total = items.length;
+  if (total > GRID_MAX_TILES && index === GRID_MAX_TILES - 1) return t('post.create.allPhotos', { count: total });
+  return items[index]?.state === 'failed' ? t('post.create.photoFailed', { number, total }) : t('post.create.photoActions', { number, total });
+}
+
+/** On top of a picture while it is not on the server yet: a circle that fills while it is sent, or a red "!" when it was not sent. */
+function PhotoStatus({ item }: { item: PhotoItem | undefined }) {
+  const { t } = useTranslation();
+  if (!item || item.state === 'done') return null;
+  if (item.state === 'failed') {
+    return (
+      <span aria-hidden="true" className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-1 bg-black/55 px-2 text-center text-white">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ptRed-600 text-lg font-extrabold">!</span>
+        <span className="text-[12px] font-semibold leading-4">{t('post.create.notSent')}</span>
+      </span>
+    );
+  }
+  const RADIUS = 15;
+  const LENGTH = 2 * Math.PI * RADIUS;
+  // A little is always drawn, so a photo that is still being made smaller already looks busy.
+  const shown = item.state === 'sending' ? Math.max(0.08, item.progress) : 0;
+  return (
+    <span aria-hidden="true" className="absolute left-2 top-2 z-[5] flex h-9 w-9 items-center justify-center rounded-full bg-black/55">
+      <svg viewBox="0 0 36 36" className="h-7 w-7 -rotate-90">
+        <circle cx="18" cy="18" r={RADIUS} fill="none" stroke="white" strokeOpacity="0.3" strokeWidth="4" />
+        <circle cx="18" cy="18" r={RADIUS} fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeDasharray={LENGTH} strokeDashoffset={LENGTH * (1 - shown)} />
+      </svg>
+    </span>
+  );
+}
+
+interface PhotosSheetProps {
+  menu: { kind: 'one'; id: number } | { kind: 'all' } | null;
+  items: readonly PhotoItem[];
+  onClose: () => void;
+  onMakeFirst: (id: number) => void;
+  onRemove: (id: number) => void;
+  onRetry: (id: number) => void;
+}
+
+/** Tap a photo: "Make first" (the first photo is the big one) and "Remove". The "+N" square opens the same choices for every photo. */
+function PhotosSheet({ menu, items, onClose, onMakeFirst, onRemove, onRetry }: PhotosSheetProps) {
+  const { t } = useTranslation();
+  const shown = menu === null ? [] : menu.kind === 'all' ? items : items.filter((m) => m.id === menu.id);
+  const title = menu?.kind === 'all' ? t('post.create.allPhotosTitle') : t('post.create.menuTitle');
+  return (
+    <Sheet open={menu !== null && shown.length > 0} onClose={onClose} title={title}>
+      <h3 className="m-0 mb-3 pr-12 text-base font-bold text-slate-900" aria-hidden="true">
+        {title}
+      </h3>
+      <ul className="m-0 flex max-h-[60dvh] list-none flex-col gap-3 overflow-y-auto p-0">
+        {shown.map((m) => {
+          const position = items.findIndex((x) => x.id === m.id);
+          return (
+            <li key={m.id} className="flex flex-col gap-2 rounded-2xl border border-line p-2.5">
+              <div className="flex items-center gap-3">
+                <img src={m.url} alt="" decoding="async" className="h-14 w-14 flex-none rounded-lg bg-slate-200 object-cover" />
+                <div className="min-w-0">
+                  <p className="m-0 text-[15px] font-bold text-ink">{t('post.create.photoNumber', { number: position + 1 })}</p>
+                  <p className={cn('m-0 text-[13px] leading-[18px]', m.state === 'failed' ? 'text-ptRed-600' : 'text-muted')}>
+                    {m.state === 'done' ? t('post.create.stateDone') : m.state === 'failed' ? (m.problem ?? t('post.create.notSent')) : t('post.create.stateSending')}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {m.state === 'failed' && (
+                  <Button variant="soft" size="lg" className="min-w-0 flex-1" onClick={() => onRetry(m.id)}>
+                    {t('post.create.retry')}
+                  </Button>
+                )}
+                {position > 0 && (
+                  <Button variant="soft" size="lg" className="min-w-0 flex-1" onClick={() => onMakeFirst(m.id)}>
+                    {t('post.create.makeFirst')}
+                  </Button>
+                )}
+                <Button variant="soft" size="lg" className="min-w-0 flex-1 text-danger" onClick={() => onRemove(m.id)}>
+                  {t('post.create.removeOne')}
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Sheet>
   );
 }

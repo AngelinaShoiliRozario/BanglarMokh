@@ -29,11 +29,4 @@ export const feed = {
   addFriend: 'Add Friend',
   empty: 'Your feed is empty. Join a group or add friends to see posts here.',
   showMore: 'Show more posts',
-  searchPage: {
-    title: 'Search people',
-    placeholder: 'Type a name',
-    hint: 'Type at least 2 letters.',
-    none: 'Nobody found with this name.',
-    label: 'Search by name',
-  },
 };

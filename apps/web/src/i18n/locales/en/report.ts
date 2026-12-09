@@ -8,6 +8,7 @@ export const report = {
     chat: 'Report this chat',
     job: 'Report this job',
     service: 'Report this service',
+    tag: 'Report this tag',
   },
   what: {
     reply: 'You are reporting an answer.',
@@ -16,6 +17,7 @@ export const report = {
     chat: 'You are reporting a chat.',
     job: 'You are reporting a job offer.',
     service: 'You are reporting a service.',
+    tag: 'You are reporting a tag.',
   },
   invalid: 'This report link is not valid. Please open the report from the post, person or chat again.',
   why: 'Why are you reporting it? {{name}} will not know who reported them.',

@@ -26,13 +26,25 @@ import type {
   Notification,
   OtpRequestResponse,
   Post,
+  PostSearchSort,
+  PostSearchType,
+  PostSearchWhen,
   PutCvBody,
   Reply,
+  SearchGroupsResult,
+  SearchJobsResult,
+  SearchPeopleResult,
+  SearchPostsResult,
+  SearchServicesResult,
+  SearchTopResult,
   SendMessageBody,
   Service,
   Story,
   StoryRailItem,
   Suggestion,
+  TagPage,
+  TagSuggestion,
+  TrendingTag,
   UpdateCompanyBody,
   UpdateMeBody,
   UpdateServiceBody,
@@ -57,7 +69,7 @@ export interface Items<T> {
 }
 
 export type Country = 'PT' | 'BD';
-export type FeedFilter = { kind?: 'post' | 'help'; topic?: string; media?: 'video'; cursor?: string; limit?: number };
+export type FeedFilter = { kind?: 'post' | 'help'; topic?: string; tag?: string; media?: 'video'; cursor?: string; limit?: number };
 
 export const authApi = {
   requestOtp: (body: { country: Country; number: string }) => http.post<OtpRequestResponse>('/auth/otp/request', body, { auth: false }),
@@ -75,7 +87,6 @@ export const meApi = {
 };
 
 export const usersApi = {
-  search: (q: string, signal?: AbortSignal) => http.get<Items<UserBrief>>('/users/search', { query: { q }, signal }),
   profile: (id: string) => http.get<UserProfile>(`/users/${id}`),
   posts: (id: string, cursor?: string) => http.get<Page<Post>>(`/users/${id}/posts`, { query: { cursor, limit: 20 } }),
   photos: (id: string, cursor?: string) => http.get<Page<Post>>(`/users/${id}/photos`, { query: { cursor, limit: 30 } }),
@@ -161,12 +172,65 @@ export const reportsApi = {
     http.post<{ ok: true; blocked: boolean; authorName: string | null }>('/reports', body),
 };
 
+/** A file is sent for up to this long (the usual limit of 20 seconds is too short for a photo on a weak network). */
+const UPLOAD_TIMEOUT_MS = 90_000;
+
+export interface UploadOptions {
+  /** Cancels the upload (the person removed the photo or left the screen). */
+  signal?: AbortSignal;
+  /** How much has gone, from 0 to 1. */
+  onProgress?: (fraction: number) => void;
+}
+
 export const uploadsApi = {
-  upload: (kind: 'image' | 'video' | 'audio', file: Blob, filename: string) => {
+  upload: (kind: 'image' | 'video' | 'audio', file: Blob, filename: string, options?: UploadOptions) => {
     const form = new FormData();
     form.append('file', file, filename);
-    return http.upload<UploadResult>('/uploads', form, { query: { kind } });
+    if (!options) return http.upload<UploadResult>('/uploads', form, { query: { kind } });
+    return http.upload<UploadResult>('/uploads', form, {
+      query: { kind },
+      signal: options.signal,
+      onUploadProgress: options.onProgress,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+    });
   },
+};
+
+/* ---------- Tags and search ---------- */
+
+export interface PostFilters {
+  city?: string;
+  type?: PostSearchType;
+  when?: PostSearchWhen;
+  sort?: PostSearchSort;
+}
+export interface JobSearchFilters {
+  city?: string;
+  category?: string;
+  housing?: boolean;
+  payMin?: number;
+}
+export interface ServiceSearchFilters {
+  city?: string;
+  category?: string;
+}
+
+export const tagsApi = {
+  suggest: (q: string, signal?: AbortSignal) => http.get<Items<TagSuggestion>>('/tags/suggest', { query: { q }, signal }),
+  trending: () => http.get<Items<TrendingTag>>('/tags/trending'),
+  lookup: (name: string) => http.get<TagPage>('/tags/lookup', { query: { name } }),
+};
+
+export const searchApi = {
+  top: (q: string, signal?: AbortSignal) => http.get<SearchTopResult>('/search/top', { query: { q }, signal }),
+  posts: (q: string, f: PostFilters & { cursor?: string; limit?: number }, signal?: AbortSignal) =>
+    http.get<SearchPostsResult>('/search/posts', { query: { q, ...f, limit: f.limit ?? 20 }, signal }),
+  people: (q: string, f: { city?: string }, signal?: AbortSignal) => http.get<SearchPeopleResult>('/search/people', { query: { q, ...f }, signal }),
+  groups: (q: string, signal?: AbortSignal) => http.get<SearchGroupsResult>('/search/groups', { query: { q }, signal }),
+  jobs: (q: string, f: JobSearchFilters & { cursor?: string; limit?: number }, signal?: AbortSignal) =>
+    http.get<SearchJobsResult>('/search/jobs', { query: { q, ...f, housing: f.housing ? 'true' : undefined, limit: f.limit ?? 20 }, signal }),
+  services: (q: string, f: ServiceSearchFilters & { cursor?: string; limit?: number }, signal?: AbortSignal) =>
+    http.get<SearchServicesResult>('/search/services', { query: { q, ...f, limit: f.limit ?? 20 }, signal }),
 };
 
 /* ---------- Jobs, the employer panel, services, bookings and the CV ---------- */

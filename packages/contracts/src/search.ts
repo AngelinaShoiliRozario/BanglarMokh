@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { citySchema, idSchema, pageQuerySchema, tagInfoSchema } from './common.js';
+import { postSearchSorts, postSearchTypes, postSearchWhens, searchTabs, searchTotalCap } from './constants.js';
 import { jobCategorySchema, jobSchema, serviceCategorySchema, serviceSchema } from './marketplace.js';
 import { postSchema } from './content.js';
 import { groupSchema } from './social.js';
@@ -33,16 +34,9 @@ export type TagPage = z.infer<typeof tagPageSchema>;
 
 /* ---------- the search tabs ---------- */
 
-export const searchTabs = ['top', 'posts', 'people', 'groups', 'jobs', 'services'] as const;
+export { postSearchSorts, postSearchTypes, postSearchWhens, searchTabs, searchTotalCap };
 export const searchTabSchema = z.enum(searchTabs);
 export type SearchTab = z.infer<typeof searchTabSchema>;
-
-export const postSearchTypes = ['all', 'photos', 'videos'] as const;
-export const postSearchWhens = ['any', 'today', 'week', 'month'] as const;
-export const postSearchSorts = ['newest', 'helpful'] as const;
-
-/** "Show 42 posts": the answer says how many results there are, up to this number (more is shown as "1000+"). */
-export const searchTotalCap = 1000;
 
 export const searchPostsQuerySchema = pageQuerySchema.extend({
   q: searchTextSchema,
@@ -96,3 +90,14 @@ export const searchTopResultSchema = z.object({
   services: z.array(serviceSchema),
 });
 export type SearchTopResult = z.infer<typeof searchTopResultSchema>;
+
+export type TagSuggestion = z.infer<typeof tagSuggestionSchema>;
+export type TrendingTag = z.infer<typeof trendingTagSchema>;
+export type SearchPostsResult = z.infer<typeof searchPostsResultSchema>;
+export type SearchPeopleResult = z.infer<typeof searchPeopleResultSchema>;
+export type SearchGroupsResult = z.infer<typeof searchGroupsResultSchema>;
+export type SearchJobsResult = z.infer<typeof searchJobsResultSchema>;
+export type SearchServicesResult = z.infer<typeof searchServicesResultSchema>;
+export type PostSearchType = (typeof postSearchTypes)[number];
+export type PostSearchWhen = (typeof postSearchWhens)[number];
+export type PostSearchSort = (typeof postSearchSorts)[number];

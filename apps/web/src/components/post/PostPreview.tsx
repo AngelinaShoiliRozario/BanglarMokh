@@ -1,17 +1,15 @@
-import type { Me, Post } from '@banglarmokh/contracts';
-import type { topics } from '@banglarmokh/contracts/constants';
+import type { Me, Post, TagInfo } from '@banglarmokh/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
 import { PostCard, type PreviewMedia } from './PostCard';
 
-type Topic = (typeof topics)[number];
-
 interface PreviewInput {
   me: Pick<Me, 'id' | 'name' | 'avatarUrl' | 'city'>;
   kind: 'post' | 'help';
   text: string;
-  topic: Topic | null;
+  /** Every tag the post will have: the Tags box and the tags written in the text. */
+  tags: readonly TagInfo[];
   audience: 'public' | 'friends' | 'group';
   group: { id: string; name: string } | null;
 }
@@ -20,13 +18,13 @@ interface PreviewInput {
 const FOOT_BUTTON = 'min-w-0 flex-1 whitespace-normal px-3 text-[15px] leading-5';
 
 /** A post that exists only on this screen: the same shape the server sends, with no likes, no comments and no id of a real post. */
-export function buildPreviewPost({ me, kind, text, topic, audience, group }: PreviewInput): Post {
+export function buildPreviewPost({ me, kind, text, tags, audience, group }: PreviewInput): Post {
   return {
     id: 'preview',
     kind,
     text,
-    topic,
-    tags: [],
+    topic: null,
+    tags: [...tags],
     audience,
     group: audience === 'group' ? group : null,
     city: me.city,

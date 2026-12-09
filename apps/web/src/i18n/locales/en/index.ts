@@ -16,9 +16,10 @@ import { post } from './post';
 import { profile } from './profile';
 import { report } from './report';
 import { safety } from './safety';
+import { search } from './search';
 import { services } from './services';
 import { shell } from './shell';
 import { stories } from './stories';
 
 /** English is the source of truth. Bangla and Portuguese must have exactly the same keys (checked by the compiler). */
-export const en = { common, auth, shell, community, feed, post, groups, chats, friends, notifications, profile, report, stories, calls, bookings, company, cv, jobs, pay, safety, services };
+export const en = { common, auth, shell, community, feed, post, groups, chats, friends, notifications, profile, report, stories, calls, bookings, company, cv, jobs, pay, safety, search, services };

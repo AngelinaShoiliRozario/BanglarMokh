@@ -32,7 +32,7 @@ export function Community() {
         <div className="flex h-11 items-center gap-2">
           <h1 className="m-0 flex-1 text-[28px] font-extrabold tracking-[-0.6px] text-ink">{t('shell.nav.community')}</h1>
           {view === 'friends' && (
-            <IconLink to={paths.search} label={t('friends.searchPeople')} tone="tile">
+            <IconLink to={paths.searchPeople} label={t('friends.searchPeople')} tone="tile">
               <Fa name="magnifying-glass" strokeWidth={2.2} className="text-xl" />
             </IconLink>
           )}

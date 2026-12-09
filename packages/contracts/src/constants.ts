@@ -22,6 +22,14 @@ export const applicationStatuses = ['new', 'shortlisted', 'interview', 'hired', 
 export const bookingStatuses = ['requested', 'accepted', 'declined', 'completed', 'cancelled'] as const;
 export const bookingSlots = ['morning', 'afternoon', 'evening'] as const;
 
+/* ---------- Search (Change 5) ---------- */
+/** The tabs of the search page, the filters of posts, and the biggest number a count shows ("1000+"). */
+export const searchTabs = ['top', 'posts', 'people', 'groups', 'jobs', 'services'] as const;
+export const postSearchTypes = ['all', 'photos', 'videos'] as const;
+export const postSearchWhens = ['any', 'today', 'week', 'month'] as const;
+export const postSearchSorts = ['newest', 'helpful'] as const;
+export const searchTotalCap = 1000;
+
 /** A post can have up to this many photos (or one video). */
 export const maxPostImages = 10;
 /**

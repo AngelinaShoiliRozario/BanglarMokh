@@ -46,6 +46,23 @@ describe('Report: the link must be a known one', () => {
   });
 });
 
+describe('Report a tag', () => {
+  const id = 'tag-0000001';
+
+  it('has its own title and says what is being reported', async () => {
+    await openReport('tag', id);
+    expect(screen.getByRole('heading', { name: 'Report this tag' })).toBeInTheDocument();
+    expect(screen.getByText('You are reporting a tag.')).toBeInTheDocument();
+  });
+
+  it('has no "also block" switch, because a tag has no owner, and sends alsoBlock off', async () => {
+    const user = await openReport('tag', id);
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    await user.click(sendButton());
+    await waitFor(() => expect(reportsApi.create).toHaveBeenCalledWith({ targetType: 'tag', targetId: id, reason: 'fee', details: undefined, alsoBlock: false }));
+  });
+});
+
 describe.each([
   ['job', 'Report this job', 'You are reporting a job offer.'],
   ['service', 'Report this service', 'You are reporting a service.'],

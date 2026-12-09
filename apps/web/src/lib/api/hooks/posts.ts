@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import type { CreatePostBody, Post, Reply } from '@banglarmokh/contracts';
+import type { CreatePostBody, Post, Reply, SearchTopResult } from '@banglarmokh/contracts';
 import type { MentionPlace } from '@banglarmokh/contracts/mentions';
 import { postsApi, usersApi, type FeedFilter, type Items, type Page } from '../endpoints';
 
@@ -12,7 +12,12 @@ export const postKeys = {
 };
 
 /** Every list that can contain a post card. When a post changes, all of them are updated together. */
-const LIST_KEYS = ['feed', 'user-posts', 'user-photos', 'group-posts'] as const;
+const LIST_KEYS = ['feed', 'user-posts', 'user-photos', 'group-posts', 'search-posts'] as const;
+
+/** The "Top" tab of Search also lists a few posts; they are kept in step with the other lists. */
+function mapTopPosts(qc: QueryClient, fn: (posts: Post[]) => Post[]): void {
+  qc.setQueriesData<SearchTopResult>({ queryKey: ['search-top'] }, (old) => (old ? { ...old, posts: fn(old.posts) } : old));
+}
 
 type PostPages = InfiniteData<Page<Post>>;
 
@@ -27,6 +32,7 @@ export function patchPost(qc: QueryClient, id: string, fn: (p: Post) => Post): v
       old ? { ...old, pages: old.pages.map((pg) => ({ ...pg, items: pg.items.map((p) => (p.id === id ? fn(p) : p)) })) } : old,
     );
   }
+  mapTopPosts(qc, (posts) => posts.map((p) => (p.id === id ? fn(p) : p)));
   qc.setQueryData<Post>(postKeys.detail(id), (old) => (old ? fn(old) : old));
 }
 
@@ -38,6 +44,7 @@ export function patchPostsBy(qc: QueryClient, authorId: string, fn: (p: Post) =>
       old ? { ...old, pages: old.pages.map((pg) => ({ ...pg, items: pg.items.map(apply) })) } : old,
     );
   }
+  mapTopPosts(qc, (posts) => posts.map(apply));
   qc.setQueriesData<Post>({ queryKey: ['post'] }, (old) => (old ? apply(old) : old));
 }
 
@@ -47,6 +54,7 @@ export function removePostFromCaches(qc: QueryClient, id: string): void {
       old ? { ...old, pages: old.pages.map((pg) => ({ ...pg, items: pg.items.filter((p) => p.id !== id) })) } : old,
     );
   }
+  mapTopPosts(qc, (posts) => posts.filter((p) => p.id !== id));
   qc.removeQueries({ queryKey: postKeys.detail(id) });
 }
 
@@ -111,6 +119,8 @@ export function useCreatePost() {
       void qc.invalidateQueries({ queryKey: ['feed'] });
       void qc.invalidateQueries({ queryKey: ['user-posts'] });
       void qc.invalidateQueries({ queryKey: ['group-posts'] });
+      // A new post can carry tags: search results, counts and the tag lists are out of date now.
+      for (const key of ['search-posts', 'search-top', 'search-count', 'tag-suggest', 'tag-trending']) void qc.invalidateQueries({ queryKey: [key] });
     },
   });
 }

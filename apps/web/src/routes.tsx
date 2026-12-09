@@ -16,7 +16,7 @@ function screen<K extends string>(loader: () => Promise<Record<K, ComponentType>
 }
 
 const Feed = screen(() => import('@/screens/feed/Feed'), 'Feed');
-const Search = screen(() => import('@/screens/feed/Search'), 'Search');
+const Search = screen(() => import('@/screens/search/Search'), 'Search');
 const CreatePost = screen(() => import('@/screens/post/CreatePost'), 'CreatePost');
 const PostDetail = screen(() => import('@/screens/post/PostDetail'), 'PostDetail');
 const VideoPlayer = screen(() => import('@/screens/post/VideoPlayer'), 'VideoPlayer');

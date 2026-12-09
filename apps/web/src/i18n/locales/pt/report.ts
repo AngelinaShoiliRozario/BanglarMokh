@@ -11,6 +11,7 @@ export const report: Widen<typeof en> = {
     chat: 'Denunciar esta conversa',
     job: 'Denunciar este emprego',
     service: 'Denunciar este serviço',
+    tag: 'Denunciar esta etiqueta',
   },
   what: {
     reply: 'Está a denunciar uma resposta.',
@@ -19,6 +20,7 @@ export const report: Widen<typeof en> = {
     chat: 'Está a denunciar uma conversa.',
     job: 'Está a denunciar uma oferta de emprego.',
     service: 'Está a denunciar um serviço.',
+    tag: 'Está a denunciar uma etiqueta.',
   },
   invalid: 'Esta ligação de denúncia não é válida. Abra a denúncia outra vez a partir da publicação, da pessoa ou da conversa.',
   why: 'Porque está a denunciar? {{name}} não vai saber quem denunciou.',
