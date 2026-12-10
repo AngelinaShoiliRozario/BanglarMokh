@@ -26,7 +26,7 @@ import { listWords, snippet } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 import { limit } from '../../plugins/security.js';
 import { createChatsService } from '../chats/service.js';
-import { assertCleanText, assertNotImpersonating, requireCompany } from '../marketplace/guards.js';
+import { assertCleanText, assertNotImpersonating, ownedJobFor, requireCompany, visibleJobFor } from '../marketplace/guards.js';
 import { toJob, toQuestion } from '../marketplace/mappers.js';
 import { notify } from '../notifications/service.js';
 import { applicationCv } from '../profile/service.js';
@@ -37,27 +37,8 @@ export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
   const chats = createChatsService(deps);
   app.addHook('onRequest', app.authenticate);
 
-  /**
-   * A job this person may see: open, from an active employer, and nobody blocked the other.
-   * The employer also sees their own closed jobs. A job hidden by moderators is gone for everybody.
-   */
-  async function visibleJob(viewerId: string, id: string): Promise<JobRow> {
-    const job = await db.jobs.byId(id, viewerId);
-    if (!job || job.status === 'hidden') throw notFound('Job not found');
-    if (job.ownerId !== viewerId) {
-      if (job.status !== 'active') throw notFound('Job not found');
-      const owner = await db.users.byId(job.ownerId);
-      if (!owner || owner.status !== 'active' || (await db.blocks.between(viewerId, job.ownerId))) throw notFound('Job not found');
-    }
-    return job;
-  }
-
-  /** My own job (open or closed). Everybody else gets "not found", so nobody can probe other companies' jobs. */
-  async function ownedJob(userId: string, id: string): Promise<JobRow> {
-    const job = await db.jobs.byId(id, userId);
-    if (!job || job.ownerId !== userId || job.status === 'hidden') throw notFound('Job not found');
-    return job;
-  }
+  const visibleJob = (viewerId: string, id: string): Promise<JobRow> => visibleJobFor(db, viewerId, id);
+  const ownedJob = (userId: string, id: string): Promise<JobRow> => ownedJobFor(db, userId, id);
 
   /* ----- browse ----- */
 

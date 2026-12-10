@@ -12,7 +12,7 @@ afterAll(async () => {
 /** Routes that are allowed to work without a login. Everything else must say "401". */
 const PUBLIC = new Set(['POST /v1/auth/otp/request', 'POST /v1/auth/otp/verify', 'POST /v1/auth/refresh', 'POST /v1/auth/logout', 'GET /healthz', 'GET /readyz', 'GET /v1/public/cv/:token', 'GET /v1/public/trust/:code']);
 /** Public routes that exist only when a switch is on. The staff login is public because it is how a person of the team gets in (it has its own password, code, lock and limits). */
-const PUBLIC_WHEN_ON = ['POST /v1/staff/login'];
+const PUBLIC_WHEN_ON = ['POST /v1/staff/login', 'GET /v1/public/references/:token', 'POST /v1/public/references/:token'];
 const ALL_SWITCHES_ON = { FEATURE_PRIVATE_DOCUMENTS: 'true', FEATURE_VERIFICATION: 'true', FEATURE_COMPANY_CHECKS: 'true', FEATURE_REFERENCES: 'true' };
 
 describe.each([

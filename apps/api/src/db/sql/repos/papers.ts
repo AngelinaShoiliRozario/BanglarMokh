@@ -98,6 +98,15 @@ export function createPapersRepo(db: Kysely<DB>) {
           .orderBy('r.id', 'desc')
           .limit(max)
           .execute(),
+      /** What this worker already did for this job: a question that waits, or papers that are still shared. */
+      async stateForJob(workerId: string, jobId: string, now: string): Promise<{ pending: boolean; shared: boolean }> {
+        const rows = await db.selectFrom('documentRequests').select(['id', 'status']).where('workerId', '=', workerId).where('jobId', '=', jobId).execute();
+        const allowed = rows.filter((r) => r.status === 'allowed').map((r) => r.id);
+        const live = allowed.length
+          ? await db.selectFrom('documentShares').select('id').where('requestId', 'in', allowed).where('stoppedAt', 'is', null).where('expiresAt', '>', now).limit(1).executeTakeFirst()
+          : undefined;
+        return { pending: rows.some((r) => r.status === 'pending'), shared: !!live };
+      },
       async countSince(companyId: string, since: string): Promise<number> {
         return countOf(await db.selectFrom('documentRequests').select((eb) => eb.fn.countAll().as('n')).where('companyId', '=', companyId).where('createdAt', '>=', since).executeTakeFirst());
       },

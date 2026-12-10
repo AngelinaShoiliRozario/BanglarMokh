@@ -86,6 +86,7 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
       assertNotImpersonating(b.title);
       const ok = await db.profile.work.update(req.params.id, req.userId, { title: b.title, employer: b.employer, city: b.city, startMonth: b.startMonth, endMonth: b.endMonth }, nowIso());
       if (!ok) throw notFound('Job not found');
+      await db.checks.references.voidForWork(req.params.id); // a reference was about the old text
       const row = (await db.profile.work.list(req.userId)).find((r) => r.id === req.params.id)!;
       return toWorkEntry(row);
     },

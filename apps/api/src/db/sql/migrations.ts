@@ -813,6 +813,8 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         .addColumn('decided_at', TS)
         .addColumn('decided_by', ID, (c) => c.references('staff_users.id').onDelete('set null'))
         .addColumn('expires_at', TS)
+        // The day the "ends soon" reminder was sent, so it is sent only once.
+        .addColumn('reminded_at', TS)
         .addColumn('note', 'text', (c) => c.notNull().defaultTo(''))
         .addColumn('created_at', TS, (c) => c.notNull())
         .addColumn('updated_at', TS, (c) => c.notNull())
@@ -938,6 +940,7 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         .addColumn('checked_at', TS)
         .addColumn('checked_by', ID, (c) => c.references('staff_users.id').onDelete('set null'))
         .addColumn('expires_at', TS)
+        .addColumn('reminded_at', TS)
         .addColumn('note', 'text', (c) => c.notNull().defaultTo(''))
         .addColumn('created_at', TS, (c) => c.notNull())
         .addColumn('updated_at', TS, (c) => c.notNull())

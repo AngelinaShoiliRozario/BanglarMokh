@@ -82,6 +82,10 @@ export const trustLimits = {
   /** Requests for papers one company may send in 24 hours. */
   requestsPerCompanyPerDay: 30,
   referencesPerPerson: 6,
+  /** Days a person who is asked for a reference has to answer. Then the link stops working. */
+  referenceDays: 14,
+  /** How many reference requests one phone number may get in 7 days (from any people), so nobody can be flooded with SMS. */
+  referenceAsksPerPhoneWeek: 3,
   /** Confirmed references (from different companies) that give the "References" tick. */
   referencesNeeded: 2,
   /** Days the selfie and the ID photo of a check are kept after the decision. Then they are deleted. */

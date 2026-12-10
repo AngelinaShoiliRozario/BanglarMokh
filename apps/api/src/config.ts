@@ -45,6 +45,8 @@ const envSchema = z.object({
   FEATURE_PRIVATE_DOCUMENTS: bool('false'),
   FEATURE_COMPANY_CHECKS: bool('false'),
   FEATURE_REFERENCES: bool('false'),
+  /** The public address of the website. It is written in the SMS that asks a referee for a reference. Default: the first CORS_ORIGINS entry. */
+  PUBLIC_WEB_URL: z.string().trim().url().optional(),
   /**
    * The key that locks every private paper (passport, ID photo, selfie). 32 random bytes, as 64 hex letters or as base64.
    * Keep it APART from the database and from the files: with only one of them, nothing can be read. Needed when any private part is ON.
@@ -89,6 +91,8 @@ export interface Config {
   /** The master key of the private store (null while every private part is OFF and no key was given). */
   privateKey: Buffer | null;
   privateDir: string;
+  /** The address of the website, without a slash at the end. */
+  publicWebUrl: string;
   ffmpegPath: string;
   ffprobePath: string;
   twilio: { accountSid: string; authToken: string; from?: string; messagingServiceSid?: string } | null;
@@ -173,6 +177,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('PRIVATE_DIR must be a different folder from UPLOAD_DIR, and not inside it (UPLOAD_DIR is public)');
   }
 
+  // The link in the reference SMS must open our website, over https on a live site.
+  const publicWebUrl = (e.PUBLIC_WEB_URL ?? corsOrigins[0] ?? 'http://localhost:5173').replace(/\/+$/, '');
+  if (isProd && e.FEATURE_REFERENCES && !publicWebUrl.startsWith('https://')) {
+    throw new Error('PUBLIC_WEB_URL (or the first CORS_ORIGINS entry) must be an https:// address when FEATURE_REFERENCES is on');
+  }
+
   const secret = e.APP_SECRET ?? DEV_SECRET;
   if (!e.APP_SECRET && e.NODE_ENV !== 'test') {
     console.warn('[config] APP_SECRET is not set. Using an insecure development secret.');
@@ -194,6 +204,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     uploadCleanupHours: e.UPLOAD_CLEANUP_HOURS,
     privateKey,
     privateDir: e.PRIVATE_DIR,
+    publicWebUrl,
     features: {
       verification: e.FEATURE_VERIFICATION,
       privateDocuments: e.FEATURE_PRIVATE_DOCUMENTS,

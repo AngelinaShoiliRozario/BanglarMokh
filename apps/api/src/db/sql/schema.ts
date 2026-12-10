@@ -494,6 +494,8 @@ export interface VerificationsTable {
   decidedAt: string | null;
   decidedBy: string | null;
   expiresAt: string | null;
+  /** When the "ends soon" reminder was sent (once for each check). */
+  remindedAt: string | null;
   note: string;
   createdAt: string;
   updatedAt: string;
@@ -568,7 +570,7 @@ export interface CompanyChecksTable {
   id: string;
   companyId: string;
   kind: string; // nipc | registry | tax | social_security | contact_person | licence
-  status: string; // pending | ok | failed | expired
+  status: string; // pending | ok | failed | expired | revoked
   codeSealed: string | null;
   licenceNo: string | null;
   fileId: string | null;
@@ -579,6 +581,7 @@ export interface CompanyChecksTable {
   checkedAt: string | null;
   checkedBy: string | null;
   expiresAt: string | null;
+  remindedAt: string | null;
   note: string;
   createdAt: string;
   updatedAt: string;

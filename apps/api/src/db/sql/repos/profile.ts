@@ -30,6 +30,10 @@ export function createProfileRepo(db: Kysely<DB>) {
           .executeTakeFirst();
         return Number(r.numUpdatedRows) > 0;
       },
+      /** A person who worked there confirmed the job (or the confirmation was taken away: at = null). */
+      async setConfirmed(id: string, at: string | null): Promise<void> {
+        await db.updateTable('workHistory').set({ confirmedAt: at }).where('id', '=', id).execute();
+      },
       async remove(id: string, userId: string): Promise<boolean> {
         const r = await db.deleteFrom('workHistory').where('id', '=', id).where('userId', '=', userId).executeTakeFirst();
         return Number(r.numDeletedRows) > 0;

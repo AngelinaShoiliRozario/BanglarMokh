@@ -106,6 +106,7 @@ export const verificationRoutes: FastifyPluginAsyncZod = async (app) => {
       decidedAt: null,
       decidedBy: null,
       expiresAt: null,
+      remindedAt: null,
       note: '',
       createdAt: now,
       updatedAt: now,
@@ -130,7 +131,7 @@ export const verificationRoutes: FastifyPluginAsyncZod = async (app) => {
     if (gaps.length > 0) throw unprocessable('not_ready', 'Add the missing papers first', { missing: gaps });
     const row: VerificationRow = {
       id: newId(), userId: me, level: 'work_ready', status: 'pending', paper: null, numberHash: null, last3: null, selfieFileId: null, idFileId: null,
-      submittedAt: now, decidedAt: null, decidedBy: null, expiresAt: null, note: '', createdAt: now, updatedAt: now,
+      submittedAt: now, decidedAt: null, decidedBy: null, expiresAt: null, remindedAt: null, note: '', createdAt: now, updatedAt: now,
     };
     await db.transaction(async (tx) => {
       await tx.verification.replace(row);

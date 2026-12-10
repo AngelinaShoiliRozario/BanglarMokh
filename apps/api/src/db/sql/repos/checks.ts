@@ -118,6 +118,26 @@ export function createChecksRepo(db: Kysely<DB>) {
           await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('userId', '=', userId).where('refereeHash', '=', refereeHash).where('status', 'in', ['sent', 'confirmed']).executeTakeFirst(),
         );
       },
+      /** The request behind a link, with the job it is about and the name of the person. Used by the page that needs no login. */
+      inviteByTokenHash: (tokenHash: string) =>
+        db
+          .selectFrom('workReferences as r')
+          .innerJoin('workHistory as w', 'w.id', 'r.workId')
+          .innerJoin('users as u', 'u.id', 'r.userId')
+          .select(['r.id', 'r.userId', 'r.workId', 'r.refereeName', 'r.status', 'r.expiresAt', 'w.title', 'w.employer', 'w.startMonth', 'w.endMonth', 'u.name as personName', 'u.status as personStatus'])
+          .where('r.tokenHash', '=', tokenHash)
+          .executeTakeFirst(),
+      /** How many times this phone was asked (by anybody) since the time. */
+      async countForReferee(refereeHash: string, since: string): Promise<number> {
+        return countOf(await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('refereeHash', '=', refereeHash).where('createdAt', '>=', since).executeTakeFirst());
+      },
+      async confirmedForWork(workId: string): Promise<number> {
+        return countOf(await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('workId', '=', workId).where('status', '=', 'confirmed').executeTakeFirst());
+      },
+      /** The job text changed: what was asked and confirmed was about the old text, so it no longer counts and old links stop. */
+      async voidForWork(workId: string): Promise<void> {
+        await db.updateTable('workReferences').set({ status: 'expired' }).where('workId', '=', workId).where('status', 'in', ['sent', 'confirmed']).execute();
+      },
       /** Answer. It works once, only while the request is still open. */
       async answer(id: string, patch: { status: 'confirmed' | 'declined'; relation: string | null; answeredAt: string }, now: string): Promise<boolean> {
         const r = await db.updateTable('workReferences').set(patch).where('id', '=', id).where('status', '=', 'sent').where('expiresAt', '>', now).executeTakeFirst();

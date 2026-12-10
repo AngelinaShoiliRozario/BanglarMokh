@@ -7,6 +7,7 @@ import {
   documentsResultSchema,
   idParamsSchema,
   okSchema,
+  shareOnApplyBodySchema,
   trustLimits,
   type DocumentKind,
   type DocumentRequest,
@@ -164,6 +165,50 @@ export const documentRoutes: FastifyPluginAsyncZod = async (app) => {
       await notify(db.notifications, { userId: company.ownerId, type: 'document_request', actorId: me, target: { type: 'document_request', id: request.id }, data: { title: job?.title ?? '', status: 'allowed' } });
       const row = await db.papers.requests.ofWorker(request.id, me);
       return (await toWorkerRequests(db, [row!]))[0]!;
+    },
+  );
+
+  /**
+   * "Share my papers with this job" in the same step as applying. The worker says yes to exactly the papers that the job lists,
+   * for 7, 14 or 30 days. It works like an answered request (so the worker can read the log and stop it), but numbers stay hidden:
+   * the company sees only the last 3 characters unless the worker answers a request and chooses to show them.
+   */
+  app.post(
+    '/me/document-requests/on-apply',
+    { config: limit(deps, 30, '1 hour'), schema: { body: shareOnApplyBodySchema, response: { 201: documentRequestSchema } } },
+    async (req, reply) => {
+      const me = req.userId;
+      const b = req.body;
+      const job = await db.jobs.basic(b.jobId);
+      if (!job || !(await db.jobs.applications.exists(job.id, me))) throw unprocessable('apply_first', 'Apply for this job first');
+      const company = await db.companies.byId(job.companyId);
+      if (!company || !company.verifiedAt || company.suspendedAt) throw conflict('company_not_verified', 'Only a verified company can see your papers');
+      if ((await db.blocks.between(me, company.ownerId)) || (await db.users.byId(company.ownerId))?.status !== 'active') throw notFound('Job not found');
+
+      const listed = textList((await db.checks.jobRequirements.get(job.id))?.docs ?? '[]');
+      const kinds = [...new Set(b.kinds)];
+      if (kinds.some((k) => !listed.includes(k))) throw unprocessable('not_listed', 'You can only share the papers that this job lists');
+      const docs: DocumentRow[] = [];
+      for (const kind of kinds) {
+        const d = await db.papers.documents.byKind(me, kind);
+        if (!d || (d.fileId === null && d.numberSealed === null)) throw unprocessable('missing_document', 'Add this paper to your Documents first', { kind });
+        docs.push(d);
+      }
+
+      const now = nowIso();
+      const state = await db.papers.requests.stateForJob(me, job.id, now);
+      if (state.pending) throw conflict('request_open', 'This company already asked you for papers. Please answer that request.');
+      if (state.shared) throw conflict('already_shared', 'You already share papers with this job. Stop that first to change it.');
+
+      const id = newId();
+      const expiresAt = addSeconds(now, b.days * DAY_SEC);
+      await db.transaction(async (tx) => {
+        await tx.papers.requests.insert({ id, companyId: company.id, jobId: job.id, workerId: me, kinds: JSON.stringify(kinds), status: 'allowed', createdAt: now, answeredAt: now });
+        await tx.papers.shares.insertMany(docs.map((d) => ({ id: newId(), requestId: id, documentId: d.id, showNumber: 0, expiresAt, stoppedAt: null, createdAt: now })));
+      });
+      await notify(db.notifications, { userId: company.ownerId, type: 'document_request', actorId: me, target: { type: 'document_request', id }, data: { title: job.title, status: 'allowed' } });
+      reply.code(201);
+      return (await toWorkerRequests(db, [(await db.papers.requests.ofWorker(id, me))!]))[0]!;
     },
   );
 

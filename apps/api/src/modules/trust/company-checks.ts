@@ -55,7 +55,7 @@ export const companyCheckRoutes: FastifyPluginAsyncZod = async (app) => {
     const id = newId();
     const row: CompanyCheckRow = {
       id, companyId: c.id, kind: b.kind, status: 'pending', codeSealed: null, licenceNo: null, fileId: null, selfieFileId: null, idFileId: null,
-      validUntil: null, submittedAt: now, checkedAt: null, checkedBy: null, expiresAt: null, note: '', createdAt: now, updatedAt: now,
+      validUntil: null, submittedAt: now, checkedAt: null, checkedBy: null, expiresAt: null, remindedAt: null, note: '', createdAt: now, updatedAt: now,
     };
     const files: string[] = [];
     switch (b.kind) {
