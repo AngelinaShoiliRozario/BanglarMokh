@@ -153,6 +153,8 @@ export function useAutoPlay({ id, enabled }: { id: string; enabled: boolean }) {
   }, []);
 
   // 4. Play when the arena picks this video, pause when it picks another.
+  //    `near` is in the list on purpose: the <video> is only drawn once its box is near the screen. When the person scrolls fast from far away,
+  //    the arena can pick this video a moment before it is drawn, and then it has to start the moment it appears (not wait for a tap).
   const isActive = enabled && activeId === id && !hidden;
   useEffect(() => {
     const el = videoRef.current;
@@ -165,7 +167,7 @@ export function useAutoPlay({ id, enabled }: { id: string; enabled: boolean }) {
     } else if (!el.paused) {
       el.pause();
     }
-  }, [isActive]);
+  }, [isActive, near]);
 
   const sound = useVideoSound(videoRef, near);
 

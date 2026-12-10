@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { apiAs, expect, expectNoSidewaysScroll, MEDIUM_PHONE, SMALL_PHONE, test, uploadAs } from './fixtures';
 
 /**
@@ -45,11 +45,24 @@ async function postVideo(context: BrowserContext, path: string, text: string) {
   return url;
 }
 
-/** Plays by itself from the first moment: the person's setting is "Always" (this Chrome cannot say whether it is on Wi-Fi). */
-const allowAutoplay = (page: Page) => page.addInitScript(() => localStorage.setItem('bm_autoplay', 'always'));
+/**
+ * Plays by itself from the first moment: the person's setting is "Always" (this Chrome cannot say whether it is on Wi-Fi), and the connection
+ * is a fast one. A real Chrome guesses the speed of the network from what it saw, and a slow or busy test computer can look like a 3G phone;
+ * the app (rightly) does not start a video by itself on 3G, so the test says what the connection is instead of leaving it to chance.
+ */
+const allowAutoplay = (page: Page) =>
+  page.addInitScript(() => {
+    localStorage.setItem('bm_autoplay', 'always');
+    Object.defineProperty(navigator, 'connection', { configurable: true, get: () => ({ saveData: false, effectiveType: '4g', type: 'wifi', addEventListener() {}, removeEventListener() {} }) });
+  });
 
 const tileOf = (page: Page, text: string) => page.locator('article', { hasText: text }).first();
 /** The box of a video. (Its <video> only exists once the box is near the screen, so the box is found by its link.) */
+/**
+ * Scrolls the box to the middle of the screen, so that most of the video is on screen. (A box that is only just inside the screen may show
+ * too little of the video to start by itself, and that made this test fail by chance when the computer was busy.)
+ */
+const centerInView = (box: Locator) => box.evaluate((element) => element.scrollIntoView({ block: 'center' }));
 const videoBoxOf = (page: Page, text: string) => tileOf(page, text).locator('a[href^="/video/"]').locator('xpath=..'); // (the link's name is in the person's language, so the address is used)
 
 /**
@@ -111,13 +124,15 @@ test.describe('videos (change 3)', () => {
     await allowAutoplay(page);
     await page.goto('/');
 
-    await videoBoxOf(page, 'E2E second of two').scrollIntoViewIfNeeded();
+    await centerInView(videoBoxOf(page, 'E2E second of two'));
     await expect.poll(() => playingCount(page)).toBe(1);
     expect(await mutedStates(page)).not.toContain(false); // no sound
 
     // Scroll down to the other video: the first one stops, the second one starts. Never two at once.
-    await videoBoxOf(page, 'E2E first of two').scrollIntoViewIfNeeded();
-    await expect.poll(async () => (await playingCount(page)) === 1 && (await page.evaluate(() => [...document.querySelectorAll('video')].find((v) => !v.paused)?.closest('article')?.textContent?.includes('E2E first of two') ?? false))).toBe(true);
+    await centerInView(videoBoxOf(page, 'E2E first of two'));
+    await expect
+      .poll(async () => (await playingCount(page)) === 1 && (await page.evaluate(() => [...document.querySelectorAll('video')].find((v) => !v.paused)?.closest('article')?.textContent?.includes('E2E first of two') ?? false)), { timeout: 20_000 })
+      .toBe(true);
     for (let i = 0; i < 5; i += 1) {
       expect(await playingCount(page)).toBeLessThanOrEqual(1);
       await page.waitForTimeout(200);
@@ -136,14 +151,14 @@ test.describe('videos (change 3)', () => {
     await allowAutoplay(page);
     await page.goto('/');
     const second = tileOf(page, 'E2E sound two');
-    await videoBoxOf(page, 'E2E sound two').scrollIntoViewIfNeeded();
+    await centerInView(videoBoxOf(page, 'E2E sound two'));
     await expect.poll(() => playingCount(page)).toBe(1);
     await second.getByRole('button', { name: 'Turn sound on' }).click();
     await expect.poll(async () => (await second.locator('video').evaluate((v: HTMLVideoElement) => v.muted))).toBe(false);
     await expect(second.getByRole('button', { name: 'Mute' })).toBeVisible();
 
     // The next video starts with sound too.
-    await videoBoxOf(page, 'E2E sound one').scrollIntoViewIfNeeded();
+    await centerInView(videoBoxOf(page, 'E2E sound one'));
     await expect.poll(async () => page.evaluate(() => [...document.querySelectorAll('video')].filter((v) => !v.paused).map((v) => v.muted))).toEqual([false]);
   });
 
@@ -152,7 +167,7 @@ test.describe('videos (change 3)', () => {
     const page = await open('rafi');
     await allowAutoplay(page);
     await page.goto('/');
-    await videoBoxOf(page, 'E2E thin line').scrollIntoViewIfNeeded();
+    await centerInView(videoBoxOf(page, 'E2E thin line'));
     const line = videoBoxOf(page, 'E2E thin line').locator('div.h-\\[3px\\]');
     await expect(line).toBeVisible();
     expect(Math.round((await line.boundingBox())!.height)).toBe(3);
@@ -167,7 +182,7 @@ test.describe('videos (change 3)', () => {
     });
     await page.goto('/');
     const tile = tileOf(page, 'E2E data saver');
-    await videoBoxOf(page, 'E2E data saver').scrollIntoViewIfNeeded();
+    await centerInView(videoBoxOf(page, 'E2E data saver'));
     await page.waitForTimeout(800);
     expect(await playingCount(page)).toBe(0);
     await tile.getByRole('button', { name: 'Play video' }).click();
@@ -182,7 +197,7 @@ test.describe('videos (change 3)', () => {
     await page.reload();
     await expect(page.getByRole('group', { name: 'Play videos by themselves' }).getByRole('button', { name: 'Never' })).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/');
-    await videoBoxOf(page, 'E2E never').scrollIntoViewIfNeeded();
+    await centerInView(videoBoxOf(page, 'E2E never'));
     await page.waitForTimeout(800);
     expect(await playingCount(page)).toBe(0);
     await page.goto('/settings');

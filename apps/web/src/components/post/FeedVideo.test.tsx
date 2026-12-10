@@ -94,6 +94,21 @@ describe('FeedVideo: plays by itself', () => {
     expect(playback.playing.has(video()!)).toBe(true);
   });
 
+  it('a video that is picked a moment before it is drawn starts as soon as it is drawn (a quick scroll from far away)', async () => {
+    const { box, video } = await draw();
+    // The box jumps from far away to the middle of the screen. The browser tells the observers one after the other and the screen is
+    // redrawn in between, so the arena picks this video while its <video> does not exist yet ...
+    FakeObserver.show(box, 1, { only: 'watch' });
+    expect(video()).toBeNull();
+    expect(playback.plays).not.toHaveBeenCalled();
+    // ... and then the <video> is drawn. It must start by itself, not wait for a tap.
+    FakeObserver.show(box, 1, { only: 'preload', near: true });
+    expect(video()).not.toBeNull();
+    expect(playback.plays).toHaveBeenCalledTimes(1);
+    expect(playback.playing.has(video()!)).toBe(true);
+    expect(video()!.muted).toBe(true);
+  });
+
   it('stops when the box leaves the screen', async () => {
     const { box, video } = await draw();
     FakeObserver.show(box, 0.9);

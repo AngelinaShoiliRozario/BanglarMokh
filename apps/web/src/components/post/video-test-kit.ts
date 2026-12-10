@@ -29,12 +29,18 @@ export class FakeObserver {
     return [];
   }
 
-  /** Tell every observer of this box how much of it is on screen. `near` is for a box just below the screen. */
-  static show(el: Element, ratio: number, options: { top?: number; near?: boolean } = {}) {
+  /**
+   * Tell every observer of this box how much of it is on screen. `near` is for a box just below the screen.
+   * A real browser tells the observers one after the other, and the screen can be redrawn in between. `only` does the same in a test:
+   * 'watch' tells only the observer that measures the box, 'preload' only the one that asks "is the box near the screen?".
+   */
+  static show(el: Element, ratio: number, options: { top?: number; near?: boolean; only?: 'watch' | 'preload' } = {}) {
     const box = 400;
     act(() => {
       for (const o of [...FakeObserver.all]) {
         if (!o.elements.has(el)) continue;
+        const isPreload = o.options?.rootMargin !== undefined;
+        if ((options.only === 'watch' && isPreload) || (options.only === 'preload' && !isPreload)) continue;
         const entry = {
           target: el,
           isIntersecting: options.near ?? ratio > 0,
