@@ -40,6 +40,7 @@ const MyPapers = screen(() => import('@/screens/trust/MyPapers'), 'MyPapers');
 const CompanyChecks = screen(() => import('@/screens/trust/CompanyChecks'), 'CompanyChecks');
 const CompanyPapers = screen(() => import('@/screens/trust/CompanyPapers'), 'CompanyPapers');
 const CompanyPage = screen(() => import('@/screens/trust/CompanyPage'), 'CompanyPage');
+const ReferencePage = screen(() => import('@/screens/trust/ReferencePage'), 'ReferencePage');
 const CvPage = screen(() => import('@/screens/cv/CvPage'), 'CvPage');
 const PublicCv = screen(() => import('@/screens/cv/PublicCv'), 'PublicCv');
 const TrustPage = screen(() => import('@/screens/cv/TrustPage'), 'TrustPage');
@@ -129,9 +130,10 @@ export function AppRoutes() {
           </Route>
         </Route>
 
-        {/* Two pages that open WITHOUT login, for an employer who does not have the app: a private CV link and the page behind a CV's QR code */}
+        {/* Three pages that open WITHOUT login, for a person who does not have the app: a private CV link, the page behind a CV's QR code, and the page where a former boss confirms a job */}
         <Route path="/c/:token" element={<PublicCv />} />
         <Route path="/v/:code" element={<TrustPage />} />
+        <Route path="/r/:token" element={<ReferencePage />} />
 
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />

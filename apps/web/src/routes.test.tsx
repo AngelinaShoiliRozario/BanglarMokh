@@ -16,7 +16,7 @@ vi.mock('@/lib/api/endpoints', async (importOriginal) => {
     friendsApi: { ...actual.friendsApi, requests: vi.fn(), suggestions: vi.fn(), list: vi.fn() },
     groupsApi: { ...actual.groupsApi, list: vi.fn(), get: vi.fn(), posts: vi.fn() },
     profileApi: { ...actual.profileApi, cvDocument: vi.fn(), cvLinks: vi.fn() },
-    publicApi: { cv: vi.fn(), trust: vi.fn() },
+    publicApi: { cv: vi.fn(), trust: vi.fn(), reference: vi.fn(), answerReference: vi.fn() },
   };
 });
 
@@ -51,6 +51,7 @@ beforeEach(() => {
   vi.mocked(profileApi.cvLinks).mockReset().mockResolvedValue({ items: [] });
   vi.mocked(publicApi.cv).mockReset().mockRejectedValue(new ApiError(404, 'not_found', 'nope'));
   vi.mocked(publicApi.trust).mockReset().mockRejectedValue(new ApiError(404, 'not_found', 'nope'));
+  vi.mocked(publicApi.reference).mockReset().mockRejectedValue(new ApiError(404, 'not_found', 'nope'));
   loginAsMe();
 });
 
@@ -110,7 +111,7 @@ describe('routes: the old Friends and Groups addresses', () => {
 
 const A_LONG_SECRET = 'q'.repeat(32);
 
-describe('routes: the CV page and the two pages that open without login', () => {
+describe('routes: the CV page and the pages that open without login', () => {
   it('/cv is the CV page, without a bottom bar (like the profile it comes from)', async () => {
     await open('/cv');
     expect(await screen.findByRole('heading', { level: 1, name: 'My CV' })).toBeInTheDocument();
@@ -139,6 +140,14 @@ describe('routes: the CV page and the two pages that open without login', () => 
     expect(await screen.findByRole('heading', { name: 'This page does not exist' })).toBeInTheDocument();
     expect(where()).toBe(`/v/${A_LONG_SECRET}`);
     expect(publicApi.trust).toHaveBeenCalledWith(A_LONG_SECRET);
+  });
+
+  it('/r/:token opens for a person who is NOT logged in (a former boss asked for a reference), and stays on its own address', async () => {
+    useSession.setState({ status: 'anonymous', me: null, otp: null });
+    await open(`/r/${A_LONG_SECRET}`);
+    expect(await screen.findByRole('heading', { name: 'This link does not work any more' })).toBeInTheDocument();
+    expect(where()).toBe(`/r/${A_LONG_SECRET}`);
+    expect(publicApi.reference).toHaveBeenCalledWith(A_LONG_SECRET);
   });
 
   it('the public pages have no bottom bar and no way into the app\'s private screens', async () => {
