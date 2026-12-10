@@ -334,7 +334,7 @@ test.describe('A private link', () => {
     }
   });
 
-  test('robots.txt keeps the two kinds of private address out of search engines', async ({ browser }) => {
+  test('robots.txt keeps the private addresses (CV links, QR pages, reference links, the team screen) out of search engines', async ({ browser }) => {
     const context = await browser.newContext({ baseURL: WEB });
     try {
       const res = await context.request.get(`${WEB}/robots.txt`);
@@ -342,6 +342,8 @@ test.describe('A private link', () => {
       const text = await res.text();
       expect(text).toContain('Disallow: /c/');
       expect(text).toContain('Disallow: /v/');
+      expect(text).toContain('Disallow: /r/');
+      expect(text).toContain('Disallow: /staff');
     } finally {
       await context.close();
     }

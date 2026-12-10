@@ -38,10 +38,11 @@ export function ReferencePage() {
 
   return (
     <Screen className="bg-page">
-      <header className="flex flex-none items-center justify-between gap-2.5 px-4 pb-1 pt-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* On a small phone the three language buttons do not fit beside the name: they go to their own line, on the right. */}
+      <header className="flex flex-none flex-wrap items-center justify-between gap-x-2.5 gap-y-2 px-4 pb-1 pt-4">
+        <div className="flex shrink-0 items-center gap-2.5">
           <Logo height={32} />
-          <span className="truncate text-base font-extrabold text-ink">{brand.name}</span>
+          <span className="text-base font-extrabold text-ink">{brand.name}</span>
         </div>
         <LanguageButtons />
       </header>
@@ -60,7 +61,7 @@ function LanguageButtons() {
   const { t, i18n } = useTranslation();
   const now = isLang(i18n.language) ? i18n.language : 'en';
   return (
-    <div role="group" aria-label={t('auth.welcome.choose')} className="flex flex-none gap-1.5">
+    <div role="group" aria-label={t('auth.welcome.choose')} className="ml-auto flex flex-none gap-1.5">
       {LANGS.map((id) => (
         <button
           key={id}

@@ -25,7 +25,8 @@ function watchSearchCalls(page: Page): { count: () => number; words: () => strin
 test.describe('Posts with tags and photos', () => {
   test('writes a post with a tag from a link, sends 3 photos as they are picked, removes one, posts, and then finds the post by its tag', async ({ open }) => {
     const page = await open('rafi');
-    const word = `zebra${Date.now()}`;
+    // Letters only. A long run of digits can look like a card number, and then the server (rightly) refuses the post: the test would fail by chance.
+    const word = `zebra${Date.now().toString(36).replace(/[0-9]/g, (d) => 'qrstuvwxyz'.charAt(Number(d)))}`;
     const calls = watchSearchCalls(page);
 
     // The shortcut buttons of Home open this address: the tag is already chosen.

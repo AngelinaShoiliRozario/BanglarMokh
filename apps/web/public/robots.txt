@@ -1,4 +1,8 @@
-# The private CV links (/c/...) and the check pages behind a QR code (/v/...) are never for search engines.
+# Private addresses are never for search engines:
+#   /c/  a private CV link          /v/  the check page behind a QR code
+#   /r/  a reference request        /staff  the screen of the checking team
 User-agent: *
 Disallow: /c/
 Disallow: /v/
+Disallow: /r/
+Disallow: /staff

@@ -1,3 +1,6 @@
+import { createHmac } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 
@@ -42,8 +45,19 @@ async function accessToken(context: BrowserContext): Promise<string> {
 
 async function signIn(context: BrowserContext, who: Who): Promise<void> {
   const number = PEOPLE[who];
-  const asked = await context.request.post(`${WEB}/v1/auth/otp/request`, { data: { country: 'PT', number }, headers });
-  expect(asked.ok(), 'ask for the code').toBeTruthy();
+  let asked = await context.request.post(`${WEB}/v1/auth/otp/request`, { data: { country: 'PT', number }, headers });
+  // When a test fails, Playwright starts a new worker and every person has to log in again. The server lets one number ask for a code
+  // only once a minute, so wait for that (and give the test that much more time) instead of failing every test that follows.
+  for (let round = 0; asked.status() === 429 && round < 2; round += 1) {
+    const body = (await asked.json().catch(() => ({}))) as { error?: { details?: { retryAfterSec?: number } } };
+    const seconds = body.error?.details?.retryAfterSec ?? 60;
+    if (seconds > 120) break; // "5 codes an hour" is not a short wait: let the test fail with the real reason
+    const info = base.info();
+    info.setTimeout(info.timeout + (seconds + 2) * 1000);
+    await new Promise((done) => setTimeout(done, (seconds + 1) * 1000));
+    asked = await context.request.post(`${WEB}/v1/auth/otp/request`, { data: { country: 'PT', number }, headers });
+  }
+  expect(asked.ok(), `ask for the code (${asked.status()})`).toBeTruthy();
   const challenge = (await asked.json()) as { challengeId: string; devCode: string };
   const verified = await context.request.post(`${WEB}/v1/auth/otp/verify`, {
     data: { country: 'PT', number, challengeId: challenge.challengeId, code: challenge.devCode },
@@ -179,4 +193,113 @@ export function pngFile(name: string, width: number, height: number, [r, g, b]: 
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const buffer = Buffer.concat([signature, pngChunk('IHDR', header), pngChunk('IDAT', deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
   return { name, mimeType: 'image/png', buffer };
+}
+
+/* ---------- the checks and papers work (needs the server started with E2E_FEATURES=on) ---------- */
+
+/** True when the test server has every part of the checks and papers work switched on (npm run test:e2e:features). */
+export const FEATURES_ON = process.env.E2E_FEATURES === 'on';
+
+const DATA_DIR = resolve(process.cwd(), '.e2e-data');
+
+interface StaffAccount {
+  username: string;
+  password: string;
+  key: string;
+  role: 'checker' | 'admin';
+}
+
+export function staffAccount(username: 'e2echecker' | 'e2eadmin'): StaffAccount {
+  const all = JSON.parse(readFileSync(`${DATA_DIR}/staff.json`, 'utf8')) as Record<string, StaffAccount>;
+  const found = all[username];
+  if (!found) throw new Error(`No team account ${username}. Start the tests with E2E_FEATURES=on.`);
+  return found;
+}
+
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function base32Decode(text: string): Buffer {
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (const ch of text.replace(/\s+/g, '').toUpperCase()) {
+    value = (value << 5) | BASE32.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(out);
+}
+
+/** The 6-digit code of an authenticator app for one 30-second step (RFC 6238). */
+function totpAt(key: string, step: number): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const hmac = createHmac('sha1', base32Decode(key)).update(counter).digest();
+  const offset = hmac[hmac.length - 1]! & 15;
+  const binary = ((hmac[offset]! & 0x7f) << 24) | (hmac[offset + 1]! << 16) | (hmac[offset + 2]! << 8) | hmac[offset + 3]!;
+  return String(binary % 1_000_000).padStart(6, '0');
+}
+
+/**
+ * A fresh code for a team account. The server accepts every code only ONCE (a code that was seen cannot be used again),
+ * so the last step that was handed out is kept in a file, and a new login waits for the next step when needed.
+ */
+export async function staffCode(username: 'e2echecker' | 'e2eadmin'): Promise<string> {
+  const account = staffAccount(username);
+  const file = `${DATA_DIR}/staff-steps.json`;
+  const steps = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, number>) : {};
+  const now = Math.floor(Date.now() / 30_000);
+  const step = Math.max((steps[username] ?? 0) + 1, now - 1);
+  steps[username] = step;
+  writeFileSync(file, JSON.stringify(steps));
+  // The server accepts the step before, this one and the next one: wait until this step is no more than one ahead.
+  const wait = (step - 1) * 30_000 - Date.now() + 300;
+  if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+  return totpAt(account.key, step);
+}
+
+/** Log in as a member of the team through the API (to set up or to check something). Returns a tool to call the team's API. */
+export async function staffApiAs(context: BrowserContext, username: 'e2echecker' | 'e2eadmin') {
+  const account = staffAccount(username);
+  const res = await context.request.post(`${WEB}/v1/staff/login`, { data: { username, password: account.password, code: await staffCode(username) }, headers });
+  expect(res.ok(), `team login -> ${res.status()} ${await res.text()}`).toBeTruthy();
+  const { token } = (await res.json()) as { token: string };
+  return async function call<T = unknown>(method: 'GET' | 'POST', path: string, body?: unknown, expected = 200): Promise<T> {
+    const answer = await context.request.fetch(`${WEB}/v1/staff${path}`, { method, data: body === undefined ? undefined : (body as object), headers: { ...headers, Authorization: `Bearer ${token}` } });
+    expect(answer.status(), `${method} /staff${path} -> ${answer.status()} ${await answer.text()}`).toBe(expected);
+    const text = await answer.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  };
+}
+
+/** Put a photo in the locked store as this person (to set up data for a test). Returns the id of the photo. */
+export function privatePhotoAs(context: BrowserContext) {
+  return async function put(purpose: 'vault' | 'check', file: { name: string; mimeType: string; buffer: Buffer }): Promise<string> {
+    const token = await accessToken(context);
+    const res = await context.request.post(`${WEB}/v1/private-files`, { params: { purpose }, multipart: { file }, headers: { ...headers, Authorization: `Bearer ${token}` } });
+    expect(res.ok(), `private upload -> ${res.status()} ${await res.text()}`).toBeTruthy();
+    return ((await res.json()) as { id: string }).id;
+  };
+}
+
+/** The newest reference link that a (test) text message carried: the server writes the message in its log file. */
+export function lastReferenceToken(): string {
+  const log = readFileSync(`${DATA_DIR}/api.log`, 'utf8');
+  const all = [...log.matchAll(/\/r\/([A-Za-z0-9_-]{20,})/g)];
+  const last = all[all.length - 1]?.[1];
+  if (!last) throw new Error('No reference link in the server log');
+  return last;
+}
+
+/** A valid-looking Portuguese tax number (it passes the check digit) that is different on every call. */
+export function taxNumber(seed = 0): string {
+  for (let n = 500_000_000 + ((Date.now() + seed * 7919) % 400_000_000); ; n += 1) {
+    const digits = String(n).split('').map(Number);
+    const sum = digits.slice(0, 8).reduce((acc, d, i) => acc + d * (9 - i), 0);
+    const check = 11 - (sum % 11) >= 10 ? 0 : 11 - (sum % 11);
+    if (check === digits[8]) return String(n);
+  }
 }
