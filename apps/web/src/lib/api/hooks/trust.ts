@@ -155,7 +155,8 @@ export function useRemoveReference() {
 /* ---------------- jobs: what a job needs ---------------- */
 
 export function useJobRequirements(jobId: string | undefined, enabled = true) {
-  return useQuery({ queryKey: trustKeys.jobRequirements(jobId ?? ''), queryFn: () => trustApi.jobRequirements(jobId ?? ''), enabled: enabled && !!jobId });
+  // Always asked again when a sheet opens: the person may just have added a paper or a language.
+  return useQuery({ queryKey: trustKeys.jobRequirements(jobId ?? ''), queryFn: () => trustApi.jobRequirements(jobId ?? ''), enabled: enabled && !!jobId, staleTime: 0 });
 }
 
 export function useSetJobRequirements() {
