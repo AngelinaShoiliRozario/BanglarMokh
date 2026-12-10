@@ -1,12 +1,13 @@
 import type { Job } from '@banglarmokh/contracts';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Fa } from '@/components/ui/Fa';
 import { IconButton, IconLink } from '@/components/ui/IconButton';
 import { toast } from '@/components/ui/Toast';
 import { useContactJob } from '@/lib/api/hooks/jobs';
+import { useTrustFeatures } from '@/lib/api/hooks/trust';
 import { errorText } from '@/lib/error-text';
 import { cityLabel, relativeTime } from '@/lib/format';
 import { isFresh } from '@/lib/marketplace';
@@ -28,6 +29,8 @@ export function JobCard({ job, onApply }: JobCardProps) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const contact = useContactJob();
+  // With company checks on, the company name opens the page of the company (its dated checks). Otherwise it is plain text.
+  const companyPage = useTrustFeatures().companyChecks;
 
   const place = [job.location, cityLabel(t, job.city)].filter(Boolean).join(', ');
   const perks = [
@@ -63,7 +66,13 @@ export function JobCard({ job, onApply }: JobCardProps) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-[13px] font-extrabold text-ptGreen-600">{job.company.name}</span>
+            {companyPage ? (
+              <Link to={paths.companyPage(job.company.id)} className="-my-[13px] inline-flex min-h-11 min-w-0 items-center text-[13px] font-extrabold text-ptGreen-600 hover:underline">
+                <span className="truncate">{job.company.name}</span>
+              </Link>
+            ) : (
+              <span className="truncate text-[13px] font-extrabold text-ptGreen-600">{job.company.name}</span>
+            )}
             {job.company.verified && (
               <>
                 <Fa name="circle-check" strokeWidth={2.2} className="flex-none text-[15px] text-ptGreen-600" />

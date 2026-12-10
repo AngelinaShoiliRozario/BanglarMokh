@@ -85,7 +85,7 @@ export async function buildCompanyTrust(db: Repos, c: CompanyRow): Promise<Compa
           openComplaints: await db.reports.countOpen('company', c.id, 'fee'),
         }
       : null;
-  return { kind: c.kind as CompanyTrust['kind'], verified: c.verifiedAt !== null && c.suspendedAt === null, suspended: c.suspendedAt !== null, checks, agency };
+  return { name: c.name, city: c.city, kind: c.kind as CompanyTrust['kind'], verified: c.verifiedAt !== null && c.suspendedAt === null, suspended: c.suspendedAt !== null, checks, agency };
 }
 
 

@@ -31,6 +31,7 @@ export const company: Widen<typeof en> = {
     boost: 'Destacar oferta',
     edit: 'Editar empresa',
     verifyHow: 'Para receber o visto de verificada, indique o seu NIPC. A nossa equipa confirma à mão. O visto não se compra.',
+    verifyChecks: 'Para receber o visto de verificada, conclua as verificações da empresa abaixo. A nossa equipa vê cada documento à mão. O visto não se compra.',
   },
   kpi: {
     activeJobs: 'Ofertas ativas',

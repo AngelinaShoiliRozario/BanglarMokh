@@ -12,6 +12,7 @@ import { useApplicants, useContactApplicant, useSetApplicantStatus } from '@/lib
 import { errorText } from '@/lib/error-text';
 import { cityLabel } from '@/lib/format';
 import { paths } from '@/lib/paths';
+import { AskForPapers } from '@/screens/trust/AskForPapers';
 
 /** "Recent Applicants (Manage Status)": people who applied to my jobs. The company sees only what the person put in the CV. */
 export function Applicants() {
@@ -122,6 +123,7 @@ function ApplicantRow({ applicant: a }: { applicant: Applicant }) {
         >
           {open ? t('company.applicants.hideCv') : t('company.applicants.showCv')}
         </Button>
+        <AskForPapers applicant={a} />
       </div>
 
       {open && (

@@ -337,6 +337,9 @@ export const changeCompanyKindBodySchema = z.object({ kind: companyKindSchema })
 
 /** What a worker sees on a company page: what was checked and when, and for an agency the promise and the counts. */
 export const companyTrustSchema = z.object({
+  /** The name and the city are already public on every job of the company. */
+  name: z.string(),
+  city: z.string(),
   kind: companyKindSchema,
   verified: z.boolean(),
   suspended: z.boolean(),

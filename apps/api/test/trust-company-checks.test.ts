@@ -259,7 +259,7 @@ describe('the "Verified" mark', () => {
     const worker = await signUp(t);
     const trust = await worker.call('GET', `/v1/companies/${f.id}/trust`);
     expect(trust.status).toBe(200);
-    expect(trust.json).toMatchObject({ kind: 'company', verified: true, suspended: false, agency: null });
+    expect(trust.json).toMatchObject({ name: 'Mark Farm Lda', city: 'Alentejo', kind: 'company', verified: true, suspended: false, agency: null });
     expect(trust.json.checks.map((c: { kind: string }) => c.kind)).toEqual(ALL);
     expect(trust.json.checks.every((c: { at: string }) => /^\d{4}-\d{2}-\d{2}/.test(c.at))).toBe(true);
     expect(JSON.stringify(trust.json)).not.toMatch(new RegExp(`${CODE}|fileId|numberHash|${f.nipc}`));

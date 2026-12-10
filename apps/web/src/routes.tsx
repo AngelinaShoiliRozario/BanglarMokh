@@ -37,6 +37,9 @@ const EditProfile = screen(() => import('@/screens/profile/EditProfile'), 'EditP
 const Settings = screen(() => import('@/screens/profile/Settings'), 'Settings');
 const MyChecks = screen(() => import('@/screens/trust/MyChecks'), 'MyChecks');
 const MyPapers = screen(() => import('@/screens/trust/MyPapers'), 'MyPapers');
+const CompanyChecks = screen(() => import('@/screens/trust/CompanyChecks'), 'CompanyChecks');
+const CompanyPapers = screen(() => import('@/screens/trust/CompanyPapers'), 'CompanyPapers');
+const CompanyPage = screen(() => import('@/screens/trust/CompanyPage'), 'CompanyPage');
 const CvPage = screen(() => import('@/screens/cv/CvPage'), 'CvPage');
 const PublicCv = screen(() => import('@/screens/cv/PublicCv'), 'PublicCv');
 const TrustPage = screen(() => import('@/screens/cv/TrustPage'), 'TrustPage');
@@ -96,6 +99,10 @@ export function AppRoutes() {
             {/* My checks and my papers. Both answer "not open yet" while their switch is off, and nothing links to them then. */}
             <Route path="/profile/verify" element={<MyChecks />} />
             <Route path="/profile/documents" element={<MyPapers />} />
+            {/* The company side: its checks, the papers workers allowed, and the page a worker sees. Each answers "not open yet" while its switch is off. */}
+            <Route path="/company/checks" element={<CompanyChecks />} />
+            <Route path="/company/papers" element={<CompanyPapers />} />
+            <Route path="/companies/:id" element={<CompanyPage />} />
             {/* My CV (made from the profile), with the PDF button and the private links */}
             <Route path="/cv" element={<CvPage />} />
             <Route path="/settings" element={<Settings />} />

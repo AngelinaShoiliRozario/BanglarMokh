@@ -208,6 +208,21 @@ export function useAskForPapers() {
   });
 }
 
+/**
+ * One look at a marked copy: ask for a link, then for the picture. It is a button press (never an effect), so a look is
+ * written to the worker's log exactly once. The caller turns the picture into an address and must give it back when done.
+ */
+export function useViewShared() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (shareId: string) => {
+      const link = await companyTrustApi.viewLink(shareId);
+      return companyTrustApi.privateView(link.token);
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: trustKeys.companyShared }),
+  });
+}
+
 export function useWithdrawAsk() {
   const qc = useQueryClient();
   return useMutation({

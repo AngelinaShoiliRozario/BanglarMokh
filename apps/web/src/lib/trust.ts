@@ -22,3 +22,11 @@ export function daysUntil(day: string, today: string = todayDay()): number {
 
 /** The same limit as the server: the paper's end day is shown as a warning from this many days before. */
 export const ENDS_SOON_DAYS = 90;
+
+/** A good company check can be sent again this many days before it ends (the same as the server), so there is no gap. */
+export const COMPANY_RENEW_DAYS = 14;
+
+/** The last day the server accepts for a company paper ("good until"): two years from today, like the server counts. */
+export function lastCompanyPaperDay(): string {
+  return new Date(Date.now() + 2 * 365 * 86_400_000).toISOString().slice(0, 10);
+}

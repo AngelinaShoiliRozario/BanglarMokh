@@ -25,8 +25,8 @@ import { useGoBack } from '@/lib/navigation';
 import { firstName } from '@/lib/people';
 import { useSession } from '@/lib/session';
 
-type Target = 'post' | 'reply' | 'user' | 'story' | 'message' | 'chat' | 'job' | 'service' | 'tag';
-const TARGETS: readonly Target[] = ['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service', 'tag'];
+type Target = 'post' | 'reply' | 'user' | 'story' | 'message' | 'chat' | 'job' | 'service' | 'tag' | 'company';
+const TARGETS: readonly Target[] = ['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service', 'tag', 'company'];
 type Reason = (typeof reportReasons)[number];
 
 /** Reasons that are about money or fake offers: for these the "also block" switch starts switched on. */
@@ -102,8 +102,8 @@ function useSubject(type: Target, id: string): Subject {
       canBlock: direct,
     };
   }
-  // A tag has no author, so there is nobody to block.
-  return { card: <p className="m-0 text-[15px] leading-[22px] text-ink">{t(`report.what.${type}`)}</p>, name: null, canBlock: type !== 'tag' };
+  // A tag has no author, so there is nobody to block. A company page is reported as a page (a fee, a scam): the owner is not blocked from here.
+  return { card: <p className="m-0 text-[15px] leading-[22px] text-ink">{t(`report.what.${type}`)}</p>, name: null, canBlock: type !== 'tag' && type !== 'company' };
 }
 
 function PostCard({ post }: { post: Post }) {

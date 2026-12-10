@@ -8,7 +8,9 @@ import { Fa } from '@/components/ui/Fa';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { useCompanyOverview, useMyCompany } from '@/lib/api/hooks/jobs';
 import { cn } from '@/lib/cn';
+import { useTrustFeatures } from '@/lib/api/hooks/trust';
 import { cityLabel } from '@/lib/format';
+import { CompanyTrustEntry } from '@/screens/trust/CompanyTrustEntry';
 import { Applicants } from './Applicants';
 import { CreateCompany, EditCompanySheet } from './CompanyForm';
 import { MyJobs } from './MyJobs';
@@ -45,6 +47,7 @@ function Portal({ company }: { company: MyCompany }) {
   return (
     <>
       <Header company={company} stats={overview.data} onBoost={() => setPay('boost')} onEdit={() => setEditing(company)} />
+      <CompanyTrustEntry company={company} />
       <PostJobForm />
       {overview.isError ? <ErrorState error={overview.error} onRetry={() => void overview.refetch()} className="py-4" /> : <MyJobs jobs={overview.data?.jobs ?? []} />}
       <Applicants />
@@ -64,6 +67,7 @@ interface HeaderProps {
 /** The dark card at the top: NIPC badge, company name, the "Boost Job" button and three numbers. */
 function Header({ company, stats, onBoost, onEdit }: HeaderProps) {
   const { t, i18n } = useTranslation();
+  const checksOn = useTrustFeatures().companyChecks;
   const number = (n: number | undefined) => (n === undefined ? '–' : new Intl.NumberFormat(`${i18n.language}-u-nu-latn`).format(n));
   const nipc = company.nipc ? t('company.head.nipc', { nipc: company.nipc }) : t('company.head.noNipc');
 
@@ -108,7 +112,7 @@ function Header({ company, stats, onBoost, onEdit }: HeaderProps) {
       </div>
 
       <div className="flex items-start gap-3 border-t border-white/10 pt-3">
-        {!company.verified && <p className="m-0 min-w-0 flex-1 text-xs leading-[18px] text-slate-300">{t('company.head.verifyHow')}</p>}
+        {!company.verified && <p className="m-0 min-w-0 flex-1 text-xs leading-[18px] text-slate-300">{checksOn ? t('company.head.verifyChecks') : t('company.head.verifyHow')}</p>}
         <Button variant="soft" size="sm" className="ml-auto flex-none bg-white/10 text-white hover:bg-white/20" icon={<Fa name="pen" strokeWidth={2.2} className="text-base" />} onClick={onEdit}>
           {t('company.head.edit')}
         </Button>

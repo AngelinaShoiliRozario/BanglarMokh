@@ -63,6 +63,24 @@ describe('Report a tag', () => {
   });
 });
 
+describe('Report a company', () => {
+  const id = 'company-0000001';
+
+  it('has its own title and says what is being reported', async () => {
+    await openReport('company', id);
+    expect(screen.getByRole('heading', { name: 'Report this company' })).toBeInTheDocument();
+    expect(screen.getByText('You are reporting a company or an agency.')).toBeInTheDocument();
+  });
+
+  it('starts with "Asking for money or a fee" (a fee is the main reason to report an agency), and never blocks the owner from here', async () => {
+    const user = await openReport('company', id);
+    expect(radio('Asking for money or a fee')).toBeChecked();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    await user.click(sendButton());
+    await waitFor(() => expect(reportsApi.create).toHaveBeenCalledWith({ targetType: 'company', targetId: id, reason: 'fee', details: undefined, alsoBlock: false }));
+  });
+});
+
 describe.each([
   ['job', 'Report this job', 'You are reporting a job offer.'],
   ['service', 'Report this service', 'You are reporting a service.'],
