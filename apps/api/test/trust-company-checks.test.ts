@@ -297,7 +297,17 @@ describe('the "Verified" mark', () => {
     const target = { kind: 'company_check', id: approved.id };
     expect((await s.call('POST', `/v1/staff/items/company_check/${approved.id}/revoke`, { note: 'The certificate belongs to another company' })).status).toBe(403);
     expect((await admin.call('POST', `/v1/staff/items/${target.kind}/${target.id}/revoke`, { note: 'x' })).status).toBe(400);
+    // Nobody is told about a take-back that did not happen.
+    expect((await f.owner.call('GET', '/v1/notifications')).json.items.filter((n: { data: { status?: string } }) => n.data.status === 'revoked')).toHaveLength(0);
     expect((await admin.call('POST', `/v1/staff/items/${target.kind}/${target.id}/revoke`, { note: 'The certificate belongs to another company' })).status).toBe(200);
+
+    // The owner is told, in a fixed sentence: no word that the team wrote leaves the team.
+    const told = (await f.owner.call('GET', '/v1/notifications')).json.items.filter((n: { data: { status?: string } }) => n.data.status === 'revoked');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ type: 'check_result', target: { type: 'company_check', id: approved.id }, data: { status: 'revoked', kind: 'registry' } });
+    expect(JSON.stringify(told[0])).not.toContain('belongs to another company');
+    // A worker of the app does not get it.
+    expect((await worker.call('GET', '/v1/notifications')).json.items.filter((n: { type: string }) => n.type === 'check_result')).toHaveLength(0);
 
     const list = await mine(f);
     expect(list).toMatchObject({ verified: false, complete: false });

@@ -68,6 +68,8 @@ export function notificationText(t: TFunction, n: Notification): string {
     case 'story_link':
       return t('notifications.text.story_link');
     case 'moderation':
+      // A company page that was suspended after fee reports has its own sentence: the others say "something you wrote".
+      if (n.target?.type === 'company') return snippet ? t('notifications.text.moderation_company', { snippet }) : t('notifications.text.moderation_companyPlain');
       return snippet ? t('notifications.text.moderation', { snippet }) : t('notifications.text.moderationPlain');
     case 'call':
       return t('notifications.text.call');
@@ -106,11 +108,39 @@ function documentRequestText(t: TFunction, status: string | undefined, title: st
   }
 }
 
-/** A finished check: an ID check of a person, or a check of a company. */
+/**
+ * News about a check: an ID check of a person, or a check of a company. Every status has its own sentence
+ * (a check that RAN OUT must never read like one that was refused), and a word we do not know gets a neutral one.
+ */
 function checkResultText(t: TFunction, targetType: string | undefined, status: string | undefined): string {
-  const side = targetType === 'company_check' ? 'company' : 'person';
-  const result = status === 'approved' ? 'approved' : status === 'revoked' ? 'revoked' : 'rejected';
-  return t(`notifications.text.check_${side}_${result}`);
+  if (targetType === 'company_check') {
+    switch (status) {
+      case 'approved':
+        return t('notifications.text.check_company_approved');
+      case 'rejected':
+        return t('notifications.text.check_company_rejected');
+      case 'revoked':
+        return t('notifications.text.check_company_revoked');
+      case 'expired':
+        return t('notifications.text.check_company_expired');
+      case 'ending':
+        return t('notifications.text.check_company_ending');
+      default:
+        return t('notifications.text.check_company_update');
+    }
+  }
+  switch (status) {
+    case 'approved':
+      return t('notifications.text.check_person_approved');
+    case 'rejected':
+      return t('notifications.text.check_person_rejected');
+    case 'revoked':
+      return t('notifications.text.check_person_revoked');
+    case 'expired':
+      return t('notifications.text.check_person_expired');
+    default:
+      return t('notifications.text.check_person_update');
+  }
 }
 
 function jobStatusLabel(t: TFunction, status: string | undefined): string {
@@ -166,8 +196,8 @@ export function notificationHref(n: Notification): string | null {
     case 'call':
       return n.actor ? paths.call.incoming(n.actor.id) : null;
     case 'moderation':
-      // The post was hidden, so there is nothing left to open.
-      return null;
+      // A suspended company page can still be opened: it shows why it is suspended. A hidden post, job or service has nothing left to open.
+      return n.target?.type === 'company' ? paths.companyPage(n.target.id) : null;
     // An employer sees new applicants and questions in the company portal; the person who applied sees the job list.
     case 'job_application':
     case 'job_question':

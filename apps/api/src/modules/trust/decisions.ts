@@ -331,9 +331,12 @@ export async function revokeItem(deps: Deps, staff: StaffInfo, kind: StaffItemKi
     const row = await db.checks.companyChecks.byId(id);
     if (!row) throw notFound('Item not found');
     if (row.status !== 'ok') throw conflict('not_approved', 'Only a check that is given can be taken back');
+    const company = await db.companies.byId(row.companyId);
     await db.transaction(async (tx) => {
       await tx.checks.companyChecks.close(row.companyId, row.kind, 'revoked', body.note, now);
       await refreshCompany(tx, row.companyId, now); // the mark goes at once, and every paper it was allowed to see is closed
+      // The owner must not find the mark gone without a word. (A person whose tick is taken back is blocked, so nothing is sent to them.)
+      if (company) await notify(tx.notifications, { userId: company.ownerId, type: 'check_result', target: { type: 'company_check', id }, data: { status: 'revoked', kind: row.kind } });
       await audit(tx, staff, 'revoke', 'company_check', id);
     });
     return;
