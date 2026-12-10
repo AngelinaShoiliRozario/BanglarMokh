@@ -101,6 +101,11 @@ export interface RequestOptions {
   onUploadProgress?: (fraction: number) => void;
   /** Time limit of this request in milliseconds. Uploads need more than the usual 20 seconds on a weak phone network. */
   timeoutMs?: number;
+  /**
+   * Use this token instead of the login of the person (the staff screen has a separate token). The login is never renewed for
+   * such a request: a 401 only means that this token is over.
+   */
+  bearer?: string;
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
@@ -205,11 +210,13 @@ function toApiError(status: number, data: unknown): ApiError {
   return new ApiError(status, `http_${status}`, 'Request failed');
 }
 
-export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+/** One call with the token handling (and the single renewal of the login on a 401). The caller reads the body. */
+async function rawRequest(method: string, path: string, opts: RequestOptions): Promise<Response> {
   const useAuth = opts.auth !== false;
-  let res = await send(method, path, opts, useAuth ? accessToken : null);
+  const ownToken = opts.bearer !== undefined;
+  let res = await send(method, path, opts, ownToken ? (opts.bearer as string) : useAuth ? accessToken : null);
 
-  if (res.status === 401 && useAuth) {
+  if (res.status === 401 && useAuth && !ownToken) {
     const outcome = await refreshAccessToken();
     if (outcome === 'ok') {
       res = await send(method, path, opts, accessToken);
@@ -219,12 +226,29 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
       throw new ApiError(0, 'network', 'Could not reach the server');
     }
   }
+  return res;
+}
 
+export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await rawRequest(method, path, opts);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data = text ? parseJson(text) : undefined;
   if (!res.ok) throw toApiError(res.status, data);
   return data as T;
+}
+
+/**
+ * A file that needs the login (a marked copy of a paper): the bytes come back as a Blob. The screen turns it into an address
+ * with URL.createObjectURL and lets go of it (URL.revokeObjectURL) when the picture is closed.
+ */
+export async function requestBlob(path: string, opts: RequestOptions = {}): Promise<Blob> {
+  const res = await rawRequest('GET', path, opts);
+  if (!res.ok) {
+    const text = await res.text();
+    throw toApiError(res.status, text ? parseJson(text) : undefined);
+  }
+  return res.blob();
 }
 
 export const http = {
@@ -233,6 +257,7 @@ export const http = {
   put: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('PUT', path, { ...opts, body }),
   patch: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('PATCH', path, { ...opts, body }),
   delete: <T>(path: string, opts?: RequestOptions) => request<T>('DELETE', path, opts),
+  blob: (path: string, opts?: RequestOptions) => requestBlob(path, opts),
   upload: <T>(path: string, form: FormData, opts?: RequestOptions) => request<T>('POST', path, { ...opts, form }),
 };
 

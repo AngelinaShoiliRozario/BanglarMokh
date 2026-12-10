@@ -35,6 +35,8 @@ const Profile = screen(() => import('@/screens/profile/Profile'), 'Profile');
 const MyProfile = screen(() => import('@/screens/profile/Profile'), 'MyProfile');
 const EditProfile = screen(() => import('@/screens/profile/EditProfile'), 'EditProfile');
 const Settings = screen(() => import('@/screens/profile/Settings'), 'Settings');
+const MyChecks = screen(() => import('@/screens/trust/MyChecks'), 'MyChecks');
+const MyPapers = screen(() => import('@/screens/trust/MyPapers'), 'MyPapers');
 const CvPage = screen(() => import('@/screens/cv/CvPage'), 'CvPage');
 const PublicCv = screen(() => import('@/screens/cv/PublicCv'), 'PublicCv');
 const TrustPage = screen(() => import('@/screens/cv/TrustPage'), 'TrustPage');
@@ -91,6 +93,9 @@ export function AppRoutes() {
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/bookings" element={<Bookings />} />
             <Route path="/profile/edit" element={<EditProfile />} />
+            {/* My checks and my papers. Both answer "not open yet" while their switch is off, and nothing links to them then. */}
+            <Route path="/profile/verify" element={<MyChecks />} />
+            <Route path="/profile/documents" element={<MyPapers />} />
             {/* My CV (made from the profile), with the PDF button and the private links */}
             <Route path="/cv" element={<CvPage />} />
             <Route path="/settings" element={<Settings />} />

@@ -25,6 +25,7 @@ import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
 import { languageLine, openToWorkText } from '@/lib/work';
 import { AccountSwitch } from './AccountSwitch';
+import { TrustEntry } from '@/screens/trust/TrustEntry';
 import { TrustStrip } from './TrustStrip';
 import { WorkPanel } from './WorkPanel';
 
@@ -138,7 +139,7 @@ function ProfileView({ profile }: { profile: UserProfile }) {
                 </button>
               ))}
             </div>
-            {tab === 'overview' && <OverviewPanel profile={profile} full={full} />}
+            {tab === 'overview' && <OverviewPanel profile={profile} full={full} mine={mine} />}
             {tab === 'work' && <WorkPanel profile={profile} own={mine} />}
             {tab === 'posts' && <PostsPanel profile={profile} own={mine} />}
             {tab === 'photos' && <PhotosPanel profile={profile} />}
@@ -653,7 +654,7 @@ function PhotosPanel({ profile }: { profile: UserProfile }) {
 }
 
 /** The quick facts: trade, where the person lives and comes from, languages with their level, skills. The phone number is always private. */
-function OverviewPanel({ profile, full }: { profile: UserProfile; full: boolean }) {
+function OverviewPanel({ profile, full, mine }: { profile: UserProfile; full: boolean; mine: boolean }) {
   const { t } = useTranslation();
   const city = cityLabel(t, profile.city);
   const district = districtLabel(t, profile.district);
@@ -663,6 +664,7 @@ function OverviewPanel({ profile, full }: { profile: UserProfile; full: boolean 
 
   return (
     <section aria-label={t('profile.tabs.overview')}>
+      {mine && <TrustEntry />}
       <dl className="m-0">
         {profile.trade && <AboutRow label={t('work.overview.trade')}>{profile.trade}</AboutRow>}
         <AboutRow label={t('profile.about.livesIn')}>{place || none}</AboutRow>

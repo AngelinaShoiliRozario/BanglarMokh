@@ -1,4 +1,6 @@
 import type {
+  AllowRequestBody,
+  AnswerReferenceBody,
   Applicant,
   ApplicationStatus,
   AuthResponse,
@@ -10,9 +12,15 @@ import type {
   CreateBookingBody,
   CreateCvLinkBody,
   CreatedCvLink,
+  CompanyKind,
+  CompanyRequest,
+  CompanyTrust,
   CreateCompanyBody,
+  CreateDocumentBody,
+  CreateDocumentRequestBody,
   CreateJobBody,
   CreatePostBody,
+  CreateReferenceBody,
   CreateReportBody,
   CreateServiceBody,
   CreateStoryBody,
@@ -20,21 +28,30 @@ import type {
   CvDocument,
   CvLang,
   CvLink,
+  DocumentRequest,
   Features,
   Friend,
   FriendRequest,
   Group,
   Job,
   JobQuestion,
+  JobRequirements,
+  JobRequirementsView,
   Me,
   Message,
   MyCompany,
+  MyCompanyChecks,
+  MyReferences,
+  MyVerification,
   Notification,
   OtpRequestResponse,
   Post,
   PostSearchSort,
   PostSearchType,
   PostSearchWhen,
+  Reference,
+  ReferenceInvite,
+  RenewDocumentBody,
   Reply,
   SearchGroupsResult,
   SearchJobsResult,
@@ -44,8 +61,21 @@ import type {
   SearchTopResult,
   SendMessageBody,
   Service,
+  ShareOnApplyBody,
+  SharedBundle,
+  StaffAudit,
+  StaffDecisionBody,
+  StaffDetail,
+  StaffItemKind,
+  StaffLoginBody,
+  StaffQueueItem,
+  StaffRevokeBody,
+  StaffSession,
+  StaffTeam,
   Story,
   StoryRailItem,
+  SubmitCompanyCheckBody,
+  SubmitIdBody,
   Suggestion,
   TagPage,
   TagSuggestion,
@@ -59,6 +89,8 @@ import type {
   UploadResult,
   UserBrief,
   UserProfile,
+  VaultDocument,
+  ViewLink,
   WorkCard,
   WorkEntry,
   WorkEntryBody,
@@ -314,8 +346,74 @@ export const profileApi = {
   resetTrustCode: () => http.post<{ ok: true }>('/me/trust-code/reset'),
 };
 
-/** The two pages that work WITHOUT a login. They send no token on purpose. */
+/**
+ * Phases 6 and 7, the worker side: the locked papers box, the ID and Work-ready checks, references and what a job needs.
+ * Each part answers 404 while its switch is off (GET /features says which are on).
+ */
+export const trustApi = {
+  /** A photo of a paper. It goes to the locked store, never to /uploads. The answer is only an id. */
+  uploadPrivateFile: (purpose: 'vault' | 'check', file: Blob, onProgress?: (fraction: number) => void) => {
+    const form = new FormData();
+    form.append('file', file, 'paper.jpg');
+    return http.upload<{ id: string }>('/private-files', form, { query: { purpose }, onUploadProgress: onProgress, timeoutMs: 90_000 });
+  },
+  documents: () => http.get<Items<VaultDocument>>('/me/documents'),
+  addDocument: (body: CreateDocumentBody) => http.post<VaultDocument>('/me/documents', body),
+  removeDocument: (id: string) => http.delete<{ ok: true }>(`/me/documents/${id}`),
+  renewDocument: (id: string, body: RenewDocumentBody) => http.post<VaultDocument>(`/me/documents/${id}/renew`, body),
+  requests: () => http.get<Items<DocumentRequest>>('/me/document-requests'),
+  allow: (id: string, body: AllowRequestBody) => http.post<DocumentRequest>(`/me/document-requests/${id}/allow`, body),
+  decline: (id: string) => http.post<DocumentRequest>(`/me/document-requests/${id}/decline`),
+  stop: (id: string) => http.post<DocumentRequest>(`/me/document-requests/${id}/stop`),
+  shareOnApply: (body: ShareOnApplyBody) => http.post<DocumentRequest>('/me/document-requests/on-apply', body),
+  verification: () => http.get<MyVerification>('/me/verification'),
+  submitId: (body: SubmitIdBody) => http.post<MyVerification>('/me/verification/id', body),
+  submitWorkReady: () => http.post<MyVerification>('/me/verification/work-ready'),
+  references: () => http.get<MyReferences>('/me/references'),
+  askReference: (body: CreateReferenceBody) => http.post<Reference>('/me/references', body),
+  removeReference: (id: string) => http.delete<{ ok: true }>(`/me/references/${id}`),
+  jobRequirements: (jobId: string) => http.get<JobRequirementsView>(`/jobs/${jobId}/requirements`),
+  setJobRequirements: (jobId: string, body: JobRequirements) => http.put<JobRequirementsView>(`/jobs/${jobId}/requirements`, body),
+};
+
+/** Phases 6 and 7, the company side: its checks, the papers it asks for, and the papers workers allowed it to see. */
+export const companyTrustApi = {
+  checks: () => http.get<MyCompanyChecks>('/companies/mine/checks'),
+  submitCheck: (body: SubmitCompanyCheckBody) => http.post<MyCompanyChecks>('/companies/mine/checks', body),
+  setKind: (kind: CompanyKind) => http.put<MyCompanyChecks>('/companies/mine/kind', { kind }),
+  ask: (body: CreateDocumentRequestBody) => http.post<CompanyRequest>('/companies/mine/document-requests', body),
+  asked: () => http.get<Items<CompanyRequest>>('/companies/mine/document-requests'),
+  withdraw: (id: string) => http.delete<{ ok: true }>(`/companies/mine/document-requests/${id}`),
+  shared: () => http.get<Items<SharedBundle>>('/companies/mine/shared-papers'),
+  /** Step 1 of a look: a link that works 5 minutes, once. */
+  viewLink: (shareId: string) => http.post<ViewLink>(`/companies/mine/shares/${shareId}/view`),
+  /** Step 2 of a look: the marked copy. */
+  privateView: (token: string) => http.blob(`/companies/mine/private-view/${token}`),
+  /** What a worker sees on a company page: the dated checks (and for an agency the promise and the counts). */
+  trustOf: (companyId: string) => http.get<CompanyTrust>(`/companies/${companyId}/trust`),
+};
+
+/**
+ * The staff screen. The team has its own token (never the login of a person): every call here is sent with it and the
+ * login of the person is not touched.
+ */
+export const staffApi = {
+  login: (body: StaffLoginBody) => http.post<StaffSession>('/staff/login', body, { auth: false }),
+  logout: (token: string) => http.post<{ ok: true }>('/staff/logout', undefined, { bearer: token }),
+  queue: (token: string) => http.get<Items<StaffQueueItem>>('/staff/queue', { bearer: token }),
+  item: (token: string, kind: StaffItemKind, id: string) => http.get<StaffDetail>(`/staff/items/${kind}/${id}`, { bearer: token }),
+  file: (token: string, kind: StaffItemKind, id: string, fileId: string) => http.blob(`/staff/items/${kind}/${id}/files/${fileId}`, { bearer: token }),
+  decide: (token: string, kind: StaffItemKind, id: string, body: StaffDecisionBody) => http.post<{ ok: true }>(`/staff/items/${kind}/${id}/decision`, body, { bearer: token }),
+  revoke: (token: string, kind: StaffItemKind, id: string, body: StaffRevokeBody) => http.post<{ ok: true }>(`/staff/items/${kind}/${id}/revoke`, body, { bearer: token }),
+  audit: (token: string) => http.get<StaffAudit>('/staff/audit', { bearer: token }),
+  team: (token: string) => http.get<StaffTeam>('/staff/team', { bearer: token }),
+};
+
+/** The pages that work WITHOUT a login. They send no token on purpose. */
 export const publicApi = {
   cv: (token: string) => http.get<CvDocument>(`/public/cv/${token}`, { auth: false }),
   trust: (code: string) => http.get<TrustPage>(`/public/trust/${code}`, { auth: false }),
+  /** The page of the person who is asked to confirm a job (a reference). */
+  reference: (token: string) => http.get<ReferenceInvite>(`/public/references/${token}`, { auth: false }),
+  answerReference: (token: string, body: AnswerReferenceBody) => http.post<{ ok: true }>(`/public/references/${token}`, body, { auth: false }),
 };
