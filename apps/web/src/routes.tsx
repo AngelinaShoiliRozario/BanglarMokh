@@ -41,6 +41,7 @@ const CompanyChecks = screen(() => import('@/screens/trust/CompanyChecks'), 'Com
 const CompanyPapers = screen(() => import('@/screens/trust/CompanyPapers'), 'CompanyPapers');
 const CompanyPage = screen(() => import('@/screens/trust/CompanyPage'), 'CompanyPage');
 const ReferencePage = screen(() => import('@/screens/trust/ReferencePage'), 'ReferencePage');
+const StaffScreen = screen(() => import('@/screens/staff/StaffScreen'), 'StaffScreen');
 const CvPage = screen(() => import('@/screens/cv/CvPage'), 'CvPage');
 const PublicCv = screen(() => import('@/screens/cv/PublicCv'), 'PublicCv');
 const TrustPage = screen(() => import('@/screens/cv/TrustPage'), 'TrustPage');
@@ -134,6 +135,8 @@ export function AppRoutes() {
         <Route path="/c/:token" element={<PublicCv />} />
         <Route path="/v/:code" element={<TrustPage />} />
         <Route path="/r/:token" element={<ReferencePage />} />
+        {/* The screen of the people who check papers. Not linked from anywhere: the team types the address. It has its own login, so it sits outside the login of a person. */}
+        <Route path="/staff" element={<StaffScreen />} />
 
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />

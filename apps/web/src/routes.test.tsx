@@ -150,6 +150,14 @@ describe('routes: the CV page and the pages that open without login', () => {
     expect(publicApi.reference).toHaveBeenCalledWith(A_LONG_SECRET);
   });
 
+  it('/staff opens for a person who is NOT logged in as a user (the team has its own login), and stays on its own address', async () => {
+    useSession.setState({ status: 'anonymous', me: null, otp: null });
+    await open('/staff');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team screen' })).toBeInTheDocument();
+    expect(where()).toBe('/staff');
+    expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
+  });
+
   it('the public pages have no bottom bar and no way into the app\'s private screens', async () => {
     await open(`/c/${A_LONG_SECRET}`);
     await screen.findByRole('heading', { name: 'This link does not work any more' });
