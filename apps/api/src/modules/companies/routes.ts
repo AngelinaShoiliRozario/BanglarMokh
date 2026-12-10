@@ -23,6 +23,7 @@ import { createChatsService } from '../chats/service.js';
 import { assertCleanText, assertNotImpersonating, requireCompany } from '../marketplace/guards.js';
 import { toApplicant, toJob, toMyCompany } from '../marketplace/mappers.js';
 import { notify } from '../notifications/service.js';
+import { refreshCompany } from '../trust/company-state.js';
 
 /** The employer side: my company, its numbers, and the people who applied. */
 export const companyRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -79,7 +80,18 @@ export const companyRoutes: FastifyPluginAsyncZod = async (app) => {
       const identityChanged = (b.name !== undefined && b.name !== c.name) || (b.nipc !== undefined && b.nipc !== c.nipc);
       if (identityChanged && c.verifiedAt) patch.verifiedAt = null;
 
-      await db.companies.update(c.id, patch, nowIso());
+      const now = nowIso();
+      await db.transaction(async (tx) => {
+        await tx.companies.update(c.id, patch, now);
+        if (!identityChanged) return;
+        if (deps.config.features.companyChecks) {
+          // The checks of the tax number and of the registry were made for the old name and number.
+          await tx.checks.companyChecks.invalidate(c.id, ['nipc', 'registry'], 'The name or the tax number was changed', now);
+          await refreshCompany(tx, c.id, now);
+        } else if (c.verifiedAt) {
+          await tx.papers.shares.stopForCompany(c.id, now); // the mark is gone, so the papers that were shared with it are closed
+        }
+      });
       return toMyCompany((await db.companies.byOwner(req.userId))!);
     },
   );

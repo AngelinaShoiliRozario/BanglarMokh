@@ -6,6 +6,7 @@ import { nowIso } from '../../lib/time.js';
 import { limit } from '../../plugins/security.js';
 import { notify } from '../notifications/service.js';
 import { AUTO_HIDE_REPORTS } from '../posts/service.js';
+import { refreshCompany } from '../trust/company-state.js';
 import { blockUser } from '../shared.js';
 
 interface Resolved {
@@ -17,6 +18,8 @@ interface Resolved {
   hiddenNotice?: { targetType: string; targetId: string; snippet: string };
   /** The name to show the reporter. Set when the author's own name should stay private (the owner of a company). */
   displayName?: string;
+  /** Only reports with this reason can hide the item (a company is suspended by fee reports, not by any complaint). */
+  onlyReason?: string;
 }
 
 export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -91,6 +94,26 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
           hiddenNotice: { targetType: 'service', targetId: sv.id, snippet: sv.title.slice(0, 80) },
         };
       }
+      case 'company': {
+        // A company page can be reported when the checks are on. Three trusted reports about FEES suspend it until a person reviews the case.
+        if (!config.features.companyChecks) throw notFound('Company not found');
+        const c = await db.companies.byId(targetId);
+        if (!c) throw notFound('Company not found');
+        const owner = await db.users.byId(c.ownerId);
+        if (!owner || owner.status !== 'active' || (await db.blocks.blockedBy(c.ownerId, me))) throw notFound('Company not found');
+        return {
+          authorId: c.ownerId,
+          displayName: c.name,
+          onlyReason: 'fee',
+          hide: () =>
+            db.transaction(async (tx) => {
+              await tx.companies.setSuspended(c.id, now, now);
+              await tx.jobs.hideActiveOfCompany(c.id, now);
+              await refreshCompany(tx, c.id, now); // takes the mark away and closes every paper it was allowed to see
+            }),
+          hiddenNotice: { targetType: 'company', targetId: c.id, snippet: c.name.slice(0, 80) },
+        };
+      }
       case 'tag': {
         // Only a tag that a stranger can see (it has public posts and is not hidden) can be reported. 3 trusted reports hide it.
         const t = await db.tags.byId(targetId);
@@ -116,9 +139,10 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
       });
 
       // Enough different, established accounts reported it: hide it now, a person reviews it later.
-      if (inserted && target.hide) {
+      // (A report with another reason, for example "other", never suspends a company, whatever the number.)
+      if (inserted && target.hide && (!target.onlyReason || reason === target.onlyReason)) {
         const cutoff = new Date(Date.now() - config.reportMinAccountAgeSec * 1000).toISOString();
-        const trusted = await db.reports.countTrusted(targetType, targetId, cutoff);
+        const trusted = await db.reports.countTrusted(targetType, targetId, cutoff, target.onlyReason);
         if (trusted >= AUTO_HIDE_REPORTS && trusted - 1 < AUTO_HIDE_REPORTS) {
           // (only on the report that crosses the line, so the author gets one notice, not many)
           await target.hide();

@@ -28,7 +28,7 @@ export const publicRoutes: FastifyPluginAsyncZod = async (app) => {
       const owner = await db.users.byId(link.userId);
       if (!owner || owner.status !== 'active') throw notFound('This link does not work any more');
       await db.profile.cvLinks.addOpen(link.id);
-      return buildCvDocument(db, owner, optionsOfLink(link));
+      return buildCvDocument(db, owner, optionsOfLink(link), deps.config.features);
     },
   );
 
@@ -39,7 +39,7 @@ export const publicRoutes: FastifyPluginAsyncZod = async (app) => {
       const userId = await db.profile.trust.userOfCode(req.params.code);
       const owner = userId ? await db.users.byId(userId) : undefined;
       if (!owner || owner.status !== 'active') throw notFound('This page does not exist');
-      return { name: owner.name, ticks: await trustTicks(db, owner) };
+      return { name: owner.name, ticks: await trustTicks(db, owner, deps.config.features) };
     },
   );
 };

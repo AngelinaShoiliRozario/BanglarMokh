@@ -132,6 +132,11 @@ export function createUsersRepo(db: Kysely<DB>) {
     },
 
     /** GDPR: remove everything that identifies the person, keep the row so old content stays consistent. */
+    /** Staff only: a tick turned out to be false, so the account is blocked. Every request and every login of this person is refused at once. */
+    async suspend(id: string, now: string): Promise<void> {
+      await db.updateTable('users').set({ status: 'suspended', updatedAt: now }).where('id', '=', id).where('status', '=', 'active').execute();
+    },
+
     async anonymize(id: string, now: string): Promise<void> {
       await db
         .updateTable('users')

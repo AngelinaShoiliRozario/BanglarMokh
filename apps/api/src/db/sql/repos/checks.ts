@@ -11,12 +11,13 @@ const countOf = (r: { n: unknown } | undefined): number => Number(r?.n ?? 0);
 export function createChecksRepo(db: Kysely<DB>) {
   return {
     companyChecks: {
-      list: (companyId: string): Promise<CompanyCheckRow[]> => db.selectFrom('companyChecks').selectAll().where('companyId', '=', companyId).execute(),
-      get: (companyId: string, kind: string) => db.selectFrom('companyChecks').selectAll().where('companyId', '=', companyId).where('kind', '=', kind).executeTakeFirst(),
+      /** Every check of a company, newest first. Older good ones stay until a newer good one takes their place. */
+      list: (companyId: string): Promise<CompanyCheckRow[]> => db.selectFrom('companyChecks').selectAll().where('companyId', '=', companyId).orderBy('submittedAt', 'desc').orderBy('id', 'desc').execute(),
+      pending: (companyId: string, kind: string) => db.selectFrom('companyChecks').selectAll().where('companyId', '=', companyId).where('kind', '=', kind).where('status', '=', 'pending').executeTakeFirst(),
       byId: (id: string) => db.selectFrom('companyChecks').selectAll().where('id', '=', id).executeTakeFirst(),
-      /** A new submission replaces the earlier row of the same kind. Call it inside a transaction. */
-      async replace(row: CompanyCheckRow): Promise<void> {
-        await db.deleteFrom('companyChecks').where('companyId', '=', row.companyId).where('kind', '=', row.kind).execute();
+      /** A new submission. Old refused or run-out rows of the same kind are cleaned away. Call it inside a transaction. */
+      async submit(row: CompanyCheckRow): Promise<void> {
+        await db.deleteFrom('companyChecks').where('companyId', '=', row.companyId).where('kind', '=', row.kind).where('status', 'in', ['failed', 'expired']).execute();
         await db.insertInto('companyChecks').values(row).execute();
       },
       queue: (max: number) =>
@@ -29,14 +30,31 @@ export function createChecksRepo(db: Kysely<DB>) {
           .orderBy('k.id')
           .limit(max)
           .execute(),
-      async decide(id: string, patch: { status: 'ok' | 'failed'; checkedAt: string; checkedBy: string; expiresAt: string | null; note: string }): Promise<boolean> {
-        const r = await db.updateTable('companyChecks').set({ ...patch, updatedAt: patch.checkedAt }).where('id', '=', id).where('status', '=', 'pending').executeTakeFirst();
-        return Number(r.numUpdatedRows) > 0;
+      /** Accept or refuse. It works only on a check that is still waiting. A newer good check replaces the older good ones of its kind. */
+      async decide(row: CompanyCheckRow, patch: { status: 'ok' | 'failed'; checkedAt: string; checkedBy: string; expiresAt: string | null; validUntil?: string | null; note: string }): Promise<boolean> {
+        const { validUntil, ...rest } = patch;
+        const r = await db
+          .updateTable('companyChecks')
+          // The registry access code is only needed while a person looks at it, so it is wiped as soon as the check is decided.
+          .set({ ...rest, ...(validUntil !== undefined ? { validUntil } : {}), codeSealed: null, updatedAt: patch.checkedAt })
+          .where('id', '=', row.id)
+          .where('status', '=', 'pending')
+          .executeTakeFirst();
+        const changed = Number(r.numUpdatedRows) > 0;
+        if (changed && patch.status === 'ok') {
+          await db.deleteFrom('companyChecks').where('companyId', '=', row.companyId).where('kind', '=', row.kind).where('status', '=', 'ok').where('id', '!=', row.id).execute();
+        }
+        return changed;
       },
-      /** Take a check back (proof of abuse) or mark it as run out. */
-      async setStatus(id: string, status: 'failed' | 'expired', note: string, at: string): Promise<boolean> {
-        const r = await db.updateTable('companyChecks').set({ status, note, updatedAt: at }).where('id', '=', id).where('status', '=', 'ok').executeTakeFirst();
-        return Number(r.numUpdatedRows) > 0;
+      /** Take a check back (proof of abuse) or mark it as run out. Every good row of that kind is closed. */
+      async close(companyId: string, kind: string, status: 'failed' | 'expired' | 'revoked', note: string, at: string): Promise<number> {
+        const r = await db.updateTable('companyChecks').set({ status, note, updatedAt: at }).where('companyId', '=', companyId).where('kind', '=', kind).where('status', '=', 'ok').executeTakeFirst();
+        return Number(r.numUpdatedRows);
+      },
+      /** The name or the tax number changed: what was checked for the old one is no longer true. Waiting checks of those kinds end too. */
+      async invalidate(companyId: string, kinds: string[], note: string, at: string): Promise<void> {
+        if (kinds.length === 0) return;
+        await db.updateTable('companyChecks').set({ status: 'expired', note, codeSealed: null, updatedAt: at }).where('companyId', '=', companyId).where('kind', 'in', kinds).where('status', 'in', ['ok', 'pending']).execute();
       },
       /** Checks whose end date has passed. Returns the companies to look at again. */
       async expireDue(now: string): Promise<string[]> {
@@ -45,6 +63,9 @@ export function createChecksRepo(db: Kysely<DB>) {
         await db.updateTable('companyChecks').set({ status: 'expired', updatedAt: now }).where('id', 'in', due.map((d) => d.id)).execute();
         return [...new Set(due.map((d) => d.companyId))];
       },
+      /** Checks that end within the window and have no newer one waiting (for the reminder). */
+      endingBetween: (from: string, to: string) =>
+        db.selectFrom('companyChecks').select(['id', 'companyId', 'kind', 'expiresAt']).where('status', '=', 'ok').where('expiresAt', '>', from).where('expiresAt', '<=', to).execute(),
     },
 
     jobRequirements: {
@@ -76,6 +97,11 @@ export function createChecksRepo(db: Kysely<DB>) {
       },
       async confirmedCount(userId: string): Promise<number> {
         return countOf(await db.selectFrom('workReferences').select((eb) => eb.fn.countAll().as('n')).where('userId', '=', userId).where('status', '=', 'confirmed').executeTakeFirst());
+      },
+      /** The day the person got their Nth confirmed reference (null while they have fewer). It is the date of the "References" tick. */
+      async trustedSince(userId: string, needed: number): Promise<string | null> {
+        const rows = await db.selectFrom('workReferences').select('answeredAt').where('userId', '=', userId).where('status', '=', 'confirmed').orderBy('answeredAt').orderBy('id').limit(needed).execute();
+        return rows.length >= needed ? rows[needed - 1]!.answeredAt : null;
       },
       /** The employers (lower case) that already have a live reference, so a second one for the same company is refused. */
       liveEmployers: (userId: string) =>

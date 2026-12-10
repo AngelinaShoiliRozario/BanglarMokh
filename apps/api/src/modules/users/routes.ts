@@ -54,7 +54,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/me', { schema: { response: { 200: meSchema } } }, async (req) => {
     const me = await db.users.byId(req.userId);
-    return buildMe(db, me!);
+    return buildMe(db, me!, deps.config.features);
   });
 
   app.patch('/me', { schema: { body: updateMeBodySchema, response: { 200: meSchema } } }, async (req) => {
@@ -89,7 +89,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
     }
     if (b.workVisibility !== undefined) patch.workVisibility = b.workVisibility;
     await db.users.update(req.userId, patch, nowIso());
-    return buildMe(db, (await db.users.byId(req.userId))!);
+    return buildMe(db, (await db.users.byId(req.userId))!, deps.config.features);
   });
 
   /** Delete my account (GDPR right to erasure): content hidden, profile wiped, files removed, logged out everywhere. */
@@ -151,7 +151,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/users/:id', { schema: { params: idParamsSchema, response: { 200: userProfileSchema } } }, async (req) => {
     const u = await visibleUser(req.userId, req.params.id);
-    return buildProfile(db, u, req.userId);
+    return buildProfile(db, u, req.userId, deps.config.features);
   });
 
   app.get(

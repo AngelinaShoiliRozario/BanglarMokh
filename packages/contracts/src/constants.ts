@@ -62,7 +62,14 @@ export const documentRequestStatuses = ['pending', 'allowed', 'declined', 'withd
 export const companyKinds = ['company', 'agency'] as const;
 /** The checks of the company checklist. "contact_person" is the ID check of the owner (level 2), so it has no paper of its own. */
 export const companyCheckKinds = ['nipc', 'registry', 'tax', 'social_security', 'contact_person', 'licence'] as const;
-export const companyCheckStatuses = ['missing', 'pending', 'ok', 'failed', 'expired'] as const;
+export const companyCheckStatuses = ['missing', 'pending', 'ok', 'failed', 'expired', 'revoked'] as const;
+/** What each kind of page must show before it can say "Verified". An agency shows everything a company does, plus its licence. */
+export const requiredCompanyChecks = {
+  company: ['nipc', 'registry', 'tax', 'social_security', 'contact_person'],
+  agency: ['nipc', 'registry', 'tax', 'social_security', 'contact_person', 'licence'],
+} as const;
+/** How long a passed check lasts when the paper itself has no end date. The licence is looked at again every month. */
+export const companyCheckDays = { registry: 365, licence: 31 } as const;
 export const referenceRelations = ['manager', 'colleague', 'client'] as const;
 export const referenceStatuses = ['sent', 'confirmed', 'declined', 'expired'] as const;
 /** How much Portuguese a job needs. */

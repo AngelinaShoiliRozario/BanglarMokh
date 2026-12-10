@@ -25,7 +25,8 @@ export function createReportsRepo(db: Kysely<DB>) {
         .where('reports.targetType', '=', targetType)
         .where('reports.targetId', '=', targetId)
         .where('r.createdAt', '<=', accountsCreatedBefore);
-      if (reason) q = q.where('reports.reason', '=', reason);
+      // A report that a person of the team looked at and dismissed does not count any more.
+      if (reason) q = q.where('reports.reason', '=', reason).where('reports.status', '!=', 'dismissed');
       const row = await q.executeTakeFirst();
       return Number(row?.n ?? 0);
     },

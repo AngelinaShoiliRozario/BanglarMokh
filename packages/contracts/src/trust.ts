@@ -186,6 +186,8 @@ export const levelStateSchema = z.object({
   note: z.string().nullable(),
 });
 
+export type LevelState = z.infer<typeof levelStateSchema>;
+
 export const myVerificationSchema = z.object({
   phone: z.object({ at: isoDateSchema }),
   id: levelStateSchema,
@@ -260,13 +262,25 @@ export const staffFileParamsSchema = z.object({ kind: staffItemKindSchema, id: i
 
 export const staffDecisionBodySchema = z.object({
   decision: z.enum(['approve', 'reject']),
-  /** The last day of the residence permit (needed to accept a "Work-ready" check). */
-  permitEnd: dayTextSchema.optional(),
+  /** The last day of the paper the checker read: the residence permit ("Work-ready") or the tax and social security papers of a company. */
+  validUntil: dayTextSchema.optional(),
+  /** The reason. It is written for the person, so it is required when a check is refused. */
   note: z.string().trim().max(300).default(''),
 });
 
-/** Take back a tick or a company check that turned out to be false. The note stays. */
+export type StaffDecisionBody = z.infer<typeof staffDecisionBodySchema>;
+
+/** Take back a tick or a company check that turned out to be false. The note stays, for the team only. */
 export const staffRevokeBodySchema = z.object({ note: z.string().trim().min(5).max(300) });
+export type StaffRevokeBody = z.infer<typeof staffRevokeBodySchema>;
+
+/** The log of what the team looked at and decided (the admin reads it), and the list of accounts (reviewed every month). */
+export const staffAuditSchema = z.object({
+  items: z.array(z.object({ at: isoDateSchema, staff: z.string(), action: z.string(), subjectType: z.string(), subjectId: z.string() })),
+});
+export const staffTeamSchema = z.object({
+  items: z.array(z.object({ username: z.string(), role: staffRoleSchema, disabled: z.boolean(), lastLoginAt: isoDateSchema.nullable(), createdAt: isoDateSchema })),
+});
 
 /* ---------- company and agency checks (Phase 7) ---------- */
 
@@ -280,6 +294,8 @@ export const companyCheckSchema = z.object({
   status: companyCheckStatusSchema,
   checkedAt: isoDateSchema.nullable(),
   expiresAt: isoDateSchema.nullable(),
+  /** What the checker asked the company to fix. Only for a check that was refused; empty otherwise. */
+  note: z.string(),
 });
 
 export const myCompanyChecksSchema = z.object({

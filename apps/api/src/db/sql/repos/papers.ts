@@ -174,6 +174,13 @@ export function createPapersRepo(db: Kysely<DB>) {
         const r = await db.updateTable('documentShares').set({ stoppedAt: at }).where('requestId', 'in', ids.map((i) => i.id)).where('stoppedAt', 'is', null).executeTakeFirst();
         return Number(r.numUpdatedRows);
       },
+      /** The person was blocked: every paper they allowed anybody to see is closed at once. */
+      async stopForWorker(workerId: string, at: string): Promise<number> {
+        const ids = await db.selectFrom('documentRequests').select('id').where('workerId', '=', workerId).execute();
+        if (ids.length === 0) return 0;
+        const r = await db.updateTable('documentShares').set({ stoppedAt: at }).where('requestId', 'in', ids.map((i) => i.id)).where('stoppedAt', 'is', null).executeTakeFirst();
+        return Number(r.numUpdatedRows);
+      },
       /** True when this paper is shared right now with this worker's request (used to keep a paper from being swapped). */
       async liveCountForDocument(documentId: string, now: string): Promise<number> {
         return countOf(await db.selectFrom('documentShares').select((eb) => eb.fn.countAll().as('n')).where('documentId', '=', documentId).where('stoppedAt', 'is', null).where('expiresAt', '>', now).executeTakeFirst());

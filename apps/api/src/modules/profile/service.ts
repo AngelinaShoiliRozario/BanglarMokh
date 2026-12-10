@@ -10,7 +10,9 @@ import {
   type TrustTick,
   type WorkCard,
   type WorkEntry,
+  trustLimits,
 } from '@banglarmokh/contracts';
+import type { FeatureFlags } from '../../config.js';
 import type { CvLinkRow, Database, TrainingRow, UserRow, WorkRow } from '../../db/index.js';
 import { randomToken, sha256Hex } from '../../lib/crypto.js';
 import { nowIso } from '../../lib/time.js';
@@ -98,11 +100,25 @@ export async function openToWorkFor(db: Database, viewerId: string, owner: UserR
 
 /**
  * The ticks that were really checked, each with its date. Nothing is ever added here for money or by the person themself.
- * Level 1 is the SMS code from sign-up. The other levels come from a check done by a person (they are switched on later).
+ * Level 1 is the SMS code from sign-up. The ID check and the Work-ready check are done by a person of the team (switch
+ * FEATURE_VERIFICATION). The References tick needs two confirmed references (switch FEATURE_REFERENCES). A tick whose check
+ * has run out, or was taken back, is not shown: only the rows that are "approved" and not past their end date count.
  */
-export async function trustTicks(db: Database, user: Pick<UserRow, 'id' | 'createdAt'>): Promise<TrustTick[]> {
-  void db;
-  return [{ level: 'phone', at: user.createdAt }];
+export async function trustTicks(db: Database, user: Pick<UserRow, 'id' | 'createdAt'>, features: Pick<FeatureFlags, 'verification' | 'references'>): Promise<TrustTick[]> {
+  const ticks: TrustTick[] = [{ level: 'phone', at: user.createdAt }];
+  if (features.verification) {
+    const now = nowIso();
+    const rows = await db.verification.forUser(user.id);
+    for (const level of ['id', 'work_ready'] as const) {
+      const row = rows.find((r) => r.level === level);
+      if (row && row.status === 'approved' && row.decidedAt && (row.expiresAt === null || row.expiresAt > now)) ticks.push({ level, at: row.decidedAt });
+    }
+  }
+  if (features.references) {
+    const when = await db.checks.references.trustedSince(user.id, trustLimits.referencesNeeded);
+    if (when) ticks.push({ level: 'trusted', at: when });
+  }
+  return ticks;
 }
 
 /** The code in the QR of the CV. It is made the first time it is needed. */
@@ -128,9 +144,9 @@ export interface CvOptions {
 }
 
 /** The paper. It is made from the profile, so the person never types anything twice. */
-export async function buildCvDocument(db: Database, owner: UserRow, options: CvOptions): Promise<CvDocument> {
+export async function buildCvDocument(db: Database, owner: UserRow, options: CvOptions, features: Pick<FeatureFlags, 'verification' | 'references'>): Promise<CvDocument> {
   const card = await loadWorkCard(db, owner.id);
-  const ticks = options.showTick ? await trustTicks(db, owner) : [];
+  const ticks = options.showTick ? await trustTicks(db, owner, features) : [];
   return {
     lang: options.lang,
     name: owner.name,

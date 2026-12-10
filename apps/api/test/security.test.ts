@@ -11,26 +11,50 @@ afterAll(async () => {
 
 /** Routes that are allowed to work without a login. Everything else must say "401". */
 const PUBLIC = new Set(['POST /v1/auth/otp/request', 'POST /v1/auth/otp/verify', 'POST /v1/auth/refresh', 'POST /v1/auth/logout', 'GET /healthz', 'GET /readyz', 'GET /v1/public/cv/:token', 'GET /v1/public/trust/:code']);
+/** Public routes that exist only when a switch is on. The staff login is public because it is how a person of the team gets in (it has its own password, code, lock and limits). */
+const PUBLIC_WHEN_ON = ['POST /v1/staff/login'];
+const ALL_SWITCHES_ON = { FEATURE_PRIVATE_DOCUMENTS: 'true', FEATURE_VERIFICATION: 'true', FEATURE_COMPANY_CHECKS: 'true', FEATURE_REFERENCES: 'true' };
 
-describe('every private route asks for a login', () => {
+describe.each([
+  { name: 'the new switches are off (as shipped)', env: {}, extra: [] as string[] },
+  { name: 'every new switch is on', env: ALL_SWITCHES_ON, extra: PUBLIC_WHEN_ON },
+])('every private route asks for a login: $name', ({ env, extra }) => {
+  let app: TestApp;
+  const allowed = new Set([...PUBLIC, ...extra]);
+  beforeAll(async () => {
+    app = await createTestApp(env);
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+
   it('returns 401 without a token, for every route in the app', async () => {
     const uuid = '01a22c0d-4b6c-7379-9034-20cd0ac5de41';
-    const real = t.routes.filter((r) => r.method !== 'HEAD' && r.method !== 'OPTIONS' && !r.url.startsWith('/uploads/'));
+    const real = app.routes.filter((r) => r.method !== 'HEAD' && r.method !== 'OPTIONS' && !r.url.startsWith('/uploads/'));
     expect(real.length).toBeGreaterThan(60); // the list really contains the whole API
     const open: string[] = [];
     for (const r of real) {
       const key = `${r.method} ${r.url}`;
-      if (PUBLIC.has(key)) continue;
+      if (allowed.has(key)) continue;
       const url = r.url.replace(/:[A-Za-z]+/g, uuid);
-      const res = await t.app.inject({ method: r.method as 'GET', url });
+      const res = await app.app.inject({ method: r.method as 'GET', url });
       if (res.statusCode !== 401) open.push(`${key} -> ${res.statusCode}`);
     }
     expect(open).toEqual([]);
   });
 
   it('knows which routes are public (so a new public route cannot appear by accident)', () => {
-    const found = t.routes.filter((r) => PUBLIC.has(`${r.method} ${r.url}`)).map((r) => `${r.method} ${r.url}`);
-    expect(new Set(found)).toEqual(PUBLIC);
+    const found = app.routes.filter((r) => allowed.has(`${r.method} ${r.url}`)).map((r) => `${r.method} ${r.url}`);
+    expect(new Set(found)).toEqual(allowed);
+  });
+
+  it('has the staff, verification and company-check routes only when their switches are on', () => {
+    const urls = app.routes.map((r) => r.url);
+    const hasStaff = urls.some((u) => u.startsWith('/v1/staff/'));
+    const hasChecks = urls.includes('/v1/companies/mine/checks');
+    const hasVerification = urls.includes('/v1/me/verification');
+    const switchedOn = Object.keys(env).length > 0;
+    expect([hasStaff, hasChecks, hasVerification]).toEqual([switchedOn, switchedOn, switchedOn]);
   });
 });
 

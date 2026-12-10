@@ -138,7 +138,7 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/me/cv-document', { schema: { querystring: cvDocumentQuerySchema, response: { 200: cvDocumentSchema } } }, async (req) => {
     const me = (await db.users.byId(req.userId))!;
     const q = req.query;
-    return buildCvDocument(db, me, { lang: q.lang, showPhoto: q.photo === '1', showTick: q.tick === '1', phone: null });
+    return buildCvDocument(db, me, { lang: q.lang, showPhoto: q.photo === '1', showTick: q.tick === '1', phone: null }, deps.config.features);
   });
 
   app.get('/me/cv-links', { schema: { response: { 200: cvLinksResultSchema } } }, async (req) => {

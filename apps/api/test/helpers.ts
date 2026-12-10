@@ -315,3 +315,52 @@ export async function makePaperPhoto(width = 320, height = 200): Promise<Buffer>
   }
   return sharp(stripes, { raw: { width, height, channels: 3 } }).png().toBuffer();
 }
+
+/* ---------- staff: the people who check papers ---------- */
+
+export const STAFF_PASSWORD = 'a long phrase for the tests only';
+// Hashing a password is slow on purpose, so it is done once and shared by every test account.
+let sharedPasswordHash: Promise<string> | null = null;
+
+export interface StaffAccount {
+  id: string;
+  username: string;
+  password: string;
+  secret: string;
+  role: 'checker' | 'admin';
+}
+
+/** Make a staff account the way the server tool does. */
+export async function makeStaff(t: TestApp, role: 'checker' | 'admin' = 'checker', username = `staff${unique()}`): Promise<StaffAccount> {
+  const { hashPassword } = await import('../src/lib/password.js');
+  const { newTotpSecret } = await import('../src/lib/totp.js');
+  const { newId } = await import('../src/lib/ids.js');
+  sharedPasswordHash ??= hashPassword(STAFF_PASSWORD);
+  const id = newId();
+  const secret = newTotpSecret();
+  await t.deps.db.staff.users.insert({
+    id, username, passwordHash: await sharedPasswordHash, totpSealed: t.deps.vault.sealText('totp', secret, `staff:${id}`), lastTotpStep: null,
+    role, failedLogins: 0, lockedUntil: null, disabledAt: null, lastLoginAt: null, createdAt: new Date().toISOString(),
+  });
+  return { id, username, password: STAFF_PASSWORD, secret, role };
+}
+
+/** The 6-digit code of the authenticator app for the 30-second step that is `offset` steps from now. */
+export async function staffCode(account: StaffAccount, offset = 0): Promise<string> {
+  const { stepOf, totpAt } = await import('../src/lib/totp.js');
+  return totpAt(account.secret, stepOf(Date.now()) + offset);
+}
+
+export async function staffLogin(t: TestApp, account: StaffAccount, over: { password?: string; code?: string; username?: string } = {}) {
+  const code = over.code ?? (await staffCode(account));
+  return caller(t.app, null)('POST', '/v1/staff/login', { username: over.username ?? account.username, password: over.password ?? account.password, code });
+}
+
+/** A logged-in staff member: `call` works like Person.call, but with the staff token. */
+export async function staffSession(t: TestApp, role: 'checker' | 'admin' = 'checker') {
+  const account = await makeStaff(t, role);
+  const login = await staffLogin(t, account);
+  if (login.status !== 200) throw new Error(`staff login failed: ${login.status} ${JSON.stringify(login.json)}`);
+  const token = login.json.token as string;
+  return { account, token, call: caller(t.app, token) };
+}

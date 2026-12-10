@@ -926,7 +926,7 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         .addColumn('id', ID, (c) => c.primaryKey())
         .addColumn('company_id', ID, (c) => c.notNull().references('companies.id').onDelete('cascade'))
         .addColumn('kind', 'text', (c) => c.notNull().check(sql`kind in ('nipc','registry','tax','social_security','contact_person','licence')`))
-        .addColumn('status', 'text', (c) => c.notNull().check(sql`status in ('pending','ok','failed','expired')`))
+        .addColumn('status', 'text', (c) => c.notNull().check(sql`status in ('pending','ok','failed','expired','revoked')`))
         // The access code of the registry certificate is locked like a paper number. The licence number is public.
         .addColumn('code_sealed', 'text')
         .addColumn('licence_no', 'text')
@@ -941,9 +941,18 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         .addColumn('note', 'text', (c) => c.notNull().defaultTo(''))
         .addColumn('created_at', TS, (c) => c.notNull())
         .addColumn('updated_at', TS, (c) => c.notNull())
-        .addUniqueConstraint('uq_company_checks_kind', ['company_id', 'kind'])
         .execute();
       await s.createIndex('idx_company_checks_queue').on('company_checks').columns(['status', 'submitted_at']).execute();
+      await s.createIndex('idx_company_checks_company').on('company_checks').columns(['company_id', 'kind']).execute();
+      // A company may send a newer check while the old good one still counts (so it never loses its mark while it waits),
+      // but only one check of each kind can wait for a person at a time.
+      await s
+        .createIndex('uq_company_checks_pending')
+        .on('company_checks')
+        .columns(['company_id', 'kind'])
+        .unique()
+        .where(sql<boolean>`status = 'pending'`)
+        .execute();
 
       await s
         .createTable('job_requirements')
@@ -956,6 +965,8 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
     async down(db: Kysely<any>) {
       const s = db.schema;
       await s.dropTable('job_requirements').execute();
+      await s.dropIndex('uq_company_checks_pending').execute();
+      await s.dropIndex('idx_company_checks_company').execute();
       await s.dropIndex('idx_company_checks_queue').execute();
       await s.dropTable('company_checks').execute();
       await s.alterTable('companies').dropColumn('suspended_at').execute();

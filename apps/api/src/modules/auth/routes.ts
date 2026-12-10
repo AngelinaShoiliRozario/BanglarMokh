@@ -52,7 +52,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         accessToken: out.accessToken,
         expiresInSec: config.accessTtlSec,
         isNewUser: out.isNewUser,
-        user: await buildMe(db, out.user),
+        user: await buildMe(db, out.user, config.features),
       };
     },
   );
