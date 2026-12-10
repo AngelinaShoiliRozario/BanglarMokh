@@ -96,8 +96,13 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete('/me', { config: limit(deps, 3, '1 hour'), schema: { response: { 200: okSchema } } }, async (req, reply) => {
     const now = nowIso();
     const files = await db.uploads.urlsOf(req.userId);
+    const privateIds = (await db.privateFiles.allOf(req.userId)).map((f) => f.id);
     await db.transaction(async (tx) => {
       await tx.marketplace.eraseUser(req.userId); // CV, company, jobs, services, bookings, applications
+      await tx.papers.eraseUser(req.userId); // papers, requests for them, shares and looks
+      await tx.verification.eraseUser(req.userId); // ID and Work-ready checks
+      await tx.checks.references.eraseUser(req.userId); // reference requests
+      await tx.privateFiles.eraseOwner(req.userId); // the records with the keys of the locked photos
       await tx.profile.eraseUser(req.userId); // work history, training, CV links, QR code
       await tx.mentions.eraseUser(req.userId); // mentions OF this person and mentions written BY this person
       await tx.users.eraseContent(req.userId, now);
@@ -106,6 +111,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
       await tx.uploads.removeAllOf(req.userId);
     });
     await Promise.all(files.map((f) => deps.storage.remove(f).catch(() => undefined)));
+    await Promise.all(privateIds.map((id) => deps.vault.remove(id).catch(() => undefined)));
     reply.clearCookie('bm_rt', { path: '/v1/auth' });
     return { ok: true as const };
   });

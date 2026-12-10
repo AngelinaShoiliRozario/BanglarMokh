@@ -7,6 +7,7 @@ import {
   documentsResultSchema,
   idParamsSchema,
   okSchema,
+  renewDocumentBodySchema,
   shareOnApplyBodySchema,
   trustLimits,
   type DocumentKind,
@@ -19,7 +20,7 @@ import { newId } from '../../lib/ids.js';
 import { addSeconds, nowIso } from '../../lib/time.js';
 import { limit } from '../../plugins/security.js';
 import { notify } from '../notifications/service.js';
-import { DAY_SEC, normalizeNumber, numberHashOf, textList, toDocument } from './common.js';
+import { DAY_SEC, dayOf, normalizeNumber, numberHashOf, textList, toDocument } from './common.js';
 
 type WorkerRequestRow = NonNullable<Awaited<ReturnType<Database['papers']['requests']['ofWorker']>>>;
 
@@ -120,6 +121,36 @@ export const documentRoutes: FastifyPluginAsyncZod = async (app) => {
     if (file) await vault.remove(file.id).catch(() => undefined);
     return { ok: true as const };
   });
+
+  /**
+   * The permit (or another paper with an end date) is renewed: a new photo and a new last day take the place of the old ones.
+   * The old photo is deleted and whoever could see it can no longer see it. A "Work-ready" tick that is still good stays until
+   * its own end date, so the tick does not disappear while the new permit waits for a checker. The new paper is "added" (not
+   * checked) until a person of the team has looked at it. Not while a checker is looking at a request of this person.
+   */
+  app.post(
+    '/me/documents/:id/renew',
+    { config: limit(deps, 20, '1 hour'), schema: { params: idParamsSchema, body: renewDocumentBodySchema, response: { 200: documentSchema } } },
+    async (req) => {
+      const me = req.userId;
+      const now = nowIso();
+      const doc = await db.papers.documents.ofUser(req.params.id, me);
+      if (!doc) throw notFound('Paper not found');
+      if (!['residence_permit', 'passport', 'driving_licence'].includes(doc.kind)) throw unprocessable('cannot_renew', 'This paper has no photo and end date to replace');
+      const b = req.body;
+      if (b.validUntil < dayOf(now)) throw unprocessable('bad_date', 'Please write the last day that is printed on the paper');
+      if ((await db.verification.pendingLevels(me)).length > 0) throw conflict('check_pending', 'A checker is looking at your papers now. Please wait for the answer.');
+      const oldFileId = doc.fileId;
+      await db.transaction(async (tx) => {
+        if (!(await tx.privateFiles.claim(b.fileId, me, 'vault', now))) throw unprocessable('bad_file', 'This photo cannot be used. Please add it again.');
+        await tx.papers.documents.update(doc.id, me, { fileId: b.fileId, validUntil: b.validUntil, status: 'added', checkedAt: null, checkedBy: null }, now);
+        await tx.papers.shares.stopForDocument(doc.id, now);
+        if (oldFileId) await tx.privateFiles.remove(oldFileId);
+      });
+      if (oldFileId) await vault.remove(oldFileId).catch(() => undefined);
+      return toDocument((await db.papers.documents.ofUser(doc.id, me))!);
+    },
+  );
 
   /* ----- what companies asked ----- */
 

@@ -818,8 +818,10 @@ export function createMigrationProvider(dialect: SqlDialect): MigrationProvider 
         .addColumn('note', 'text', (c) => c.notNull().defaultTo(''))
         .addColumn('created_at', TS, (c) => c.notNull())
         .addColumn('updated_at', TS, (c) => c.notNull())
-        .addUniqueConstraint('uq_verifications_level', ['user_id', 'level'])
         .execute();
+      // One request waits at a time for each level. A good tick may stay while a renewal waits, so the tick never disappears.
+      await s.createIndex('uq_verifications_pending').on('verifications').columns(['user_id', 'level']).unique().where(sql<boolean>`status = 'pending'`).execute();
+      await s.createIndex('idx_verifications_user').on('verifications').columns(['user_id', 'level']).execute();
       await s.createIndex('idx_verifications_queue').on('verifications').columns(['status', 'submitted_at']).execute();
       await s.createIndex('idx_verifications_hash').on('verifications').column('number_hash').execute();
 

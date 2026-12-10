@@ -45,6 +45,11 @@ export function createPrivateFilesRepo(db: Kysely<DB>) {
     async remove(id: string): Promise<void> {
       await db.deleteFrom('privateFiles').where('id', '=', id).execute();
     },
+    /** Remove the record only if nobody attached the file in the meantime. Returns false when it was attached just now. */
+    async removeIfUnclaimed(id: string): Promise<boolean> {
+      const r = await db.deleteFrom('privateFiles').where('id', '=', id).where('claimedAt', 'is', null).executeTakeFirst();
+      return Number(r.numDeletedRows) > 0;
+    },
     /** Files nobody attached to anything, older than the cutoff. */
     unclaimedBefore: (cutoff: string, max: number) =>
       db.selectFrom('privateFiles').selectAll().where('claimedAt', 'is', null).where('createdAt', '<', cutoff).orderBy('createdAt').limit(max).execute(),
@@ -53,5 +58,9 @@ export function createPrivateFilesRepo(db: Kysely<DB>) {
       db.selectFrom('privateFiles').selectAll().where('deleteAfter', 'is not', null).where('deleteAfter', '<=', now).orderBy('deleteAfter').limit(max).execute(),
     /** Every file of one person (used when the account is closed). */
     allOf: (ownerId: string) => db.selectFrom('privateFiles').selectAll().where('ownerId', '=', ownerId).execute(),
+    /** GDPR erasure: the records of every file of this person. The key of each file lives only in its record, so the file can no longer be read even if its bytes remain. */
+    async eraseOwner(ownerId: string): Promise<void> {
+      await db.deleteFrom('privateFiles').where('ownerId', '=', ownerId).execute();
+    },
   };
 }

@@ -27,7 +27,7 @@ export function textList(json: string): string[] {
   }
 }
 
-export const privateStoreOn = (deps: Deps): boolean => {
+export const privateStoreOn = (deps: Pick<Deps, 'config'>): boolean => {
   const f = deps.config.features;
   return f.privateDocuments || f.verification || f.companyChecks;
 };

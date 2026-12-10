@@ -19,10 +19,10 @@ import { DAY_SEC, dayOf, normalizeNumber, numberHashOf } from './common.js';
  * Nothing here can give a tick: it only puts a request in the checker's list.
  */
 
-const NONE: LevelState = { status: 'none', checkedAt: null, expiresAt: null, last3: null, note: null };
+const NONE: LevelState = { status: 'none', checkedAt: null, expiresAt: null, last3: null, note: null, renewing: false };
 
 /** What the person sees about one level. A tick whose end date has passed already reads "expired", even before the hourly job ran. */
-export function levelStateOf(row: VerificationRow | undefined, now: string): LevelState {
+export function levelStateOf(row: VerificationRow | undefined, now: string, renewing = false): LevelState {
   if (!row) return NONE;
   const status = row.status === 'approved' && row.expiresAt !== null && row.expiresAt <= now ? 'expired' : (row.status as LevelState['status']);
   return {
@@ -32,15 +32,21 @@ export function levelStateOf(row: VerificationRow | undefined, now: string): Lev
     last3: row.last3,
     // The reason of a refusal is written for the person. The reason of a taken-back tick is for the team only.
     note: (status === 'rejected' || status === 'expired') && row.note ? row.note : null,
+    renewing: renewing && status === 'approved',
   };
 }
 
 /** The whole "My checks" screen in one answer. */
 export async function buildMyVerification(db: Database, user: { id: string; createdAt: string }, referencesOn: boolean): Promise<MyVerification> {
   const now = nowIso();
-  const [rows, docs, confirmed] = await Promise.all([db.verification.forUser(user.id), db.papers.documents.list(user.id), referencesOn ? db.checks.references.confirmedCount(user.id) : Promise.resolve(0)]);
-  const id = levelStateOf(rows.find((r) => r.level === 'id'), now);
-  const workReady = levelStateOf(rows.find((r) => r.level === 'work_ready'), now);
+  const [rows, waiting, docs, confirmed] = await Promise.all([
+    db.verification.forUser(user.id, now),
+    db.verification.pendingLevels(user.id),
+    db.papers.documents.list(user.id),
+    referencesOn ? db.checks.references.confirmedCount(user.id) : Promise.resolve(0),
+  ]);
+  const id = levelStateOf(rows.find((r) => r.level === 'id'), now, waiting.includes('id'));
+  const workReady = levelStateOf(rows.find((r) => r.level === 'work_ready'), now, waiting.includes('work_ready'));
   const has = (kind: string): boolean => docs.some((d) => d.kind === kind);
   const items = [
     { key: 'id' as const, done: id.status === 'approved' },
@@ -116,7 +122,7 @@ export const verificationRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!(await tx.privateFiles.claim(b.selfieFileId, me, 'check', now)) || !(await tx.privateFiles.claim(b.idFileId, me, 'check', now))) {
         throw unprocessable('bad_file', 'One of the photos cannot be used. Please take it again.');
       }
-      await tx.verification.replace(row);
+      await tx.verification.submit(row);
     });
     reply.code(201);
     return buildMyVerification(db, (await db.users.byId(me))!, deps.config.features.references);
@@ -134,19 +140,23 @@ export const verificationRoutes: FastifyPluginAsyncZod = async (app) => {
       submittedAt: now, decidedAt: null, decidedBy: null, expiresAt: null, remindedAt: null, note: '', createdAt: now, updatedAt: now,
     };
     await db.transaction(async (tx) => {
-      await tx.verification.replace(row);
+      await tx.verification.submit(row);
     });
     reply.code(201);
     return buildMyVerification(db, (await db.users.byId(me))!, deps.config.features.references);
   });
 };
 
-/** One request at a time for each level, and none while the tick is still good. */
+/**
+ * One request at a time for each level. While a tick is good no new request is needed, except in the last days (the same
+ * window as the reminder): then the person may send the new permit and the tick stays until the checker accepts it.
+ */
 async function assertCanSubmit(db: Database, userId: string, level: VerificationLevel, now: string): Promise<void> {
-  const current = await db.verification.get(userId, level);
-  if (!current) return;
-  if (current.status === 'pending') throw conflict('already_pending', 'A checker has not looked at your last request yet');
-  if (levelStateOf(current, now).status === 'approved') throw conflict('already_checked', 'This check is done and still good');
-  if (current.status === 'revoked') throw conflict('check_revoked', 'This tick was taken back. Please contact us.');
+  const rows = await db.verification.ofLevel(userId, level);
+  if (rows.some((r) => r.status === 'pending')) throw conflict('already_pending', 'A checker has not looked at your last request yet');
+  if (rows.some((r) => r.status === 'revoked')) throw conflict('check_revoked', 'This tick was taken back. Please contact us.');
+  const good = rows.find((r) => r.status === 'approved' && (r.expiresAt === null || r.expiresAt > now));
+  if (!good) return;
+  const windowEnd = new Date(Date.parse(now) + trustLimits.permitReminderDays * DAY_SEC * 1000).toISOString();
+  if (good.expiresAt === null || good.expiresAt > windowEnd) throw conflict('already_checked', 'This check is done and still good');
 }
-

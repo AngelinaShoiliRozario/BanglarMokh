@@ -56,16 +56,31 @@ export function createChecksRepo(db: Kysely<DB>) {
         if (kinds.length === 0) return;
         await db.updateTable('companyChecks').set({ status: 'expired', note, codeSealed: null, updatedAt: at }).where('companyId', '=', companyId).where('kind', 'in', kinds).where('status', 'in', ['ok', 'pending']).execute();
       },
-      /** Checks whose end date has passed. Returns the companies to look at again. */
-      async expireDue(now: string): Promise<string[]> {
-        const due = await db.selectFrom('companyChecks').select(['id', 'companyId']).where('status', '=', 'ok').where('expiresAt', 'is not', null).where('expiresAt', '<=', now).execute();
-        if (due.length === 0) return [];
-        await db.updateTable('companyChecks').set({ status: 'expired', updatedAt: now }).where('id', 'in', due.map((d) => d.id)).execute();
-        return [...new Set(due.map((d) => d.companyId))];
+      /** Checks whose end date has passed. Returns what ran out (the companies to look at again, and who to tell). Each row is taken one by one, so two servers never both report the same one. */
+      async expireDue(now: string): Promise<Array<{ id: string; companyId: string; kind: string }>> {
+        const due = await db.selectFrom('companyChecks').select(['id', 'companyId', 'kind']).where('status', '=', 'ok').where('expiresAt', 'is not', null).where('expiresAt', '<=', now).execute();
+        const taken: typeof due = [];
+        for (const d of due) {
+          const r = await db.updateTable('companyChecks').set({ status: 'expired', updatedAt: now }).where('id', '=', d.id).where('status', '=', 'ok').executeTakeFirst();
+          if (Number(r.numUpdatedRows) > 0) taken.push(d);
+        }
+        return taken;
       },
-      /** Checks that end within the window and have no newer one waiting (for the reminder). */
+      /** Good checks that end within the window and were not reminded yet (the reminder is sent once). */
       endingBetween: (from: string, to: string) =>
-        db.selectFrom('companyChecks').select(['id', 'companyId', 'kind', 'expiresAt']).where('status', '=', 'ok').where('expiresAt', '>', from).where('expiresAt', '<=', to).execute(),
+        db
+          .selectFrom('companyChecks')
+          .select(['id', 'companyId', 'kind', 'expiresAt'])
+          .where('status', '=', 'ok')
+          .where('remindedAt', 'is', null)
+          .where('expiresAt', '>', from)
+          .where('expiresAt', '<=', to)
+          .execute(),
+      /** Take the reminder for this check. Only one caller gets "true", so the message is sent once. */
+      async claimReminder(id: string, at: string): Promise<boolean> {
+        const r = await db.updateTable('companyChecks').set({ remindedAt: at }).where('id', '=', id).where('remindedAt', 'is', null).executeTakeFirst();
+        return Number(r.numUpdatedRows) > 0;
+      },
     },
 
     jobRequirements: {
@@ -154,6 +169,10 @@ export function createChecksRepo(db: Kysely<DB>) {
       async remove(id: string, userId: string): Promise<boolean> {
         const r = await db.deleteFrom('workReferences').where('id', '=', id).where('userId', '=', userId).executeTakeFirst();
         return Number(r.numDeletedRows) > 0;
+      },
+      /** GDPR erasure: the reference requests of this person (the names and the keyed phone hashes of the referees go with them). */
+      async eraseUser(userId: string): Promise<void> {
+        await db.deleteFrom('workReferences').where('userId', '=', userId).execute();
       },
     },
   };

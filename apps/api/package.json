@@ -18,7 +18,8 @@
     "staff:disable": "tsx --env-file-if-exists=.env src/db/staff-cli.ts disable",
     "staff:reset": "tsx --env-file-if-exists=.env src/db/staff-cli.ts reset",
     "staff:backfill-videos": "tsx --env-file-if-exists=.env src/db/backfill-videos-cli.ts",
-    "staff:cleanup-uploads": "tsx --env-file-if-exists=.env src/db/cleanup-uploads-cli.ts"
+    "staff:cleanup-uploads": "tsx --env-file-if-exists=.env src/db/cleanup-uploads-cli.ts",
+    "staff:maintenance": "tsx --env-file-if-exists=.env src/db/trust-maintenance-cli.ts"
   },
   "dependencies": {
     "@banglarmokh/contracts": "^0.1.0",

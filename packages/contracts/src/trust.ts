@@ -67,6 +67,13 @@ export const createDocumentBodySchema = z
   });
 export type CreateDocumentBody = z.infer<typeof createDocumentBodySchema>;
 
+/** A new photo and a new last day for a paper that has an end date (the permit is renewed). The old photo is deleted. */
+export const renewDocumentBodySchema = z.object({
+  fileId: idSchema,
+  validUntil: dayTextSchema,
+});
+export type RenewDocumentBody = z.infer<typeof renewDocumentBodySchema>;
+
 export const documentSchema = z.object({
   id: idSchema,
   kind: documentKindSchema,
@@ -184,6 +191,8 @@ export const levelStateSchema = z.object({
   last3: z.string().nullable(),
   /** A short reason, when the check was not accepted. */
   note: z.string().nullable(),
+  /** A newer request is waiting for a checker while this tick still counts (a renewal). The tick does not disappear while it waits. */
+  renewing: z.boolean(),
 });
 
 export type LevelState = z.infer<typeof levelStateSchema>;
@@ -426,3 +435,30 @@ export const answerReferenceBodySchema = z
     if (!v.relation) ctx.addIssue({ code: 'custom', path: ['relation'], message: 'Say how you know this person from work' });
     if (v.knowsPerson !== true || v.datesOk !== true || v.notFamily !== true) ctx.addIssue({ code: 'custom', path: ['knowsPerson'], message: 'Tick all three sentences to confirm' });
   });
+
+/* ---------- types for the apps (the shapes above, named) ---------- */
+
+export type DocumentStatus = z.infer<typeof documentStatusSchema>;
+export type IdPaperKind = z.infer<typeof idPaperKindSchema>;
+export type ShareDays = z.infer<typeof shareDaysSchema>;
+export type SubmitIdBody = z.infer<typeof submitIdBodySchema>;
+export type AllowRequestBody = z.input<typeof allowRequestBodySchema>;
+export type CreateDocumentRequestBody = z.infer<typeof createDocumentRequestBodySchema>;
+export type ShareOnApplyBody = z.infer<typeof shareOnApplyBodySchema>;
+export type JobRequirementsView = z.infer<typeof jobRequirementsViewSchema>;
+export type SharedDocument = z.infer<typeof sharedDocumentSchema>;
+export type SharedBundle = z.infer<typeof sharedBundleSchema>;
+export type CompanyRequest = z.infer<typeof companyRequestSchema>;
+export type StaffLoginBody = z.infer<typeof staffLoginBodySchema>;
+export type StaffSession = z.infer<typeof staffSessionSchema>;
+export type StaffQueueItem = z.infer<typeof staffQueueItemSchema>;
+export type StaffAudit = z.infer<typeof staffAuditSchema>;
+export type StaffTeam = z.infer<typeof staffTeamSchema>;
+export type CompanyKind = z.infer<typeof companyKindSchema>;
+export type CompanyCheckStatus = z.infer<typeof companyCheckStatusSchema>;
+export type ReferenceRelation = z.infer<typeof referenceRelationSchema>;
+export type ReferenceStatus = z.infer<typeof referenceStatusSchema>;
+export type CreateReferenceBody = z.infer<typeof createReferenceBodySchema>;
+export type MyReferences = z.infer<typeof myReferencesSchema>;
+export type ReferenceInvite = z.infer<typeof referenceInviteSchema>;
+export type AnswerReferenceBody = z.input<typeof answerReferenceBodySchema>;

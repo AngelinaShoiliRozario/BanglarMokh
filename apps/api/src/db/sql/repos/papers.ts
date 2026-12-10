@@ -26,6 +26,11 @@ export function createPapersRepo(db: Kysely<DB>) {
       .select(['r.id', 'r.kinds', 'r.status', 'r.createdAt', 'r.answeredAt', 'r.jobId', 'r.companyId', 'c.name as companyName', 'c.verifiedAt as companyVerifiedAt', 'j.title as jobTitle']);
 
   return {
+    /** GDPR erasure: every paper of this person, every request that asked for them, and every share and look that came with them. */
+    async eraseUser(userId: string): Promise<void> {
+      await db.deleteFrom('documentRequests').where('workerId', '=', userId).execute();
+      await db.deleteFrom('documents').where('userId', '=', userId).execute();
+    },
     documents: {
       list: (userId: string): Promise<DocumentRow[]> => db.selectFrom('documents').selectAll().where('userId', '=', userId).orderBy('createdAt').orderBy('id').execute(),
       byId: (id: string) => db.selectFrom('documents').selectAll().where('id', '=', id).executeTakeFirst(),
@@ -181,6 +186,11 @@ export function createPapersRepo(db: Kysely<DB>) {
         const ids = await db.selectFrom('documentRequests').select('id').where('companyId', '=', companyId).execute();
         if (ids.length === 0) return 0;
         const r = await db.updateTable('documentShares').set({ stoppedAt: at }).where('requestId', 'in', ids.map((i) => i.id)).where('stoppedAt', 'is', null).executeTakeFirst();
+        return Number(r.numUpdatedRows);
+      },
+      /** The paper was replaced by a new photo: whoever could see the old one can no longer see it (they may ask again). */
+      async stopForDocument(documentId: string, at: string): Promise<number> {
+        const r = await db.updateTable('documentShares').set({ stoppedAt: at }).where('documentId', '=', documentId).where('stoppedAt', 'is', null).executeTakeFirst();
         return Number(r.numUpdatedRows);
       },
       /** The person was blocked: every paper they allowed anybody to see is closed at once. */

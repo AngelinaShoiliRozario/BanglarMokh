@@ -316,6 +316,9 @@ export async function revokeItem(deps: Deps, staff: StaffInfo, kind: StaffItemKi
         const work = await tx.verification.get(row.userId, 'work_ready');
         if (work?.status === 'approved') await tx.verification.setStatus(work.id, 'revoked', 'The ID check was taken back', now);
       }
+      // A new request of this person that still waits is closed too, so nobody can accept it by mistake.
+      const closed = await tx.verification.closeWaiting(row.userId, 'The check was taken back', now);
+      await tx.privateFiles.setDeleteAfter(closed.flatMap((c) => [c.selfieFileId, c.idFileId]).filter((x): x is string => !!x), keepUntil());
       await tx.papers.documents.markUnchecked(row.userId, ['residence_permit', 'nif', 'niss'], 'added', now);
       await tx.papers.shares.stopForWorker(row.userId, now);
       await tx.users.suspend(row.userId, now);
