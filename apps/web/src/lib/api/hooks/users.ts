@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UpdateMeBody } from '@banglarmokh/contracts';
 import { useSession } from '@/lib/session';
 import { meApi, usersApi } from '../endpoints';
@@ -7,7 +7,6 @@ export const userKeys = {
   profile: (id: string) => ['profile', id] as const,
   posts: (id: string) => ['user-posts', id] as const,
   photos: (id: string) => ['user-photos', id] as const,
-  search: (q: string) => ['user-search', q] as const,
   blocks: ['blocks'] as const,
 };
 
@@ -32,18 +31,6 @@ export function useUserPhotos(id: string | undefined, enabled = true) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: !!id && enabled,
-  });
-}
-
-/** People search. Needs at least 2 letters (the server also refuses shorter searches). */
-export function useUserSearch(q: string) {
-  const text = q.trim();
-  return useQuery({
-    queryKey: userKeys.search(text),
-    queryFn: ({ signal }) => usersApi.search(text, signal),
-    enabled: text.length >= 2,
-    placeholderData: keepPreviousData,
-    staleTime: 30_000,
   });
 }
 

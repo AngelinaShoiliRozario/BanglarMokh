@@ -94,6 +94,18 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** false = no token and no refresh attempt (login routes). */
   auth?: boolean;
+  /**
+   * Called while a file is being sent, with a number from 0 to 1. Setting it sends the request with XMLHttpRequest, because fetch
+   * cannot tell how much of a file has gone. Only for uploads.
+   */
+  onUploadProgress?: (fraction: number) => void;
+  /** Time limit of this request in milliseconds. Uploads need more than the usual 20 seconds on a weak phone network. */
+  timeoutMs?: number;
+  /**
+   * Use this token instead of the login of the person (the staff screen has a separate token). The login is never renewed for
+   * such a request: a 401 only means that this token is over.
+   */
+  bearer?: string;
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
@@ -113,7 +125,50 @@ function withTimeout(signal?: AbortSignal): AbortSignal {
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
+/**
+ * Sends a file with XMLHttpRequest so the screen can show how much has gone. The answer is turned into a normal Response,
+ * so everything after this (token renewal, error mapping) is the same code as for fetch.
+ */
+function sendWithProgress(method: string, path: string, opts: RequestOptions, token: string | null): Promise<Response> {
+  return new Promise<Response>((resolve, reject) => {
+    const signal = opts.signal;
+    const aborted = () => new DOMException('The request was cancelled', 'AbortError');
+    if (signal?.aborted) {
+      reject(aborted());
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, buildUrl(path, opts.query));
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = opts.timeoutMs ?? TIMEOUT_MS;
+    const stop = () => xhr.abort();
+    signal?.addEventListener('abort', stop, { once: true });
+    const done = () => signal?.removeEventListener('abort', stop);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) opts.onUploadProgress?.(Math.min(1, event.loaded / event.total));
+    };
+    xhr.onload = () => {
+      done();
+      const status = xhr.status;
+      const noBody = status === 204 || status === 205 || status === 304;
+      resolve(new Response(noBody ? null : xhr.responseText, { status, headers: { 'Content-Type': xhr.getResponseHeader('Content-Type') ?? 'application/json' } }));
+    };
+    xhr.onerror = () => {
+      done();
+      reject(new ApiError(0, 'network', 'Could not reach the server'));
+    };
+    xhr.ontimeout = xhr.onerror;
+    xhr.onabort = () => {
+      done();
+      reject(signal?.aborted ? aborted() : new ApiError(0, 'network', 'Could not reach the server'));
+    };
+    xhr.send(opts.form ?? null);
+  });
+}
+
 async function send(method: string, path: string, opts: RequestOptions, token: string | null): Promise<Response> {
+  if (opts.form && opts.onUploadProgress) return sendWithProgress(method, path, opts, token);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   let body: BodyInit | undefined;
@@ -155,11 +210,13 @@ function toApiError(status: number, data: unknown): ApiError {
   return new ApiError(status, `http_${status}`, 'Request failed');
 }
 
-export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+/** One call with the token handling (and the single renewal of the login on a 401). The caller reads the body. */
+async function rawRequest(method: string, path: string, opts: RequestOptions): Promise<Response> {
   const useAuth = opts.auth !== false;
-  let res = await send(method, path, opts, useAuth ? accessToken : null);
+  const ownToken = opts.bearer !== undefined;
+  let res = await send(method, path, opts, ownToken ? (opts.bearer as string) : useAuth ? accessToken : null);
 
-  if (res.status === 401 && useAuth) {
+  if (res.status === 401 && useAuth && !ownToken) {
     const outcome = await refreshAccessToken();
     if (outcome === 'ok') {
       res = await send(method, path, opts, accessToken);
@@ -169,12 +226,29 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
       throw new ApiError(0, 'network', 'Could not reach the server');
     }
   }
+  return res;
+}
 
+export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await rawRequest(method, path, opts);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data = text ? parseJson(text) : undefined;
   if (!res.ok) throw toApiError(res.status, data);
   return data as T;
+}
+
+/**
+ * A file that needs the login (a marked copy of a paper): the bytes come back as a Blob. The screen turns it into an address
+ * with URL.createObjectURL and lets go of it (URL.revokeObjectURL) when the picture is closed.
+ */
+export async function requestBlob(path: string, opts: RequestOptions = {}): Promise<Blob> {
+  const res = await rawRequest('GET', path, opts);
+  if (!res.ok) {
+    const text = await res.text();
+    throw toApiError(res.status, text ? parseJson(text) : undefined);
+  }
+  return res.blob();
 }
 
 export const http = {
@@ -183,6 +257,7 @@ export const http = {
   put: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('PUT', path, { ...opts, body }),
   patch: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('PATCH', path, { ...opts, body }),
   delete: <T>(path: string, opts?: RequestOptions) => request<T>('DELETE', path, opts),
+  blob: (path: string, opts?: RequestOptions) => requestBlob(path, opts),
   upload: <T>(path: string, form: FormData, opts?: RequestOptions) => request<T>('POST', path, { ...opts, form }),
 };
 

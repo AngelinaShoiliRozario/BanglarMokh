@@ -51,3 +51,15 @@ export function gridLayout(items: readonly Size[]): GridLayout | null {
   if (n === 4) return { kind: 'four' };
   return { kind: 'five', more: n - GRID_MAX_TILES };
 }
+
+/**
+ * The shape of the video box in the feed: the video's own shape, but never taller than 4:5 or wider than about 2:1, like a single photo.
+ * So a phone video (9:16) gets a 4:5 box, and the full 9:16 shows when the person taps it. Before the size is known we use 4:5,
+ * because most videos are filmed upright on a phone.
+ */
+export const UNKNOWN_VIDEO_RATIO = SINGLE_MIN_RATIO;
+export function videoRatio(v: Size | null | undefined): number {
+  if (!v || !v.width || !v.height) return UNKNOWN_VIDEO_RATIO;
+  const layout = gridLayout([v]);
+  return layout?.kind === 'single' ? layout.ratio : UNKNOWN_VIDEO_RATIO;
+}

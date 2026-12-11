@@ -28,3 +28,8 @@ npm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# browser-test data (made fresh at every test run)
+apps/web/.e2e-data/
+apps/web/test-results/
+apps/web/playwright-report/

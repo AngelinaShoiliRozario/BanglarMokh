@@ -25,15 +25,15 @@ import { useGoBack } from '@/lib/navigation';
 import { firstName } from '@/lib/people';
 import { useSession } from '@/lib/session';
 
-type Target = 'post' | 'reply' | 'user' | 'story' | 'message' | 'chat' | 'job' | 'service';
-const TARGETS: readonly Target[] = ['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service'];
+type Target = 'post' | 'reply' | 'user' | 'story' | 'message' | 'chat' | 'job' | 'service' | 'tag' | 'company';
+const TARGETS: readonly Target[] = ['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service', 'tag', 'company'];
 type Reason = (typeof reportReasons)[number];
 
 /** Reasons that are about money or fake offers: for these the "also block" switch starts switched on. */
 const MONEY_REASONS: readonly Reason[] = ['job', 'fee', 'scam'];
 
 /**
- * Report a post, answer, person, story, message, chat, job offer or service.
+ * Report a post, answer, person, story, message, chat, job offer, service or tag.
  * The address is /report?type=post&id=... and the screen refuses anything that is not a known type.
  *
  * Look (Culture bg design): a dimmed copy of the thing being reported at the top, and a white sheet at the bottom.
@@ -102,7 +102,8 @@ function useSubject(type: Target, id: string): Subject {
       canBlock: direct,
     };
   }
-  return { card: <p className="m-0 text-[15px] leading-[22px] text-ink">{t(`report.what.${type}`)}</p>, name: null, canBlock: true };
+  // A tag has no author, so there is nobody to block. A company page is reported as a page (a fee, a scam): the owner is not blocked from here.
+  return { card: <p className="m-0 text-[15px] leading-[22px] text-ink">{t(`report.what.${type}`)}</p>, name: null, canBlock: type !== 'tag' && type !== 'company' };
 }
 
 function PostCard({ post }: { post: Post }) {

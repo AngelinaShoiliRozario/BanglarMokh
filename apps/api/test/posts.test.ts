@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { befriend, createTestApp, makePng, signUp, upload, uploadImage, type Person, type TestApp } from './helpers.js';
+import { befriend, createTestApp, hasFfmpeg, makePng, makeVideo, signUp, upload, uploadImage, type Person, type TestApp } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -343,6 +343,20 @@ describe('posts with many pictures', () => {
     expect(res.json.error.code).toBe('bad_media');
     // nothing was half-saved
     expect((await a.call('GET', `/v1/users/${a.id}/posts`)).json.items).toEqual([]);
+  });
+
+  it.skipIf(!hasFfmpeg)('shows a video with the size and length the server measured, not what the phone says', async () => {
+    const a = await signUp(t);
+    const up = await upload(t, a, 'video', makeVideo({ width: 72, height: 128, seconds: 2 }));
+    expect(up.status).toBe(201);
+    // The phone lies about the length and the size. The size is not even read from the request.
+    const res = await mk(a, { text: 'A tall video', media: [{ type: 'video', url: up.json.url, durationSec: 999, width: 5000, height: 10 }] });
+    expect(res.status).toBe(201);
+    const expected = [{ type: 'video', url: up.json.url, durationSec: 2, width: 72, height: 128 }];
+    expect(res.json.media).toEqual(expected);
+    expect((await a.call('GET', `/v1/posts/${res.json.id}`)).json.media).toEqual(expected);
+    const viewer = await signUp(t);
+    expect((await viewer.call('GET', '/v1/feed')).json.items.find((x: { id: string }) => x.id === res.json.id).media).toEqual(expected);
   });
 
   it('a picture cannot be used as a video, or a video as a picture', async () => {

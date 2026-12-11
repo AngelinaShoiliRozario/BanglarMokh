@@ -1,5 +1,5 @@
-import type { Kysely, Selectable } from 'kysely';
-import { likeSafe } from '../../../lib/text.js';
+import { sql, type Kysely, type Selectable } from 'kysely';
+import { lowerContains } from '../like.js';
 import type { DB, GroupsTable } from '../schema.js';
 
 export type GroupRow = Selectable<GroupsTable> & { joined: boolean };
@@ -18,19 +18,28 @@ export function createGroupsRepo(db: Kysely<DB>) {
   };
 
   return {
-    async list(viewerId: string, o: { filter: 'all' | 'mine' | 'city' | 'topic'; q?: string }): Promise<GroupRow[]> {
+    /** `words` are lower case: each must be found in the name or in the "about" text. */
+    async list(viewerId: string, o: { filter: 'all' | 'mine' | 'city' | 'topic'; words?: string[]; limit?: number }): Promise<GroupRow[]> {
       let q = withJoined(viewerId);
       if (o.filter === 'mine') q = q.where('gm.userId', 'is not', null);
       if (o.filter === 'city') q = q.where('groups.kind', 'in', ['city', 'region']);
       if (o.filter === 'topic') q = q.where('groups.kind', '=', 'topic');
-      if (o.q) {
-        const needle = likeSafe(o.q.toLowerCase());
-        if (!needle) return []; // a search made only of % or _ finds nothing (it must not match everything)
-        const like = `%${needle}%`;
-        q = q.where((eb) => eb.or([eb(eb.fn('lower', ['groups.name']), 'like', like), eb(eb.fn('lower', ['groups.about']), 'like', like)]));
-      }
-      const rows = await q.orderBy('groups.kind').orderBy('groups.name').execute();
+      for (const w of o.words ?? []) q = q.where(sql<boolean>`(${lowerContains('groups.name', w)} OR ${lowerContains('groups.about', w)})`);
+      q = q.orderBy('groups.kind').orderBy('groups.name');
+      if (o.limit) q = q.limit(o.limit);
+      const rows = await q.execute();
       return rows.map(toRow);
+    },
+
+    /** How many groups match the words, counted up to `cap`. */
+    async count(words: string[], cap: number): Promise<number> {
+      let inner = db.selectFrom('groups').select(sql<number>`1`.as('one'));
+      for (const w of words) inner = inner.where(sql<boolean>`(${lowerContains('groups.name', w)} OR ${lowerContains('groups.about', w)})`);
+      const row = await db
+        .selectFrom(inner.limit(cap).as('matches'))
+        .select((eb) => eb.fn.countAll().as('n'))
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
     },
 
     async byId(id: string, viewerId: string): Promise<GroupRow | undefined> {

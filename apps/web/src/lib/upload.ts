@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { uploadsApi } from './api/endpoints';
+import { uploadsApi, type UploadOptions } from './api/endpoints';
 
 export type UploadKind = 'image' | 'video' | 'audio';
 
@@ -36,9 +36,86 @@ export function checkFile(kind: UploadKind, file: Blob): FileProblem | null {
 }
 
 /** Sends one file to the server and returns its safe address (/uploads/<name>). */
-export async function uploadFile(kind: UploadKind, file: Blob, filename: string): Promise<string> {
-  const result = await uploadsApi.upload(kind, file, filename);
+export async function uploadFile(kind: UploadKind, file: Blob, filename: string, options?: UploadOptions): Promise<string> {
+  const result = options ? await uploadsApi.upload(kind, file, filename, options) : await uploadsApi.upload(kind, file, filename);
   return result.url;
+}
+
+/** Photos are made smaller on the phone to this many pixels on the longest side. The server does the same, so nothing is lost. */
+export const SHRINK_MAX_SIDE = 1600;
+/** A photo that is already small is sent as it is: making it smaller again would only lose quality. */
+const SHRINK_KEEP_BYTES = 1.5 * MB;
+const SHRINK_QUALITY = 0.85;
+
+/**
+ * What to do with a photo of this size. `null` = send it as it is. Otherwise the new size (never bigger than the old one, same shape).
+ * This is the whole rule, so it is easy to test: only photos that are too big, or too heavy, are shrunk.
+ */
+export function shrinkSize(width: number, height: number, bytes: number, maxSide = SHRINK_MAX_SIDE): { width: number; height: number } | null {
+  if (!(width > 0) || !(height > 0)) return null;
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  if (scale === 1 && bytes <= SHRINK_KEEP_BYTES) return null;
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+function loadPicture(file: Blob): Promise<{ img: HTMLImageElement; done: () => void } | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    let finished = false;
+    const done = () => URL.revokeObjectURL(url);
+    const finish = (ok: boolean) => {
+      if (finished) return;
+      finished = true;
+      img.onload = null;
+      img.onerror = null;
+      if (ok) resolve({ img, done });
+      else {
+        done();
+        resolve(null);
+      }
+    };
+    img.onload = () => finish(img.naturalWidth > 0 && img.naturalHeight > 0);
+    img.onerror = () => finish(false);
+    setTimeout(() => finish(false), 8000);
+    img.src = url;
+  });
+}
+
+/**
+ * Makes a photo smaller before it is sent (about 4 MB becomes about 0.4 MB). This saves mobile data and time, nothing more:
+ * the server checks and re-draws every photo again and never trusts the phone. The browser follows the phone's rotation
+ * when it draws, and drawing a new picture also drops the GPS place and the camera details.
+ * If anything goes wrong (an old browser, a picture it cannot read) the original file is sent, so shrinking can never block a post.
+ */
+export async function shrinkImage(file: File, maxSide = SHRINK_MAX_SIDE): Promise<File> {
+  try {
+    if (typeof document === 'undefined') return file;
+    const loaded = await loadPicture(file);
+    if (!loaded) return file;
+    const { img, done } = loaded;
+    try {
+      const size = shrinkSize(img.naturalWidth, img.naturalHeight, file.size, maxSide);
+      if (!size) return file;
+      const canvas = document.createElement('canvas');
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const context = canvas.getContext('2d');
+      if (!context) return file;
+      // A photo with see-through parts (a PNG) must not turn black as a JPEG.
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, size.width, size.height);
+      context.drawImage(img, 0, 0, size.width, size.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', SHRINK_QUALITY));
+      if (!blob || blob.size === 0 || blob.size >= file.size) return file;
+      const base = file.name.replace(/\.[^./\\]+$/, '') || 'photo';
+      return new File([blob], `${base}.jpg`, { type: 'image/jpeg', lastModified: file.lastModified });
+    } finally {
+      done();
+    }
+  } catch {
+    return file;
+  }
 }
 
 /** Length of a video file in whole seconds, or null if the browser cannot tell. Nothing is sent anywhere. */

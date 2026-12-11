@@ -3,6 +3,7 @@ import { CircleCheckBig, Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
+import { CommentSkeleton } from '@/components/comments/CommentSkeleton';
 import { CommentComposer, CommentList, useComments } from '@/components/comments/Comments';
 import { Screen } from '@/components/layout/Screen';
 import { PostCard, PostMenu } from '@/components/post/PostCard';
@@ -83,7 +84,7 @@ function PostPage({ post: p, meId }: { post: Post; meId: string }) {
             {isHelp && c.threads.length > 1 && <span className="text-[13px] font-semibold text-muted-2">{t('post.detail.sortHelpful')}</span>}
           </div>
 
-          {c.replies.isPending && <Loading className="py-8" />}
+          {c.replies.isPending && <CommentSkeleton />}
           {c.replies.isError && <ErrorState error={c.replies.error} onRetry={() => void c.replies.refetch()} />}
           {c.replies.isSuccess && c.threads.length === 0 && (
             <p className="m-0 px-6 py-6 text-center text-[15px] text-muted">{isHelp ? t('post.detail.none') : t('post.comments.none')}</p>

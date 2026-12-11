@@ -18,7 +18,9 @@
     "test": "npm run test --workspaces --if-present",
     "seed": "npm run seed -w @banglarmokh/api",
     "db:migrate": "npm run db:migrate -w @banglarmokh/api",
-    "db:copy": "npm run db:copy -w @banglarmokh/api --"
+    "db:copy": "npm run db:copy -w @banglarmokh/api --",
+    "test:e2e": "npm run test:e2e -w @banglarmokh/web",
+    "test:e2e:features": "npm run test:e2e:features -w @banglarmokh/web"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",

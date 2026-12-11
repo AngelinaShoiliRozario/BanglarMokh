@@ -44,10 +44,10 @@ export function HomeHeader({ hidden = false }: HomeHeaderProps) {
     >
       <div className="min-h-0 overflow-hidden">
         <header className="border-b border-slate-200 bg-white">
-          <div className="flex h-[60px] items-center gap-1.5 px-4 min-[380px]:gap-2">
+          <div className="flex h-[60px] items-center gap-1 px-3 min-[340px]:gap-1.5 min-[340px]:px-4 min-[380px]:gap-2">
             <Link to={paths.home} aria-label={t('shell.header.home')} className="flex min-w-0 flex-1 items-center gap-2">
               <Logo height={30} />
-              <span className="truncate text-xl font-extrabold tracking-[-0.7px] min-[380px]:text-[23px]">
+              <span className="truncate text-lg font-extrabold tracking-[-0.7px] min-[340px]:text-xl min-[380px]:text-[23px]">
                 <span className="text-logo-green">{brand.wordmark[0]}</span>
                 <span className="text-logo-red">{brand.wordmark[1]}</span>
               </span>

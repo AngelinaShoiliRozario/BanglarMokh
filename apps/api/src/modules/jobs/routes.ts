@@ -14,21 +14,22 @@ import {
   pageOf,
   questionParamsSchema,
   updateJobBodySchema,
-  type CvSnapshot,
 } from '@banglarmokh/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { JobRow } from '../../db/index.js';
 import { conflict, notFound, unprocessable } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
+import { parseMonthlyPay } from '../../lib/pay.js';
 import { toPage } from '../../lib/pagination.js';
-import { snippet } from '../../lib/text.js';
+import { listWords, snippet } from '../../lib/text.js';
 import { nowIso } from '../../lib/time.js';
 import { limit } from '../../plugins/security.js';
 import { createChatsService } from '../chats/service.js';
-import { assertCleanText, assertNotImpersonating, requireCompany } from '../marketplace/guards.js';
+import { assertCleanText, assertNotImpersonating, ownedJobFor, requireCompany, visibleJobFor } from '../marketplace/guards.js';
 import { toJob, toQuestion } from '../marketplace/mappers.js';
 import { notify } from '../notifications/service.js';
+import { applicationCv } from '../profile/service.js';
 
 export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
   const deps = app.deps;
@@ -36,33 +37,16 @@ export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
   const chats = createChatsService(deps);
   app.addHook('onRequest', app.authenticate);
 
-  /**
-   * A job this person may see: open, from an active employer, and nobody blocked the other.
-   * The employer also sees their own closed jobs. A job hidden by moderators is gone for everybody.
-   */
-  async function visibleJob(viewerId: string, id: string): Promise<JobRow> {
-    const job = await db.jobs.byId(id, viewerId);
-    if (!job || job.status === 'hidden') throw notFound('Job not found');
-    if (job.ownerId !== viewerId) {
-      if (job.status !== 'active') throw notFound('Job not found');
-      const owner = await db.users.byId(job.ownerId);
-      if (!owner || owner.status !== 'active' || (await db.blocks.between(viewerId, job.ownerId))) throw notFound('Job not found');
-    }
-    return job;
-  }
-
-  /** My own job (open or closed). Everybody else gets "not found", so nobody can probe other companies' jobs. */
-  async function ownedJob(userId: string, id: string): Promise<JobRow> {
-    const job = await db.jobs.byId(id, userId);
-    if (!job || job.ownerId !== userId || job.status === 'hidden') throw notFound('Job not found');
-    return job;
-  }
+  const visibleJob = (viewerId: string, id: string): Promise<JobRow> => visibleJobFor(db, viewerId, id);
+  const ownedJob = (userId: string, id: string): Promise<JobRow> => ownedJobFor(db, userId, id);
 
   /* ----- browse ----- */
 
   app.get('/', { schema: { querystring: jobsQuerySchema, response: { 200: pageOf(jobSchema) } } }, async (req) => {
     const { cursor, limit: size, city, category, q } = req.query;
-    const rows = await db.jobs.list(req.userId, { cursor, limit: size, city, category, q });
+    const words = listWords(q);
+    if (words === null) return { items: [], nextCursor: null }; // text with no usable word finds nothing (never everything)
+    const rows = await db.jobs.list(req.userId, { cursor, limit: size, city, category, words });
     const page = toPage(rows, size);
     // "Views" = how many different people had the job in their list. The employer's own visits do not count.
     await db.jobs.recordViews(req.userId, page.items.filter((j) => j.ownerId !== req.userId).map((j) => j.id), nowIso());
@@ -90,7 +74,7 @@ export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
       const now = nowIso();
       await db.jobs.insert({
         id, companyId: company.id, title: b.title, city: b.city, location: b.location, category: b.category,
-        salary: b.salary, accommodation: b.accommodation, perks: JSON.stringify(b.perks), language: b.language,
+        salary: b.salary, payMonth: parseMonthlyPay(b.salary), accommodation: b.accommodation, perks: JSON.stringify(b.perks), language: b.language,
         status: 'active', createdAt: now, updatedAt: now,
       });
       reply.code(201);
@@ -129,12 +113,11 @@ export const jobRoutes: FastifyPluginAsyncZod = async (app) => {
       if (job.ownerId === req.userId) throw unprocessable('own_job', 'You cannot apply to your own job');
       if (job.status !== 'active') throw unprocessable('job_closed', 'This job is closed');
       assertCleanText(req.body.note);
-      const cv = await db.cvs.byUser(req.userId);
-      if (!cv) throw unprocessable('cv_required', 'Complete your CV first');
+      const snapshot = await applicationCv(db, req.userId);
+      if (!snapshot) throw unprocessable('cv_required', 'Complete your profile first (your trade and skills)');
       if (job.applicationStatus !== null) throw conflict('already_applied', 'You already applied to this job');
 
       // The employer gets a COPY of the CV as it is now. Later edits do not change what they already received.
-      const snapshot: CvSnapshot = { fullName: cv.fullName, phone: cv.phone, legalStatus: cv.legalStatus, city: cv.city, skills: cv.skills };
       const now = nowIso();
       try {
         await db.transaction(async (tx) => {

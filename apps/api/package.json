@@ -12,7 +12,14 @@
     "seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate-cli.ts",
     "db:copy": "tsx --env-file-if-exists=.env src/db/copy-cli.ts",
-    "staff:verify-company": "tsx --env-file-if-exists=.env src/db/verify-company-cli.ts"
+    "staff:verify-company": "tsx --env-file-if-exists=.env src/db/verify-company-cli.ts",
+    "staff:create": "tsx --env-file-if-exists=.env src/db/staff-cli.ts create",
+    "staff:list": "tsx --env-file-if-exists=.env src/db/staff-cli.ts list",
+    "staff:disable": "tsx --env-file-if-exists=.env src/db/staff-cli.ts disable",
+    "staff:reset": "tsx --env-file-if-exists=.env src/db/staff-cli.ts reset",
+    "staff:backfill-videos": "tsx --env-file-if-exists=.env src/db/backfill-videos-cli.ts",
+    "staff:cleanup-uploads": "tsx --env-file-if-exists=.env src/db/cleanup-uploads-cli.ts",
+    "staff:maintenance": "tsx --env-file-if-exists=.env src/db/trust-maintenance-cli.ts"
   },
   "dependencies": {
     "@banglarmokh/contracts": "^0.1.0",

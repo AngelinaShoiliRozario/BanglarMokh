@@ -20,6 +20,19 @@ export interface UsersTable {
   avatarUrl: string | null;
   coverUrl: string | null;
   uiLang: string;
+  /** Who may send me an alert when they mention me in a comment: everyone | friends | off. */
+  mentionAlerts: string;
+  /** The work card (Change 6). */
+  trade: string | null;
+  /** JSON text: ["Cooking", "Forklift"] */
+  skills: string;
+  /** JSON text: [{"name":"Portuguese","level":"a2"}] */
+  languages: string;
+  openToWork: number;
+  /** YYYY-MM-DD */
+  openFrom: string | null;
+  openAudience: string; // everyone | employers | nobody
+  workVisibility: string; // friends | everyone
   helpedCount: number;
   status: string; // active | suspended | deleted
   lastSeenAt: string | null;
@@ -55,9 +68,11 @@ export interface UploadsTable {
   kind: string; // image | video | audio
   url: string;
   bytes: number;
-  /** Size of the stored picture (set by the server after it re-draws the picture). null for video and audio. */
+  /** Size of the stored picture or video (set by the server after it re-draws the picture or measures the video). null for audio. */
   width: number | null;
   height: number | null;
+  /** Length of a video in whole seconds, measured by the server. null for pictures, audio and old videos. */
+  durationSec: number | null;
   createdAt: string;
 }
 
@@ -67,6 +82,8 @@ export interface PostsTable {
   kind: string; // post | help
   text: string;
   topic: string | null;
+  /** The text in the form search compares (lower case, no accents on Latin letters). The server fills it when the post is made. */
+  searchText: string;
   audience: string; // public | friends | group
   groupId: string | null;
   city: string | null;
@@ -106,6 +123,17 @@ export interface RepliesTable {
   depth: number;
   createdAt: string;
   deletedAt: string | null;
+}
+
+/**
+ * The people a comment mentions, and where "@Name" sits in the comment text (UTF-16 units on the trimmed text).
+ * Only mentions the server has checked are stored.
+ */
+export interface ReplyMentionsTable {
+  replyId: string;
+  userId: string;
+  placeStart: number;
+  placeLength: number;
 }
 
 /** One table for every "a user did X to Y" fact. The kind says what Y is. */
@@ -242,6 +270,10 @@ export interface CompaniesTable {
   city: string;
   about: string;
   verifiedAt: string | null;
+  /** company | agency (Phase 7). */
+  kind: string;
+  /** Set when fee reports suspend an agency until a person reviews the case. */
+  suspendedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -254,6 +286,8 @@ export interface JobsTable {
   location: string;
   category: string;
   salary: string;
+  /** The monthly pay in euros, read from the salary text. null when the text does not clearly say a pay per month. Used by the search filter only. */
+  payMonth: number | null;
   accommodation: string; // provided | shared | none
   perks: string; // JSON text: ["12-month contract", ...]
   language: string;
@@ -329,14 +363,253 @@ export interface CvsTable {
   updatedAt: string;
 }
 
+/** One hashtag. `name` is its standard form (NFC, lower case) and is unique; `label` is how the first person wrote it. */
+export interface TagsTable {
+  id: string;
+  name: string;
+  label: string;
+  /** 1 = hidden by staff or by enough reports from trusted accounts: it shows no posts and cannot be used in new posts. */
+  hidden: number;
+  createdAt: string;
+}
+
+/** The tags of a post, in the order the author wrote them. */
+export interface PostTagsTable {
+  postId: string;
+  tagId: string;
+  position: number;
+  createdAt: string;
+}
+
+/** A job the person did before. `confirmedAt` is set only when the employer confirmed it (references, behind a switch). */
+export interface WorkHistoryTable {
+  id: string;
+  userId: string;
+  title: string;
+  employer: string;
+  city: string;
+  startMonth: string; // YYYY-MM
+  endMonth: string | null; // null = still there
+  confirmedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TrainingsTable {
+  id: string;
+  userId: string;
+  kind: string; // training | licence
+  title: string;
+  issuer: string;
+  year: number | null;
+  validUntil: string | null; // YYYY-MM-DD
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * A private CV link. Only the HASH of the secret part of the address is kept, so a copy of the database cannot open any link.
+ * `phone` is the number the person typed for THIS link (null = hidden). The address of whoever opens the link is never saved.
+ */
+export interface CvLinksTable {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  lang: string; // pt | en | bn
+  showPhoto: number;
+  showTick: number;
+  phone: string | null;
+  createdAt: string;
+  expiresAt: string;
+  opens: number;
+  stoppedAt: string | null;
+}
+
+/** The code inside the QR of a CV. The page it opens shows only the name and the checked ticks. The person can replace it. */
+export interface TrustPagesTable {
+  userId: string;
+  code: string;
+  createdAt: string;
+}
+
+/* ---------- Phase 6 and 7: private papers, checks, references, staff (migration 009) ---------- */
+
+/** One locked file. The bytes are in PRIVATE_DIR, encrypted. `wrappedKey` is the data key, locked with the master key. */
+export interface PrivateFilesTable {
+  id: string;
+  ownerId: string;
+  purpose: string; // vault | check
+  wrappedKey: string;
+  keyVersion: number;
+  size: number;
+  mime: string;
+  createdAt: string;
+  claimedAt: string | null;
+  deleteAfter: string | null;
+}
+
+export interface StaffUsersTable {
+  id: string;
+  username: string;
+  passwordHash: string;
+  totpSealed: string;
+  lastTotpStep: number | null;
+  role: string; // checker | admin
+  failedLogins: number;
+  lockedUntil: string | null;
+  disabledAt: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface StaffSessionsTable {
+  id: string;
+  staffId: string;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** Every look and every decision of a person of the team. Never holds a paper number. */
+export interface StaffAuditTable {
+  id: string;
+  staffId: string;
+  action: string;
+  subjectType: string;
+  subjectId: string;
+  createdAt: string;
+}
+
+export interface VerificationsTable {
+  id: string;
+  userId: string;
+  level: string; // id | work_ready
+  status: string; // pending | approved | rejected | expired | revoked
+  paper: string | null;
+  numberHash: string | null;
+  last3: string | null;
+  selfieFileId: string | null;
+  idFileId: string | null;
+  submittedAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  expiresAt: string | null;
+  /** When the "ends soon" reminder was sent (once for each check). */
+  remindedAt: string | null;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentsTable {
+  id: string;
+  userId: string;
+  kind: string;
+  status: string; // added | checked | rejected | expired
+  fileId: string | null;
+  numberSealed: string | null;
+  numberHash: string | null;
+  last3: string | null;
+  /** YYYY-MM-DD */
+  validUntil: string | null;
+  checkedAt: string | null;
+  checkedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentRequestsTable {
+  id: string;
+  companyId: string;
+  jobId: string;
+  workerId: string;
+  /** JSON text: ["residence_permit","nif"] */
+  kinds: string;
+  status: string; // pending | allowed | declined | withdrawn
+  createdAt: string;
+  answeredAt: string | null;
+}
+
+/** One yes from the worker for one paper: which paper, which company and job (through the request), until when. */
+export interface DocumentSharesTable {
+  id: string;
+  requestId: string;
+  documentId: string;
+  showNumber: number;
+  expiresAt: string;
+  stoppedAt: string | null;
+  createdAt: string;
+}
+
+/** A look by the company. The row is made when the short link is asked for and counts as a look once it is used. No address is saved. */
+export interface DocumentViewsTable {
+  id: string;
+  shareId: string;
+  viewerId: string;
+  tokenHash: string;
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+}
+
+export interface WorkReferencesTable {
+  id: string;
+  userId: string;
+  workId: string;
+  refereeName: string;
+  refereeHash: string;
+  tokenHash: string;
+  status: string; // sent | confirmed | declined | expired
+  relation: string | null; // manager | colleague | client
+  createdAt: string;
+  expiresAt: string;
+  answeredAt: string | null;
+}
+
+export interface CompanyChecksTable {
+  id: string;
+  companyId: string;
+  kind: string; // nipc | registry | tax | social_security | contact_person | licence
+  status: string; // pending | ok | failed | expired | revoked
+  codeSealed: string | null;
+  licenceNo: string | null;
+  fileId: string | null;
+  selfieFileId: string | null;
+  idFileId: string | null;
+  validUntil: string | null;
+  submittedAt: string;
+  checkedAt: string | null;
+  checkedBy: string | null;
+  expiresAt: string | null;
+  remindedAt: string | null;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobRequirementsTable {
+  jobId: string;
+  /** JSON text: ["residence_permit","nif"] */
+  docs: string;
+  portuguese: string | null; // basic | good
+  updatedAt: string;
+}
+
 export interface DB {
   users: UsersTable;
+  workHistory: WorkHistoryTable;
+  trainings: TrainingsTable;
+  cvLinks: CvLinksTable;
+  trustPages: TrustPagesTable;
   otpChallenges: OtpChallengesTable;
   sessions: SessionsTable;
   uploads: UploadsTable;
   posts: PostsTable;
   postMedia: PostMediaTable;
   replies: RepliesTable;
+  replyMentions: ReplyMentionsTable;
+  tags: TagsTable;
+  postTags: PostTagsTable;
   reactions: ReactionsTable;
   stories: StoriesTable;
   friendRequests: FriendRequestsTable;
@@ -357,4 +630,16 @@ export interface DB {
   services: ServicesTable;
   bookings: BookingsTable;
   cvs: CvsTable;
+  privateFiles: PrivateFilesTable;
+  staffUsers: StaffUsersTable;
+  staffSessions: StaffSessionsTable;
+  staffAudit: StaffAuditTable;
+  verifications: VerificationsTable;
+  documents: DocumentsTable;
+  documentRequests: DocumentRequestsTable;
+  documentShares: DocumentSharesTable;
+  documentViews: DocumentViewsTable;
+  workReferences: WorkReferencesTable;
+  companyChecks: CompanyChecksTable;
+  jobRequirements: JobRequirementsTable;
 }

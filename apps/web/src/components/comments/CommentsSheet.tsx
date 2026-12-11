@@ -1,9 +1,10 @@
 import type { Post } from '@banglarmokh/contracts';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '@/components/ui/Sheet';
-import { ErrorState, Loading } from '@/components/ui/States';
+import { ErrorState } from '@/components/ui/States';
 import { useSession } from '@/lib/session';
 import { CommentComposer, CommentList, useComments } from './Comments';
+import { CommentSkeleton } from './CommentSkeleton';
 
 interface CommentsSheetProps {
   /** The post whose comments are shown. `null` keeps the panel closed. */
@@ -37,7 +38,7 @@ function CommentsBody({ post, write }: { post: Post; write: boolean }) {
         {t('post.comments.title')}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 pt-3">
-        {c.replies.isPending && <Loading className="py-10" />}
+        {c.replies.isPending && <CommentSkeleton />}
         {c.replies.isError && <ErrorState error={c.replies.error} onRetry={() => void c.replies.refetch()} />}
         {c.replies.isSuccess && c.threads.length === 0 && <p className="m-0 px-6 py-10 text-center text-[15px] text-muted">{t('post.comments.none')}</p>}
         {c.threads.length > 0 && meId && (

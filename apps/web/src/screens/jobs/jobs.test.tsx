@@ -162,15 +162,15 @@ describe('Jobs list', () => {
     expect(screen.queryByRole('button', { name: 'Show more jobs' })).not.toBeInTheDocument();
   });
 
-  it('the CV banner leads to the CV builder: "Build CV" first, "Edit CV" once a CV is saved', async () => {
+  it('the CV banner leads to the CV page: "Make my CV" first, "Open my CV" once the profile has a trade or skills', async () => {
     const { unmount } = await openJobs();
-    const build = await screen.findByRole('link', { name: 'Build CV' });
-    expect(build).toHaveAttribute('href', '/profile#cv');
+    const build = await screen.findByRole('link', { name: 'Make my CV' });
+    expect(build).toHaveAttribute('href', '/cv');
     unmount();
 
     vi.mocked(cvApi.get).mockResolvedValue({ cv: CV });
     await openJobs();
-    expect(await screen.findByRole('link', { name: 'Edit CV' })).toHaveAttribute('href', '/profile#cv');
+    expect(await screen.findByRole('link', { name: 'Open my CV' })).toHaveAttribute('href', '/cv');
   });
 });
 
@@ -323,8 +323,8 @@ describe('Apply sheet (1-Tap Apply)', () => {
     await openJobs();
     await user.click(await screen.findByRole('button', { name: '1-Tap Apply' }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('You need a CV before you can apply. It takes 1 minute.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Build my CV' })).toHaveAttribute('href', '/profile#cv');
+    expect(await within(dialog).findByText('Add your trade and skills to your profile before you apply. It takes 1 minute.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Edit my profile' })).toHaveAttribute('href', '/profile/edit');
     expect(within(dialog).queryByRole('button', { name: 'Confirm & Send Application' })).not.toBeInTheDocument();
     expect(jobsApi.apply).not.toHaveBeenCalled();
   });
@@ -339,6 +339,15 @@ describe('Apply sheet (1-Tap Apply)', () => {
     expect(within(dialog).getByText('The company gets a copy: name, phone, city, legal status and skills.')).toBeInTheDocument();
     expect(within(dialog).getByRole('note')).toHaveTextContent('A real employer never asks for money to give you a job');
     expect(within(dialog).getByText('Never write bank, card or passport numbers.')).toBeInTheDocument();
+  });
+
+  it('a CV made from the profile says the phone number is NOT shared (the company answers in the app)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(cvApi.get).mockResolvedValue({ cv: { ...CV, phone: '', legalStatus: '' } });
+    await openJobs();
+    await user.click(await screen.findByRole('button', { name: '1-Tap Apply' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('The company gets a copy: name, city, trade and skills. Your phone number is not shared. The company answers you in the app.')).toBeInTheDocument();
   });
 
   it('sends the application with the trimmed note, shows a message, closes, and the card says "Applied"', async () => {

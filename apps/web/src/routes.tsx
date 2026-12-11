@@ -16,7 +16,7 @@ function screen<K extends string>(loader: () => Promise<Record<K, ComponentType>
 }
 
 const Feed = screen(() => import('@/screens/feed/Feed'), 'Feed');
-const Search = screen(() => import('@/screens/feed/Search'), 'Search');
+const Search = screen(() => import('@/screens/search/Search'), 'Search');
 const CreatePost = screen(() => import('@/screens/post/CreatePost'), 'CreatePost');
 const PostDetail = screen(() => import('@/screens/post/PostDetail'), 'PostDetail');
 const VideoPlayer = screen(() => import('@/screens/post/VideoPlayer'), 'VideoPlayer');
@@ -35,6 +35,16 @@ const Profile = screen(() => import('@/screens/profile/Profile'), 'Profile');
 const MyProfile = screen(() => import('@/screens/profile/Profile'), 'MyProfile');
 const EditProfile = screen(() => import('@/screens/profile/EditProfile'), 'EditProfile');
 const Settings = screen(() => import('@/screens/profile/Settings'), 'Settings');
+const MyChecks = screen(() => import('@/screens/trust/MyChecks'), 'MyChecks');
+const MyPapers = screen(() => import('@/screens/trust/MyPapers'), 'MyPapers');
+const CompanyChecks = screen(() => import('@/screens/trust/CompanyChecks'), 'CompanyChecks');
+const CompanyPapers = screen(() => import('@/screens/trust/CompanyPapers'), 'CompanyPapers');
+const CompanyPage = screen(() => import('@/screens/trust/CompanyPage'), 'CompanyPage');
+const ReferencePage = screen(() => import('@/screens/trust/ReferencePage'), 'ReferencePage');
+const StaffScreen = screen(() => import('@/screens/staff/StaffScreen'), 'StaffScreen');
+const CvPage = screen(() => import('@/screens/cv/CvPage'), 'CvPage');
+const PublicCv = screen(() => import('@/screens/cv/PublicCv'), 'PublicCv');
+const TrustPage = screen(() => import('@/screens/cv/TrustPage'), 'TrustPage');
 const Report = screen(() => import('@/screens/report/Report'), 'Report');
 const Safety = screen(() => import('@/screens/safety/Safety'), 'Safety');
 const CreateStory = screen(() => import('@/screens/stories/CreateStory'), 'CreateStory');
@@ -88,6 +98,15 @@ export function AppRoutes() {
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/bookings" element={<Bookings />} />
             <Route path="/profile/edit" element={<EditProfile />} />
+            {/* My checks and my papers. Both answer "not open yet" while their switch is off, and nothing links to them then. */}
+            <Route path="/profile/verify" element={<MyChecks />} />
+            <Route path="/profile/documents" element={<MyPapers />} />
+            {/* The company side: its checks, the papers workers allowed, and the page a worker sees. Each answers "not open yet" while its switch is off. */}
+            <Route path="/company/checks" element={<CompanyChecks />} />
+            <Route path="/company/papers" element={<CompanyPapers />} />
+            <Route path="/companies/:id" element={<CompanyPage />} />
+            {/* My CV (made from the profile), with the PDF button and the private links */}
+            <Route path="/cv" element={<CvPage />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/u/:id" element={<Profile />} />
             <Route path="/report" element={<Report />} />
@@ -111,6 +130,13 @@ export function AppRoutes() {
             <Route path="/call/group/:chatId" element={<GroupCall />} />
           </Route>
         </Route>
+
+        {/* Three pages that open WITHOUT login, for a person who does not have the app: a private CV link, the page behind a CV's QR code, and the page where a former boss confirms a job */}
+        <Route path="/c/:token" element={<PublicCv />} />
+        <Route path="/v/:code" element={<TrustPage />} />
+        <Route path="/r/:token" element={<ReferencePage />} />
+        {/* The screen of the people who check papers. Not linked from anywhere: the team types the address. It has its own login, so it sits outside the login of a person. */}
+        <Route path="/staff" element={<StaffScreen />} />
 
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />

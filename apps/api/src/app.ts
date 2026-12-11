@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { requestForLog } from './lib/log.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { bookingRoutes } from './modules/bookings/routes.js';
 import { chatRoutes } from './modules/chats/routes.js';
@@ -15,9 +16,14 @@ import { healthRoutes } from './modules/health/routes.js';
 import { jobRoutes } from './modules/jobs/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { postRoutes } from './modules/posts/routes.js';
+import { profileRoutes } from './modules/profile/routes.js';
+import { publicRoutes } from './modules/profile/public.js';
 import { reportRoutes } from './modules/reports/routes.js';
+import { searchRoutes } from './modules/search/routes.js';
 import { serviceRoutes } from './modules/services/routes.js';
 import { storyRoutes } from './modules/stories/routes.js';
+import { tagRoutes } from './modules/tags/routes.js';
+import { trustRoutes } from './modules/trust/index.js';
 import { uploadRoutes } from './modules/uploads/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { setupAuth } from './plugins/auth.js';
@@ -42,7 +48,7 @@ export async function buildApp(deps: Deps, opts: { onRoute?: (route: RouteOption
             redact: { paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'], remove: true },
             serializers: {
               // Log the path only. Query strings can hold what people searched for.
-              req: (req) => ({ method: req.method, url: req.url.split('?')[0], remoteAddress: req.ip }),
+              req: requestForLog,
             },
             ...(config.env === 'development' ? { transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' } } } : {}),
           },
@@ -96,7 +102,11 @@ export async function buildApp(deps: Deps, opts: { onRoute?: (route: RouteOption
       });
       await v1.register(authRoutes, { prefix: '/auth' });
       await v1.register(userRoutes); // /me, /users/...
+      await v1.register(profileRoutes); // /me/work-history, /me/cv-links, /features
+      await v1.register(publicRoutes, { prefix: '/public' }); // no login: a private CV link and the QR page
       await v1.register(postRoutes); // /feed, /posts/..., /replies/...
+      await v1.register(tagRoutes, { prefix: '/tags' });
+      await v1.register(searchRoutes, { prefix: '/search' });
       await v1.register(storyRoutes, { prefix: '/stories' });
       await v1.register(groupRoutes, { prefix: '/groups' });
       await v1.register(friendRoutes, { prefix: '/friends' });
@@ -108,6 +118,7 @@ export async function buildApp(deps: Deps, opts: { onRoute?: (route: RouteOption
       await v1.register(serviceRoutes, { prefix: '/services' });
       await v1.register(bookingRoutes, { prefix: '/bookings' });
       await v1.register(cvRoutes, { prefix: '/cv' });
+      await v1.register(trustRoutes); // papers, checks, references, staff: each part only when its FEATURE_ switch is on
       await v1.register(uploadRoutes, { prefix: '/uploads' });
     },
     { prefix: '/v1' },

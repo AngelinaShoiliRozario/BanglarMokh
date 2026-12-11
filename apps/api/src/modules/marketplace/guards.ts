@@ -1,5 +1,5 @@
-import type { Database } from '../../db/index.js';
-import { unprocessable } from '../../lib/errors.js';
+import type { Database, JobRow } from '../../db/index.js';
+import { notFound, unprocessable } from '../../lib/errors.js';
 import { containsSensitiveNumber } from '../../lib/sensitive.js';
 
 /**
@@ -40,4 +40,26 @@ export function isBookableDay(day: string, now: Date = new Date()): boolean {
   const today = new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
   const ahead = Math.round((d.getTime() - today.getTime()) / DAY_MS);
   return ahead >= 0 && ahead <= MAX_BOOKING_DAYS_AHEAD;
+}
+
+/**
+ * A job this person may see: open, from an active employer, and nobody blocked the other.
+ * The employer also sees their own closed jobs. A job hidden by moderators is gone for everybody.
+ */
+export async function visibleJobFor(db: Database, viewerId: string, id: string): Promise<JobRow> {
+  const job = await db.jobs.byId(id, viewerId);
+  if (!job || job.status === 'hidden') throw notFound('Job not found');
+  if (job.ownerId !== viewerId) {
+    if (job.status !== 'active') throw notFound('Job not found');
+    const owner = await db.users.byId(job.ownerId);
+    if (!owner || owner.status !== 'active' || (await db.blocks.between(viewerId, job.ownerId))) throw notFound('Job not found');
+  }
+  return job;
+}
+
+/** My own job (open or closed). Everybody else gets "not found", so nobody can probe other companies' jobs. */
+export async function ownedJobFor(db: Database, userId: string, id: string): Promise<JobRow> {
+  const job = await db.jobs.byId(id, userId);
+  if (!job || job.ownerId !== userId || job.status === 'hidden') throw notFound('Job not found');
+  return job;
 }

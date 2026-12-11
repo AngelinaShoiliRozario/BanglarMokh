@@ -1,11 +1,10 @@
 import type { Post, UserProfile } from '@banglarmokh/contracts';
 import { Ellipsis, Flag, Lock, Play, ShieldBan, UserCheck, UserMinus, type LucideIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { brand } from '@/brand';
 import { Screen } from '@/components/layout/Screen';
-import { PaymentSheet, type PayItem } from '@/components/market/PaymentSheet';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
@@ -21,13 +20,16 @@ import { useProfile, useToggleBlock, useUserPhotos, useUserPosts } from '@/lib/a
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { cityLabel, clock, districtLabel, relativeTime } from '@/lib/format';
-import { PRICE } from '@/lib/marketplace';
 import { postImages, postVideo } from '@/lib/media';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/session';
-import { CvBuilder } from './CvBuilder';
+import { languageLine, openToWorkText } from '@/lib/work';
+import { AccountSwitch } from './AccountSwitch';
+import { TrustEntry } from '@/screens/trust/TrustEntry';
+import { TrustStrip } from './TrustStrip';
+import { WorkPanel } from './WorkPanel';
 
-type TabId = 'posts' | 'photos' | 'about';
+type TabId = 'overview' | 'work' | 'posts' | 'photos';
 
 /** The quiet buttons of the profile page are a step darker grey than elsewhere (the design uses #E3E7E5 here). */
 const GREY = 'bg-slate-200 font-extrabold hover:bg-slate-300';
@@ -95,21 +97,17 @@ export function MyProfile() {
 
 function ProfileView({ profile }: { profile: UserProfile }) {
   const { t } = useTranslation();
-  const { hash } = useLocation();
-  const [tab, setTab] = useState<TabId>('posts');
+  const [tab, setTab] = useState<TabId>('overview');
   const [sheet, setSheet] = useState<'menu' | 'block' | 'unfriend' | null>(null);
-  const [pay, setPay] = useState<PayItem | null>(null);
   // "View as others": a look at the page the way a visitor sees it. Nothing is sent anywhere.
   const [preview, setPreview] = useState(false);
   const own = profile.relation === 'self';
   const full = own || profile.relation === 'friends';
-  /** My own page as I see it: only then are the edit buttons, the CV builder and the Pro card drawn. */
+  /** My own page as I see it: only then are the edit buttons and the "add a job" buttons drawn. */
   const mine = own && !preview;
-
-  // "Build my CV" links to /profile#cv.
-  useEffect(() => {
-    if (own && hash === '#cv') document.getElementById('cv')?.scrollIntoView?.({ block: 'start' });
-  }, [own, hash]);
+  /** A visitor gets the "Work & CV" tab only when there is something the server let them see (the work card is for friends unless the person chose "everyone"). */
+  const hasWork = full || !!profile.trade || profile.skills.length > 0 || profile.languages.length > 0;
+  const tabs: TabId[] = hasWork ? ['overview', 'work', 'posts', 'photos'] : ['overview', 'posts', 'photos'];
 
   return (
     <>
@@ -121,7 +119,6 @@ function ProfileView({ profile }: { profile: UserProfile }) {
           full={full}
           preview={preview}
           onPreview={() => setPreview((p) => !p)}
-          onPay={setPay}
           onMore={() => setSheet('menu')}
         />
 
@@ -130,34 +127,27 @@ function ProfileView({ profile }: { profile: UserProfile }) {
         ) : (
           <section className="flex flex-none flex-col gap-3 bg-white px-3 pb-3.5 pt-2.5">
             <div role="group" aria-label={t('profile.tabsLabel')} className="flex gap-1.5">
-              {(['posts', 'photos', 'about'] as const).map((id) => (
+              {tabs.map((id) => (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={tab === id}
                   onClick={() => setTab(id)}
-                  className={cn('h-[42px] flex-1 rounded-xl text-sm font-extrabold transition-colors', tab === id ? 'bg-ptGreen-600 text-white' : 'bg-slate-100 text-slate-900 hover:bg-slate-200')}
+                  className={cn('min-h-11 flex-1 rounded-xl px-1 text-[13px] font-extrabold leading-tight transition-colors', tab === id ? 'bg-ptGreen-600 text-white' : 'bg-slate-100 text-slate-900 hover:bg-slate-200')}
                 >
                   {t(`profile.tabs.${id}`)}
                 </button>
               ))}
             </div>
+            {tab === 'overview' && <OverviewPanel profile={profile} full={full} mine={mine} />}
+            {tab === 'work' && <WorkPanel profile={profile} own={mine} />}
             {tab === 'posts' && <PostsPanel profile={profile} own={mine} />}
             {tab === 'photos' && <PhotosPanel profile={profile} />}
-            {tab === 'about' && <AboutPanel profile={profile} full={full} />}
           </section>
-        )}
-
-        {mine && (
-          <>
-            <CvBuilder />
-            <ProCard onUpgrade={() => setPay('pro')} />
-          </>
         )}
       </main>
 
       {!own && <ProfileSheets profile={profile} sheet={sheet} setSheet={setSheet} />}
-      {own && <PaymentSheet item={pay} onClose={() => setPay(null)} />}
     </>
   );
 }
@@ -173,17 +163,17 @@ interface HeaderProps {
   full: boolean;
   preview: boolean;
   onPreview: () => void;
-  onPay: (item: PayItem) => void;
   onMore: () => void;
 }
 
-/** Cover photo, round picture, name, short text, the two place lines, the three number tiles and the buttons (design: Profile). */
-function Header({ profile, own, mine, full, preview, onPreview, onPay, onMore }: HeaderProps) {
-  const { t } = useTranslation();
+/** Cover photo, round picture, name, trade, "open to work", the trust strip, short text, the place lines, a quiet line of counts and the buttons. */
+function Header({ profile, own, mine, full, preview, onPreview, onMore }: HeaderProps) {
+  const { t, i18n } = useTranslation();
   const cover = mediaSrc(profile.coverUrl);
   const city = cityLabel(t, profile.city);
   const district = districtLabel(t, profile.district);
   const place = 'flex items-center gap-[5px]';
+  const open = openToWorkText(t, profile.openToWork, i18n.language);
 
   return (
     <section className="flex-none bg-white pb-4">
@@ -201,17 +191,6 @@ function Header({ profile, own, mine, full, preview, onPreview, onPay, onMore }:
             {t(preview ? 'profile.viewingAsOthers' : 'profile.viewAsOthers')}
           </button>
         )}
-        {mine && (
-          <button
-            type="button"
-            aria-label={t('cv.verifyLabel', { price: PRICE.verify })}
-            onClick={() => onPay('verify')}
-            className="absolute bottom-3 right-3 flex h-8 items-center gap-1.5 rounded-full bg-night/65 px-3 text-xs font-extrabold text-white transition active:opacity-70"
-          >
-            <Fa name="shield-halved" className="text-sm text-emerald-300" />
-            {t('cv.verifyPill', { price: PRICE.verify })}
-          </button>
-        )}
         <Avatar user={profile} size={104} className="absolute -bottom-12 left-4 box-content rounded-full border-4 border-white bg-white" />
       </div>
 
@@ -224,6 +203,17 @@ function Header({ profile, own, mine, full, preview, onPreview, onPay, onMore }:
             </p>
           )}
         </div>
+
+        {profile.trade && <p className="m-0 break-words text-[15px] font-extrabold leading-snug text-ptGreen-700">{profile.trade}</p>}
+
+        {open && (
+          <p className="m-0 inline-flex w-fit items-center gap-2 rounded-full bg-brand-tint px-3 py-1.5 text-xs font-extrabold text-ptGreen-700">
+            <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full bg-ptGreen-600" />
+            {open}
+          </p>
+        )}
+
+        <TrustStrip ticks={profile.trust} />
 
         {full && profile.bio && <p className="m-0 whitespace-pre-line break-words text-sm leading-[21px] text-ink">{profile.bio}</p>}
 
@@ -245,11 +235,7 @@ function Header({ profile, own, mine, full, preview, onPreview, onPay, onMore }:
         )}
 
         {full ? (
-          <ul className="m-0 mt-1 flex list-none gap-2 p-0">
-            <Stat value={profile.friendCount} label={t('profile.stats.friends')} to={mine ? paths.friends : undefined} />
-            <Stat value={profile.groupCount} label={t('profile.stats.groups')} to={mine ? paths.groups : undefined} />
-            <Stat value={profile.helpedCount} label={t('profile.stats.helped')} highlight />
-          </ul>
+          <Counts profile={profile} linked={mine} />
         ) : (
           !profile.blockedByViewer && <p className="m-0 rounded-[14px] bg-field p-3.5 text-[13px] leading-5 text-muted">{t('profile.limited', { name: profile.name })}</p>
         )}
@@ -260,20 +246,26 @@ function Header({ profile, own, mine, full, preview, onPreview, onPay, onMore }:
   );
 }
 
-function Stat({ value, label, highlight = false, to }: { value: number; label: string; highlight?: boolean; to?: string }) {
-  const box = cn('block rounded-[14px] px-2 py-2.5 text-center', highlight ? 'bg-brand-tint' : 'bg-field', to && 'transition hover:bg-slate-100');
-  const body = (
-    <>
-      <span className={cn('block text-lg font-extrabold leading-[normal]', highlight && 'text-ptGreen-600')}>{value}</span>
-      <span className={cn('block text-xs leading-[normal]', highlight ? 'font-bold text-ptGreen-600' : 'font-semibold text-muted')}>{label}</span>
-    </>
+/** "12 friends · 3 groups · 4 people helped": one quiet line. Numbers alone tell an employer very little, so they are not tiles any more. */
+function Counts({ profile, linked }: { profile: UserProfile; linked: boolean }) {
+  const { t } = useTranslation();
+  const item = 'inline-flex min-h-11 items-center';
+  const friends = t('profile.counts.friends', { count: profile.friendCount });
+  const groups = t('profile.counts.groups', { count: profile.groupCount });
+  return (
+    <ul className="m-0 -my-1 flex list-none flex-wrap items-center gap-x-2 p-0 text-[13px] font-semibold text-muted">
+      <li>{linked ? <Link to={paths.friends} className={cn(item, 'underline-offset-2 hover:underline')}>{friends}</Link> : <span className={item}>{friends}</span>}</li>
+      <li aria-hidden="true">·</li>
+      <li>{linked ? <Link to={paths.groups} className={cn(item, 'underline-offset-2 hover:underline')}>{groups}</Link> : <span className={item}>{groups}</span>}</li>
+      <li aria-hidden="true">·</li>
+      <li className={item}>{t('profile.counts.helped', { count: profile.helpedCount })}</li>
+    </ul>
   );
-  return <li className="min-w-0 flex-1">{to ? <Link to={to} className={box}>{body}</Link> : <span className={box}>{body}</span>}</li>;
 }
 
 /* ---------- actions ---------- */
 
-/** Edit and share, then settings as a small square button. The employer portal has its own row under them. */
+/** Edit and share, then settings as a small square button. The account switch (personal profile / company page) sits under them. */
 function OwnActions({ profile }: { profile: UserProfile }) {
   const { t } = useTranslation();
   const share = async () => {
@@ -297,18 +289,16 @@ function OwnActions({ profile }: { profile: UserProfile }) {
     <>
       <div className="flex gap-2">
         <ButtonLink to="/profile/edit" className="flex-1 font-extrabold">
-          {t('cv.edit')}
+          {t('profile.editButton')}
         </ButtonLink>
         <Button variant="soft" className={cn('flex-1', GREY)} onClick={() => void share()}>
           {t('profile.share')}
         </Button>
-        <IconLink to={paths.settings} label={t('cv.settings')} tone="tile" className={SQUARE}>
+        <IconLink to={paths.settings} label={t('profile.settingsLabel')} tone="tile" className={SQUARE}>
           <Fa name="gear" className="text-xl" />
         </IconLink>
       </div>
-      <ButtonLink to={paths.company} variant="tile" full icon={<Fa name="building" className="text-lg" />} className="font-extrabold">
-        {t('cv.employer')}
-      </ButtonLink>
+      <AccountSwitch />
     </>
   );
 }
@@ -325,25 +315,6 @@ function PreviewActions() {
         <Ellipsis size={18} aria-hidden="true" />
       </span>
     </div>
-  );
-}
-
-/** The dark "Pro" card. Payments are not live yet, so the button only opens the "coming soon" pop-up. */
-function ProCard({ onUpgrade }: { onUpgrade: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <section className="mx-3 flex flex-none items-center justify-between gap-3 rounded-2xl bg-night p-4 text-white">
-      <div className="min-w-0">
-        <span className="text-[11px] font-extrabold uppercase tracking-wide text-amber-400">
-          {brand.name} {t('cv.pro.tag')}
-        </span>
-        <h2 className="m-0 text-[15px] font-extrabold leading-snug">{t('cv.pro.title')}</h2>
-        <p className="m-0 mt-0.5 text-xs leading-[18px] text-slate-300">{t('cv.pro.body')}</p>
-      </div>
-      <button type="button" onClick={onUpgrade} className="h-10 flex-none rounded-xl bg-amber-400 px-3.5 text-[13px] font-extrabold text-slate-900 transition hover:bg-amber-300 active:scale-[0.98]">
-        {t('cv.pro.upgrade')}
-      </button>
-    </section>
   );
 }
 
@@ -682,19 +653,44 @@ function PhotosPanel({ profile }: { profile: UserProfile }) {
   );
 }
 
-function AboutPanel({ profile, full }: { profile: UserProfile; full: boolean }) {
+/** The quick facts: trade, where the person lives and comes from, languages with their level, skills. The phone number is always private. */
+function OverviewPanel({ profile, full, mine }: { profile: UserProfile; full: boolean; mine: boolean }) {
   const { t } = useTranslation();
   const city = cityLabel(t, profile.city);
   const district = districtLabel(t, profile.district);
   const place = [city, full ? profile.area : null].filter(Boolean).join(', ');
   const none = t('profile.about.notShared');
+  const languages = profile.languages.map((l) => languageLine(t, l));
 
   return (
-    <section aria-label={t('profile.tabs.about')}>
+    <section aria-label={t('profile.tabs.overview')}>
+      {mine && <TrustEntry />}
       <dl className="m-0">
+        {profile.trade && <AboutRow label={t('work.overview.trade')}>{profile.trade}</AboutRow>}
         <AboutRow label={t('profile.about.livesIn')}>{place || none}</AboutRow>
         {full && <AboutRow label={t('profile.about.from')}>{district ? t('profile.about.fromValue', { district }) : none}</AboutRow>}
-        {full && <AboutRow label={t('profile.about.speaks')}>{profile.speaks || none}</AboutRow>}
+        {languages.length > 0 ? (
+          <AboutRow label={t('work.overview.languages')}>
+            {languages.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </AboutRow>
+        ) : (
+          full && <AboutRow label={t('profile.about.speaks')}>{profile.speaks || none}</AboutRow>
+        )}
+        {profile.skills.length > 0 && (
+          <AboutRow label={t('work.overview.skills')}>
+            <span className="flex flex-wrap justify-end gap-1.5">
+              {profile.skills.map((skill) => (
+                <span key={skill} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-ink">
+                  {skill}
+                </span>
+              ))}
+            </span>
+          </AboutRow>
+        )}
         <AboutRow label={t('profile.about.phone')}>
           <span className="inline-flex items-center gap-1.5">
             <Lock size={14} strokeWidth={2.4} aria-hidden="true" />

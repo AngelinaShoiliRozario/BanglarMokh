@@ -29,7 +29,11 @@ describe('login with a phone code (OTP)', () => {
     const body = ver.json();
     expect(body.isNewUser).toBe(true);
     expect(body.user.onboarded).toBe(false);
-    expect(JSON.stringify(body)).not.toMatch(/phone/i); // the phone number never comes back
+    // the phone number never comes back: no field is called "phone", and the digits are nowhere in the answer
+    // (the word "phone" may be the NAME of a trust tick, "level":"phone", so only the field names are checked)
+    const fieldNames = (v: unknown): string[] => (Array.isArray(v) ? v.flatMap(fieldNames) : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...fieldNames(x)]) : []);
+    expect(fieldNames(body).filter((k) => /phone/i.test(k))).toEqual([]);
+    expect(JSON.stringify(body)).not.toContain(number);
 
     const cookie = ver.cookies.find((c) => c.name === 'bm_rt')!;
     expect(cookie.httpOnly).toBe(true);

@@ -378,13 +378,23 @@
 /*
  * Printing the CV. The CV page puts a plain copy of the CV in .cv-print (outside the app).
  * On paper we hide the app and show only that copy. No server and no third-party service is involved.
+ * The phone's own print window offers "Save as PDF", so there is no PDF made on a server.
  */
 .cv-print {
   display: none;
 }
+@page {
+  size: A4;
+  margin: 14mm;
+}
 @media print {
   #root {
     display: none !important;
+  }
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
   }
   .cv-print {
     display: block !important;
@@ -392,6 +402,23 @@
     background: #fff;
     font-size: 12pt;
     padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cv-print .cv-paper {
+    /* The sizes on the screen are for a phone. On A4 the same CV is a little bigger, like a normal 11pt CV. */
+    zoom: 1.2;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    max-width: none !important;
+  }
+  /* A job or a course is never cut in two by a page break, and a heading never stays alone at the bottom of a page. */
+  .cv-print .cv-item {
+    break-inside: avoid;
+  }
+  .cv-print h2 {
+    break-after: avoid;
   }
   body {
     background: #fff !important;

@@ -121,7 +121,8 @@ describe('Community screen', () => {
   it('has the "Find people" search button on the Friends side only', async () => {
     const user = userEvent.setup();
     await open();
-    expect(screen.getByRole('link', { name: 'Find people' })).toHaveAttribute('href', '/search');
+    // It opens the new search with the People tab chosen.
+    expect(screen.getByRole('link', { name: 'Find people' })).toHaveAttribute('href', '/search?tab=people');
     await user.click(screen.getByRole('button', { name: 'Groups' }));
     expect(screen.queryByRole('link', { name: 'Find people' })).not.toBeInTheDocument();
   });

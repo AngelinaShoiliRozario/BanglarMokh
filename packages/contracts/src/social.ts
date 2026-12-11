@@ -166,6 +166,7 @@ export const notificationTypeSchema = z.enum([
   'friend_accepted',
   'answer',
   'reply',
+  'mention',
   'solution',
   'group_added',
   'story_link',
@@ -178,6 +179,11 @@ export const notificationTypeSchema = z.enum([
   'job_answer',
   'service_booking',
   'booking_update',
+  // Papers, checks and references (Phases 6 and 7)
+  'document_request',
+  'check_result',
+  'permit_ending',
+  'reference_answer',
 ]);
 export const notificationSchema = z.object({
   id: idSchema,
@@ -197,6 +203,10 @@ export const notificationSchema = z.object({
     status: z.string().optional(),
     /** 1 when a "reply" is an answer to a comment of yours (not a new comment on your post). */
     toComment: z.number().int().optional(),
+    /** What was checked: "id", "work_ready", or the kind of a company check. Always one of our fixed words, never typed text. */
+    kind: z.string().optional(),
+    /** The name of a person who is not a user of the app, such as someone who answered a reference request. */
+    name: z.string().optional(),
   }),
   read: z.boolean(),
   createdAt: isoDateSchema,
@@ -205,7 +215,7 @@ export type Notification = z.infer<typeof notificationSchema>;
 
 /* ---------- reports ---------- */
 
-export const reportTargetSchema = z.enum(['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service']);
+export const reportTargetSchema = z.enum(['post', 'reply', 'user', 'story', 'message', 'chat', 'job', 'service', 'tag', 'company']);
 export const createReportBodySchema = z.object({
   targetType: reportTargetSchema,
   targetId: idSchema,
@@ -224,5 +234,7 @@ export const uploadResultSchema = z.object({
   bytes: z.number().int(),
   width: z.number().int().nullable(),
   height: z.number().int().nullable(),
+  /** Whole seconds, measured by the server. Only for videos. */
+  durationSec: z.number().int().nullable().optional(),
 });
 export type UploadResult = z.infer<typeof uploadResultSchema>;

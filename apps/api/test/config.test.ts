@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { ConsoleSms } from '../src/providers/sms.js';
 
-const prod = { NODE_ENV: 'production', APP_SECRET: 'a-long-random-secret-with-more-than-32-characters', CORS_ORIGINS: 'https://app.example.com' };
+const twilio = {
+  SMS_PROVIDER: 'twilio',
+  TWILIO_ACCOUNT_SID: `AC${'a1'.repeat(16)}`,
+  TWILIO_AUTH_TOKEN: 'secret-token-0123456789abcdef',
+  TWILIO_FROM: '+351912345678',
+};
+const prod = { NODE_ENV: 'production', APP_SECRET: 'a-long-random-secret-with-more-than-32-characters', CORS_ORIGINS: 'https://app.example.com', ...twilio };
 
 describe('production safety checks', () => {
   it('starts with good settings', () => {
@@ -83,5 +89,37 @@ describe('login codes in logs', () => {
     expect(lines[0]).toContain('123456');
     expect(lines[1]).not.toContain('654321');
     for (const l of lines) expect(l).not.toContain('912345678');
+  });
+});
+
+describe('SMS settings', () => {
+  it('production refuses the console SMS, because it sends nothing and nobody could log in', () => {
+    expect(() => loadConfig({ ...prod, SMS_PROVIDER: 'console' })).toThrow(/SMS_PROVIDER=console/);
+    expect(() => loadConfig({ ...prod, SMS_PROVIDER: undefined })).toThrow(/SMS_PROVIDER=console/); // console is the default
+    expect(() => loadConfig({ NODE_ENV: 'development' })).not.toThrow(); // a computer at home still uses it
+  });
+
+  it('twilio needs real-looking settings, and a bad one stops the server with a clear message', () => {
+    const c = loadConfig(prod);
+    expect(c.smsProvider).toBe('twilio');
+    expect(c.twilio).toEqual({ accountSid: twilio.TWILIO_ACCOUNT_SID, authToken: twilio.TWILIO_AUTH_TOKEN, from: '+351912345678' });
+    expect(() => loadConfig({ ...prod, TWILIO_ACCOUNT_SID: undefined })).toThrow(/TWILIO_ACCOUNT_SID/);
+    expect(() => loadConfig({ ...prod, TWILIO_ACCOUNT_SID: 'not-a-sid' })).toThrow(/TWILIO_ACCOUNT_SID/);
+    expect(() => loadConfig({ ...prod, TWILIO_AUTH_TOKEN: 'short' })).toThrow(/TWILIO_AUTH_TOKEN/);
+    expect(() => loadConfig({ ...prod, TWILIO_FROM: undefined })).toThrow(/TWILIO_FROM/);
+    expect(() => loadConfig({ ...prod, TWILIO_FROM: '0912345678' })).toThrow(/TWILIO_FROM/);
+    expect(() => loadConfig({ ...prod, TWILIO_FROM: 'ab' })).toThrow(/TWILIO_FROM/);
+    expect(() => loadConfig({ ...prod, TWILIO_FROM: '12345' })).toThrow(/TWILIO_FROM/); // digits only is not a sender name
+    expect(loadConfig({ ...prod, TWILIO_FROM: 'BanglarMokh' }).twilio?.from).toBe('BanglarMokh'); // a sender name
+    const service = `MG${'b2'.repeat(16)}`;
+    expect(loadConfig({ ...prod, TWILIO_FROM: undefined, TWILIO_MESSAGING_SERVICE_SID: service }).twilio?.messagingServiceSid).toBe(service);
+    expect(() => loadConfig({ ...prod, TWILIO_FROM: undefined, TWILIO_MESSAGING_SERVICE_SID: 'nope' })).toThrow(/MESSAGING_SERVICE/);
+  });
+
+  it('has a daily limit of login codes for the whole app', () => {
+    expect(loadConfig(prod).smsDailyLimit).toBe(500);
+    expect(loadConfig({ ...prod, SMS_DAILY_LIMIT: '50' }).smsDailyLimit).toBe(50);
+    expect(() => loadConfig({ ...prod, SMS_DAILY_LIMIT: '0' })).toThrow(/SMS_DAILY_LIMIT/);
+    expect(() => loadConfig({ ...prod, SMS_DAILY_LIMIT: 'many' })).toThrow(/SMS_DAILY_LIMIT/);
   });
 });

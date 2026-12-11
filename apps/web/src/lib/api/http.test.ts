@@ -155,3 +155,141 @@ describe('http client', () => {
     });
   });
 });
+
+describe('uploads with progress (XMLHttpRequest)', () => {
+  /** A stand-in for the browser's XMLHttpRequest that lets the test decide what the server answers. */
+  class FakeXhr {
+    static last: FakeXhr | null = null;
+    static answer: { status: number; text: string; type?: string } | 'network' | 'timeout' = { status: 201, text: '{"url":"/uploads/a.webp"}' };
+    headers: Record<string, string> = {};
+    method = '';
+    url = '';
+    timeout = 0;
+    status = 0;
+    responseText = '';
+    body: unknown = null;
+    aborted = false;
+    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    ontimeout: (() => void) | null = null;
+    onabort: (() => void) | null = null;
+    constructor() {
+      FakeXhr.last = this;
+    }
+    open(method: string, url: string) {
+      this.method = method;
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value;
+    }
+    getResponseHeader() {
+      return FakeXhr.answer !== 'network' && FakeXhr.answer !== 'timeout' ? (FakeXhr.answer.type ?? 'application/json') : null;
+    }
+    abort() {
+      this.aborted = true;
+      queueMicrotask(() => this.onabort?.());
+    }
+    send(body: unknown) {
+      this.body = body;
+      queueMicrotask(() => {
+        if (this.aborted) return; // a cancelled request never completes, like in a real browser
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 });
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 100, total: 100 });
+        const a = FakeXhr.answer;
+        if (a === 'network') return this.onerror?.();
+        if (a === 'timeout') return this.ontimeout?.();
+        this.status = a.status;
+        this.responseText = a.text;
+        this.onload?.();
+      });
+    }
+  }
+  const fetchMock = vi.fn();
+  const form = () => {
+    const f = new FormData();
+    f.append('file', new Blob(['x']), 'a.jpg');
+    return f;
+  };
+
+  beforeEach(() => {
+    FakeXhr.last = null;
+    FakeXhr.answer = { status: 201, text: '{"url":"/uploads/a.webp"}' };
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('XMLHttpRequest', FakeXhr);
+    tokens.set('old-token');
+    tokens.onSessionLost(null);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    tokens.set(null);
+    tokens.onSessionLost(null);
+  });
+
+  it('reports how much has gone, sends the token, and returns the answer', async () => {
+    const seen: number[] = [];
+    const result = await http.upload<{ url: string }>('/uploads', form(), { query: { kind: 'image' }, onUploadProgress: (f) => seen.push(f), timeoutMs: 90_000 });
+    expect(result).toEqual({ url: '/uploads/a.webp' });
+    expect(seen).toEqual([0.5, 1]);
+    expect(FakeXhr.last?.method).toBe('POST');
+    expect(FakeXhr.last?.url).toBe('/v1/uploads?kind=image');
+    expect(FakeXhr.last?.headers.Authorization).toBe('Bearer old-token');
+    expect(FakeXhr.last?.timeout).toBe(90_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('without a progress function the normal fetch is used', async () => {
+    fetchMock.mockImplementation(async () => json(201, { url: '/uploads/b.webp' }));
+    await http.upload('/uploads', form(), { query: { kind: 'image' } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(FakeXhr.last).toBeNull();
+  });
+
+  it('turns a refusal into an ApiError with its code and details (so the screen can wait when the server says "too many")', async () => {
+    FakeXhr.answer = { status: 429, text: JSON.stringify({ error: { code: 'rate_limited', message: 'Slow down', details: { retryAfterSec: 20 } } }) };
+    const error = await http.upload('/uploads', form(), { onUploadProgress: () => {} }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 429, code: 'rate_limited', details: { retryAfterSec: 20 } });
+  });
+
+  it('a network failure or a time-out is "network"', async () => {
+    FakeXhr.answer = 'network';
+    await expect(http.upload('/uploads', form(), { onUploadProgress: () => {} })).rejects.toMatchObject({ status: 0, code: 'network' });
+    FakeXhr.answer = 'timeout';
+    await expect(http.upload('/uploads', form(), { onUploadProgress: () => {} })).rejects.toMatchObject({ status: 0, code: 'network' });
+  });
+
+  it('cancelling stops the request and throws an AbortError, not a network error', async () => {
+    const controller = new AbortController();
+    const pending = http.upload('/uploads', form(), { onUploadProgress: () => {}, signal: controller.signal });
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(FakeXhr.last?.aborted).toBe(true);
+    // Already cancelled before it starts: nothing is sent at all.
+    FakeXhr.last = null;
+    await expect(http.upload('/uploads', form(), { onUploadProgress: () => {}, signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(FakeXhr.last).toBeNull();
+  });
+
+  it('renews the login once on 401 and sends the file again with the new token', async () => {
+    let calls = 0;
+    FakeXhr.answer = { status: 401, text: JSON.stringify(errorBody('unauthorized')) };
+    const original = FakeXhr.prototype.send;
+    FakeXhr.prototype.send = function (this: FakeXhr, body: unknown) {
+      calls += 1;
+      if (calls === 2) FakeXhr.answer = { status: 201, text: '{"url":"/uploads/c.webp"}' };
+      return original.call(this, body);
+    };
+    fetchMock.mockImplementation(async (url: unknown) => (isRefresh(url) ? json(200, { accessToken: 'new-token' }) : json(500)));
+    try {
+      const result = await http.upload<{ url: string }>('/uploads', form(), { onUploadProgress: () => {} });
+      expect(result.url).toBe('/uploads/c.webp');
+      expect(calls).toBe(2);
+      expect(FakeXhr.last?.headers.Authorization).toBe('Bearer new-token');
+    } finally {
+      FakeXhr.prototype.send = original;
+    }
+  });
+});

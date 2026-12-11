@@ -26,6 +26,57 @@ interface Person {
   call?: Call;
 }
 
+/**
+ * The work card of some demo people (trade, skills, languages, jobs and training). Shafiq opens his card to everybody and is open
+ * to work, so a stranger can see one; the others keep it for friends (the default), so the privacy rule can be seen too.
+ */
+const WORK: Record<
+  string,
+  {
+    trade: string;
+    skills: string[];
+    languages: Array<{ name: string; level: string }>;
+    visibility?: 'everyone';
+    openToWork?: { on: boolean; from: string | null; audience: 'everyone' | 'employers' | 'nobody' };
+    jobs: Array<{ title: string; employer: string; city: string; startMonth: string; endMonth: string | null }>;
+    training: Array<{ kind: 'training' | 'licence'; title: string; issuer?: string; year?: number | null; validUntil?: string | null }>;
+  }
+> = {
+  rafi: {
+    trade: 'Community helper',
+    skills: ['Translation', 'Paperwork help', 'Driving'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'Portuguese', level: 'b1' }, { name: 'English', level: 'b2' }],
+    jobs: [{ title: 'Warehouse assistant', employer: 'Logistica Sul', city: 'Lisbon', startMonth: '2024-03', endMonth: null }],
+    training: [{ kind: 'licence', title: 'Driving licence B', validUntil: '2031-05-01' }],
+  },
+  tanvir: {
+    trade: 'Kitchen helper',
+    skills: ['Cooking', 'Cleaning', 'Food safety'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'Portuguese', level: 'a2' }],
+    jobs: [{ title: 'Kitchen helper', employer: 'Cantina Alfama', city: 'Lisbon', startMonth: '2023-09', endMonth: null }],
+    training: [{ kind: 'training', title: 'HACCP food safety', issuer: 'ACT Lisboa', year: 2025 }],
+  },
+  shafiq: {
+    trade: 'Farm worker',
+    skills: ['Fruit picking', 'Tractor driving', 'Irrigation'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'Portuguese', level: 'a1' }],
+    visibility: 'everyone',
+    openToWork: { on: true, from: '2027-01-10', audience: 'everyone' },
+    jobs: [
+      { title: 'Farm worker', employer: 'Herdade do Sol', city: 'Odemira', startMonth: '2023-04', endMonth: '2026-11' },
+      { title: 'Fruit picker', employer: 'Quinta Verde', city: 'Alentejo', startMonth: '2022-06', endMonth: '2023-03' },
+    ],
+    training: [{ kind: 'training', title: 'Safe use of pesticides', issuer: 'DGAV', year: 2024 }],
+  },
+  sumaiya: {
+    trade: 'Bangla teacher',
+    skills: ['Teaching children', 'Reading and writing'],
+    languages: [{ name: 'Bangla', level: 'native' }, { name: 'English', level: 'c1' }, { name: 'Portuguese', level: 'b1' }],
+    jobs: [],
+    training: [],
+  },
+};
+
 const PEOPLE: Person[] = [
   { key: 'rafi', name: 'Rafi Ahmed', nameBn: 'রাফি আহমেদ', city: 'Lisbon', district: 'Sylhet', country: 'PT', number: '912000001', bio: 'From Sylhet. I live in Lisbon and like to help new arrivals.', speaks: 'Bangla, Portuguese, English' },
   { key: 'tanvir', name: 'Tanvir Hasan', city: 'Lisbon', district: 'Dhaka', country: 'PT', number: '912000002', bio: 'Kitchen worker. Happy to share tips about work rights.' },
@@ -89,7 +140,21 @@ async function main(): Promise<void> {
     p.id = data.user.id;
     p.token = data.accessToken;
     p.call = caller(data.accessToken);
-    if (data.isNewUser) await p.call('PATCH', '/v1/me', { name: p.name, nameBn: p.nameBn, city: p.city, district: p.district, bio: p.bio, speaks: p.speaks });
+    if (data.isNewUser) {
+      await p.call('PATCH', '/v1/me', { name: p.name, nameBn: p.nameBn, city: p.city, district: p.district, bio: p.bio, speaks: p.speaks });
+      const w = WORK[p.key];
+      if (w) {
+        await p.call('PATCH', '/v1/me', {
+          trade: w.trade,
+          skills: w.skills,
+          languages: w.languages,
+          ...(w.visibility ? { workVisibility: w.visibility } : {}),
+          ...(w.openToWork ? { openToWork: w.openToWork } : {}),
+        });
+        for (const job of w.jobs) await p.call('POST', '/v1/me/work-history', job);
+        for (const item of w.training) await p.call('POST', '/v1/me/trainings', item);
+      }
+    }
   }
   for (const p of PEOPLE) await signIn(p);
   const P = Object.fromEntries(PEOPLE.map((p) => [p.key, p])) as Record<string, Required<Person>>;
@@ -114,20 +179,24 @@ async function main(): Promise<void> {
     }
 
     // Posts
-    const q1 = await P.rafi!.call('POST', '/v1/posts', { kind: 'help', topic: 'papers', audience: 'public', text: 'How do I renew my residence card? My appointment is next month and I am not sure which papers to bring.' });
+    const q1 = await P.rafi!.call('POST', '/v1/posts', { kind: 'help', tags: ['aima', 'papers'], audience: 'public', text: 'How do I renew my residence card? My appointment is next month and I am not sure which papers to bring.' });
     const a1 = await P.tanvir!.call('POST', `/v1/posts/${q1.id}/replies`, { text: 'Bring your passport, the old card, proof of address and your NISS statement. Arrive 20 minutes early.' });
     await P.farhana!.call('POST', `/v1/posts/${q1.id}/replies`, { text: 'Also print the booking confirmation. Phones sometimes do not work at the door.' });
     await P.jannat!.call('POST', `/v1/replies/${a1.id}/helpful`);
     await P.farhana!.call('POST', `/v1/replies/${a1.id}/helpful`);
     await P.rafi!.call('POST', `/v1/posts/${q1.id}/solution`, { replyId: a1.id });
 
-    const q2 = await P.farhana!.call('POST', '/v1/posts', { kind: 'help', topic: 'health', audience: 'public', text: 'Where can I register for a family doctor (médico de família) in Lisbon?' });
+    const q2 = await P.farhana!.call('POST', '/v1/posts', { kind: 'help', tags: ['health', 'saúde'], audience: 'public', text: 'Where can I register for a family doctor (médico de família) in Lisbon?' });
     await P.tanvir!.call('POST', `/v1/posts/${q2.id}/replies`, { text: 'Go to your local health centre (centro de saúde) with your passport and residence card.' });
-    await P.nusrat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', topic: 'housing', text: 'A room is free near Martim Moniz from next month. Message me if you are interested. Please never pay a deposit before you see the room.' });
-    await P.jannat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'Bangla book fair in Lisbon this Saturday. Families welcome!' });
+    await P.nusrat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', tags: ['housing', 'ঘর'], text: 'A room is free near Martim Moniz from next month. Message me if you are interested. Please never pay a deposit before you see the room. #room' });
+    await P.jannat!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', tags: ['community'], text: 'Bangla book fair in Lisbon this Saturday. Families welcome! #bookfair' });
     await P.imran!.call('POST', '/v1/posts', { kind: 'post', audience: 'friends', text: 'Anyone want to share a ride to Faro on Sunday?' });
     await P.sumaiya!.call('POST', '/v1/posts', { kind: 'post', audience: 'group', groupId: gid('portuguese'), text: 'Free Portuguese class on Wednesday evenings. Bring a notebook.' });
-    await P.rafi!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', topic: 'language', text: 'Tip: the phrase "Pode repetir, por favor?" works every time. It means "Can you repeat that, please?"' });
+    await P.rafi!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', tags: ['language', 'portuguese'], text: 'Tip: the phrase "Pode repetir, por favor?" works every time. It means "Can you repeat that, please?"' });
+    // A few more tags used by different people, so "Trending" has something to show.
+    await P.shafiq!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'Looking for seasonal work in the Alentejo. Does any farm need help for the harvest? #job #alentejo' });
+    await P.imran!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'Our hotel in the Algarve needs a cleaner from next month. Message me. #job' });
+    await P.tanvir!.call('POST', '/v1/posts', { kind: 'post', audience: 'public', text: 'You can book the AIMA appointment online. Check the official site only. #aima #papers' });
 
     // Stories
     await P.tanvir!.call('POST', '/v1/stories', { bgColor: 'green', caption: 'Eid dinner with friends', audience: 'friends' });
@@ -219,15 +288,15 @@ async function seedPictures(app: App, P: Seeded): Promise<void> {
   // 1 picture
   const sunset = await publish(P.rafi!, 'Sunset by the river after work. Lisbon never gets old.', [wide('sunset')]);
   // 2 pictures (wide: stacked), about a room for rent
-  await publish(P.nusrat!, 'The room near Martim Moniz: living room and window. Message me if you want to visit. Please never pay a deposit before you see the room.', [wide('room'), wide('rooftops')], { topic: 'housing' });
+  await publish(P.nusrat!, 'The room near Martim Moniz: living room and window. Message me if you want to visit. Please never pay a deposit before you see the room.', [wide('room'), wide('rooftops')], { tags: ['housing'] });
   // 3 pictures (first one wide)
-  const fair = await publish(P.jannat!, 'Bangla book fair this Saturday! Families welcome. Here is a look at the stalls.', [wide('books'), square('bunting'), tall('shapla')]);
+  const fair = await publish(P.jannat!, 'Bangla book fair this Saturday! Families welcome. Here is a look at the stalls. #bookfair', [wide('books'), square('bunting'), tall('shapla')], { tags: ['community'] });
   // 4 pictures
-  const dinner = await publish(P.tanvir!, 'Eid dinner with friends. Thank you everyone who came!', [square('dinner'), square('dinner'), square('azulejo'), square('shapla')]);
+  const dinner = await publish(P.tanvir!, 'Eid dinner with friends. Thank you everyone who came!', [square('dinner'), square('dinner'), square('azulejo'), square('shapla')], { tags: ['community'] });
   // 5 pictures
   await publish(P.imran!, 'Weekend in the Algarve with the hotel team.', [wide('coast'), wide('hills'), square('sunset'), square('rooftops'), wide('coast')]);
   // 8 pictures (the grid shows 5 and "+3")
-  await publish(P.farhana!, 'Getting ready for the 16 December programme. Flags, posters and a lot of tea.', [
+  await publish(P.farhana!, 'Getting ready for the 16 December programme. Flags, posters and a lot of tea. #community', [
     wide('bunting'), square('bunting'), tall('shapla'), wide('dinner'), square('books'), wide('classroom'), square('azulejo'), tall('bunting'),
   ]);
   // 3 pictures, first one tall (big picture on the left)

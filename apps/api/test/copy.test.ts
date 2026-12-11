@@ -59,9 +59,9 @@ describe('sqlite -> postgres copy (runs only with TEST_DATABASE_URL=postgres://.
       const now = '2026-12-01T10:00:00.000Z';
       const ids = { u1: '01a23052-0000-7000-8000-000000000001', u2: '01a23052-0000-7000-8000-000000000002', p1: '01a23052-0000-7000-8000-0000000000a1' };
       for (const [id, name] of [[ids.u1, 'Rafi Ahmed'], [ids.u2, 'Tanvir Hasan']] as const) {
-        await sqlite.kysely.insertInto('users').values({ id, phoneHash: `hash-${id}`, phoneCountry: 'PT', name, nameLower: name.toLowerCase(), nameBn: 'রাফি আহমেদ', bio: "It's \"quoted\"", city: 'lisbon', district: null, area: null, speaks: null, avatarUrl: null, coverUrl: null, uiLang: 'bn', helpedCount: 3, status: 'active', lastSeenAt: null, createdAt: now, updatedAt: now, deletedAt: null }).execute();
+        await sqlite.kysely.insertInto('users').values({ id, phoneHash: `hash-${id}`, phoneCountry: 'PT', name, nameLower: name.toLowerCase(), nameBn: 'রাফি আহমেদ', bio: "It's \"quoted\"", city: 'lisbon', district: null, area: null, speaks: null, avatarUrl: null, coverUrl: null, uiLang: 'bn', mentionAlerts: 'everyone', trade: 'Cook', skills: '["Cooking"]', languages: '[]', openToWork: 0, openFrom: null, openAudience: 'employers', workVisibility: 'friends', helpedCount: 3, status: 'active', lastSeenAt: null, createdAt: now, updatedAt: now, deletedAt: null }).execute();
       }
-      await sqlite.kysely.insertInto('posts').values({ id: ids.p1, authorId: ids.u1, kind: 'post', text: 'Salam from Lisbon', topic: null, audience: 'public', groupId: null, city: 'lisbon', likeCount: 2, replyCount: 0, shareCount: 0, viewCount: 9, solvedReplyId: null, solvedAt: null, status: 'visible', createdAt: now, updatedAt: now, deletedAt: null }).execute();
+      await sqlite.kysely.insertInto('posts').values({ id: ids.p1, authorId: ids.u1, kind: 'post', text: 'Salam from Lisbon', topic: null, searchText: 'salam from lisbon', audience: 'public', groupId: null, city: 'lisbon', likeCount: 2, replyCount: 0, shareCount: 0, viewCount: 9, solvedReplyId: null, solvedAt: null, status: 'visible', createdAt: now, updatedAt: now, deletedAt: null }).execute();
       await sqlite.close();
     });
 
@@ -87,7 +87,7 @@ describe('sqlite -> postgres copy (runs only with TEST_DATABASE_URL=postgres://.
       const pgDb = connect(target);
       try {
         const user = await pgDb.kysely.selectFrom('users').selectAll().where('id', '=', '01a23052-0000-7000-8000-000000000001').executeTakeFirstOrThrow();
-        expect(user).toMatchObject({ name: 'Rafi Ahmed', nameBn: 'রাফি আহমেদ', bio: "It's \"quoted\"", uiLang: 'bn', helpedCount: 3, createdAt: '2026-12-01T10:00:00.000Z' });
+        expect(user).toMatchObject({ name: 'Rafi Ahmed', nameBn: 'রাফি আহমেদ', bio: "It's \"quoted\"", uiLang: 'bn', mentionAlerts: 'everyone', helpedCount: 3, createdAt: '2026-12-01T10:00:00.000Z' });
         const post = await pgDb.kysely.selectFrom('posts').selectAll().executeTakeFirstOrThrow();
         expect(post).toMatchObject({ text: 'Salam from Lisbon', likeCount: 2, viewCount: 9, authorId: user.id });
       } finally {

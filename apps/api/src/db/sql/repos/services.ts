@@ -1,5 +1,5 @@
-import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
-import { likeSafe } from '../../../lib/text.js';
+import { sql, type Insertable, type Kysely, type RawBuilder, type Selectable } from 'kysely';
+import { lowerContains } from '../like.js';
 import type { BookingsTable, DB, ServicesTable } from '../schema.js';
 
 /** A service with its owner and the numbers that come from finished bookings. */
@@ -31,6 +31,31 @@ const notBlocked = (viewerId: string) =>
     WHERE (b.blocker_id = ${viewerId} AND b.blocked_id = s.owner_id)
        OR (b.blocker_id = s.owner_id AND b.blocked_id = ${viewerId})
   )`;
+
+/** The filters of the Services list and of the Services search. */
+export interface ServiceFilter {
+  category?: string;
+  /** The city of the person who offers the service. */
+  city?: string;
+  /** Lower-case words. Each word must be found in the title, the name of the provider or the area. */
+  words?: string[];
+}
+
+/**
+ * The ONE rule of "which services may this person see in a list", plus the filters. The list and the count both use it.
+ * `mine` = everything I offer (also the paused ones). Otherwise: active services of active people, and nobody blocked the other.
+ */
+function serviceConditions(viewerId: string, f: ServiceFilter & { mine?: boolean }): Array<RawBuilder<boolean>> {
+  const parts: Array<RawBuilder<boolean>> = f.mine
+    ? [sql<boolean>`s.owner_id = ${viewerId}`, sql<boolean>`s.status IN ('active', 'paused')`]
+    : [sql<boolean>`s.status = 'active'`, sql<boolean>`u.status = 'active'`, notBlocked(viewerId)];
+  if (f.category) parts.push(sql<boolean>`s.category = ${f.category}`);
+  if (f.city) parts.push(sql<boolean>`u.city = ${f.city}`);
+  for (const w of f.words ?? []) {
+    parts.push(sql<boolean>`(${lowerContains('s.title', w)} OR ${lowerContains('u.name', w)} OR ${lowerContains('s.area', w)})`);
+  }
+  return parts;
+}
 
 export function createServicesRepo(db: Kysely<DB>) {
   const base = () =>
@@ -73,23 +98,23 @@ export function createServicesRepo(db: Kysely<DB>) {
 
     byId: (id: string): Promise<ServiceRow | undefined> => base().where('s.id', '=', id).executeTakeFirst(),
 
-    /** The public list, or `mine` = everything I offer (also paused). */
-    async list(viewerId: string, o: { cursor?: string; limit: number; category?: string; q?: string; mine?: boolean }): Promise<ServiceRow[]> {
+    /** The public list, or `mine` = everything I offer (also paused). One more than `limit` comes back. */
+    async list(viewerId: string, o: ServiceFilter & { cursor?: string; limit: number; mine?: boolean }): Promise<ServiceRow[]> {
       let q = base();
-      if (o.mine) {
-        q = q.where('s.ownerId', '=', viewerId).where('s.status', 'in', ['active', 'paused']);
-      } else {
-        q = q.where('s.status', '=', 'active').where('u.status', '=', 'active').where(notBlocked(viewerId));
-      }
+      for (const part of serviceConditions(viewerId, o)) q = q.where(part);
       if (o.cursor) q = q.where('s.id', '<', o.cursor);
-      if (o.category) q = q.where('s.category', '=', o.category);
-      if (o.q) {
-        const needle = likeSafe(o.q.toLowerCase());
-        if (needle === '') return []; // only "%" or "_" was typed: nothing can match, and it must not match everything
-        const like = `%${needle}%`;
-        q = q.where(sql<boolean>`(lower(s.title) LIKE ${like} OR lower(u.name) LIKE ${like})`);
-      }
       return q.orderBy('s.id', 'desc').limit(o.limit + 1).execute();
+    },
+
+    /** How many services match, counted up to `cap`. */
+    async count(viewerId: string, f: ServiceFilter, cap: number): Promise<number> {
+      let inner = db.selectFrom('services as s').innerJoin('users as u', 'u.id', 's.ownerId').select(sql<number>`1`.as('one'));
+      for (const part of serviceConditions(viewerId, f)) inner = inner.where(part);
+      const row = await db
+        .selectFrom(inner.limit(cap).as('matches'))
+        .select((eb) => eb.fn.countAll().as('n'))
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
     },
 
     async update(id: string, patch: Partial<Pick<ServicesTable, 'title' | 'category' | 'rate' | 'area' | 'bio' | 'status'>>, now: string): Promise<void> {

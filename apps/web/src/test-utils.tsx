@@ -19,6 +19,11 @@ export const ME: Me = {
   area: null,
   speaks: null,
   coverUrl: null,
+  trade: null,
+  skills: [],
+  languages: [],
+  openToWork: { on: false, from: null, audience: 'employers' },
+  trust: [{ level: 'phone', at: '2026-01-01T00:00:00.000Z' }],
   friendCount: 3,
   groupCount: 1,
   helpedCount: 0,
@@ -27,7 +32,9 @@ export const ME: Me = {
   requestId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   uiLang: 'en',
+  mentionAlerts: 'everyone',
   onboarded: true,
+  workVisibility: 'friends',
 };
 
 /** Another person (a friend by default). */
@@ -43,6 +50,11 @@ export function profile(over: Partial<UserProfile> = {}): UserProfile {
     area: null,
     speaks: null,
     coverUrl: null,
+    trade: null,
+    skills: [],
+    languages: [],
+    openToWork: null,
+    trust: [{ level: 'phone', at: '2026-01-01T00:00:00.000Z' }],
     friendCount: 5,
     groupCount: 2,
     helpedCount: 1,

@@ -7,7 +7,7 @@ import { PRICE } from '@/lib/marketplace';
 export type PayItem = keyof typeof PRICE;
 
 interface PaymentSheetProps {
-  /** What the person tapped: the verified badge, the profile boost or the job boost. Null keeps the sheet closed. */
+  /** What the person tapped: the job boost. Null keeps the sheet closed. */
   item: PayItem | null;
   onClose: () => void;
 }
@@ -16,7 +16,7 @@ interface PaymentSheetProps {
  * The pay pop-up of the design, but switched off. Payments are not built yet, so:
  *  - the Pay button cannot be pressed,
  *  - there is no card, MB WAY or Multibanco box, so nobody can type a payment detail here,
- *  - nothing here can ever give a badge, a boost or a "verified" mark (only staff can verify a company).
+ *  - nothing here can ever give a badge or a "verified" mark: trust is never for sale (only checks by staff can give a tick).
  * When payments are built, they must run on the payment partner's own page. This sheet must never take card numbers.
  */
 export function PaymentSheet({ item, onClose }: PaymentSheetProps) {

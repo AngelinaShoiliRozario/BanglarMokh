@@ -14,8 +14,8 @@ import { useSession } from '@/lib/session';
 import { GroupsStrip } from './GroupsStrip';
 
 /**
- * The Home feed is one plain list, with no filter. Looking for one topic (papers, a room, videos) is what Search is for.
- * The server still understands the `topic` and `media` options, so Search can use them later.
+ * The Home feed is one plain list, with no filter. Looking for one topic (papers, a room, videos) is what Search is for:
+ * it finds posts by words and by tag (#room), and can filter by kind of post, city and date.
  */
 const EVERYTHING: FeedKey = {};
 
@@ -60,11 +60,11 @@ export function Feed() {
               <Fa name="image" strokeWidth={2.2} className="flex-none text-2xl text-ptGreen-600" />
               <span className="min-w-0 text-balance break-words">{t('feed.photoVideo')}</span>
             </Link>
-            <Link to={paths.newPost({ kind: 'help', topic: 'papers' })} className={ACTION}>
+            <Link to={paths.newPost({ kind: 'help', tag: 'nif' })} className={ACTION}>
               <Fa name="circle-question" strokeWidth={2.2} className="flex-none text-2xl text-tone-4-fg" />
               <span className="min-w-0 text-balance break-words">{t('feed.askHelp')}</span>
             </Link>
-            <Link to={paths.newPost({ topic: 'housing' })} className={ACTION}>
+            <Link to={paths.newPost({ tag: 'room' })} className={ACTION}>
               <Fa name="house" strokeWidth={2.2} className="flex-none text-2xl text-tone-0-fg" />
               <span className="min-w-0 text-balance break-words">{t('feed.roomShare')}</span>
             </Link>

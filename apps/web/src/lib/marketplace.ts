@@ -21,7 +21,7 @@ export const SERVICE_ICON: Record<ServiceCategory, SolidIcon> = {
  * The prices shown on the "coming soon" payment sheet. They are only a preview of the design.
  * Nothing is charged anywhere in the app (see PaymentSheet), so changing them here changes no money.
  */
-export const PRICE = { verify: '€4.99', pro: '€9.99', boost: '€14.99' } as const;
+export const PRICE = { boost: '€14.99' } as const;
 
 const DAY_MS = 86_400_000;
 
@@ -65,7 +65,10 @@ export function parsePerks(text: string): string[] {
  * The headings are always Portuguese, like the CV page (an employer in Portugal reads it).
  */
 export function cvMessageText(cv: { fullName: string; phone: string; legalStatus: string; city: string; skills: string }): string {
-  const lines = ['📄 Currículo Vitae', cv.fullName.trim(), `Contacto: ${cv.phone.trim()}`, `Cidade: ${cv.city.trim()}`];
+  const lines = ['📄 Currículo Vitae', cv.fullName.trim()];
+  // A CV made from the profile has no phone number: the employer answers in the chat, so no empty "Contacto:" line is sent.
+  if (cv.phone.trim()) lines.push(`Contacto: ${cv.phone.trim()}`);
+  lines.push(`Cidade: ${cv.city.trim()}`);
   if (cv.legalStatus.trim()) lines.push(`Situação legal: ${cv.legalStatus.trim()}`);
   lines.push(`Competências: ${cv.skills.trim()}`);
   return lines.join('\n');

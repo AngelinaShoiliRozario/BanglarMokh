@@ -52,7 +52,7 @@ export function CvChip({ chatId, name }: { chatId: string; name: string }) {
           {t('chats.market.cvChip')}
         </button>
       ) : (
-        <Link to={paths.cv} className={chip}>
+        <Link to={paths.editProfile} className={chip}>
           <span aria-hidden="true">📄 </span>
           {t('chats.market.cvBuild')}
         </Link>
@@ -62,7 +62,7 @@ export function CvChip({ chatId, name }: { chatId: string; name: string }) {
         open={ask && saved !== null}
         onClose={() => setAsk(false)}
         title={t('chats.market.cvTitle')}
-        body={t('chats.market.cvBody', { name })}
+        body={t(saved?.phone ? 'chats.market.cvBody' : 'chats.market.cvBodyProfile', { name })}
         confirm={t('chats.market.cvSend')}
         busy={send.isPending}
         onConfirm={() => {

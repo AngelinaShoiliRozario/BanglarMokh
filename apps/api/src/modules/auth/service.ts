@@ -5,6 +5,7 @@ import { hmacHex, randomOtp, randomToken, safeEqualHex, sha256Hex } from '../../
 import { newId } from '../../lib/ids.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { addSeconds, nowIso, secondsBetween } from '../../lib/time.js';
+import { SmsError } from '../../providers/sms.js';
 import { signAccessToken } from '../../plugins/auth.js';
 import type { Deps } from '../../types.js';
 
@@ -14,7 +15,14 @@ const MAX_CODES_PER_HOUR = 5;
 const MAX_TRIES_PER_CODE = 5;
 const REFRESH_GRACE_SEC = 10; // two browser tabs may refresh at the same moment
 
-export function createAuthService(deps: Deps) {
+/** The two lines of the log we use. Fastify's logger fits; the default writes nothing. */
+export interface AuthLog {
+  warn: (obj: object, msg: string) => void;
+  error: (obj: object, msg: string) => void;
+}
+const quiet: AuthLog = { warn: () => undefined, error: () => undefined };
+
+export function createAuthService(deps: Deps, log: AuthLog = quiet) {
   const { db, config, sms } = deps;
 
   /** We never store the phone number. We store an HMAC of it: enough to recognise the person, useless to a thief. */
@@ -37,6 +45,13 @@ export function createAuthService(deps: Deps) {
       throw tooMany('Too many codes were sent to this number. Try again in an hour.', 3600);
     }
 
+    // The daily limit for the whole app. Without it, bots could start thousands of paid SMS.
+    const sentToday = await db.auth.otp.countAllSince(addSeconds(now, -86400));
+    if (sentToday >= config.smsDailyLimit) {
+      log.error({ limit: config.smsDailyLimit }, '[sms] the daily limit is reached: no login codes are sent until it drops. Check for bots.');
+      throw new AppError(503, 'sms_limit', 'We cannot send codes right now. Please try again later.');
+    }
+
     const id = newId();
     const code = randomOtp();
     await db.auth.otp.insert({
@@ -48,7 +63,19 @@ export function createAuthService(deps: Deps) {
       consumedAt: null,
       createdAt: now,
     });
-    await sms.send(phone.e164, `Your Banglarmokh code is ${code}. Never share it with anyone.`);
+    try {
+      await sms.send(phone.e164, `Your Banglarmokh code is ${code}. Never share it with anyone.`);
+    } catch (err) {
+      // The code was never sent, so it must not count against the person or be usable. The log says why, but never holds the number or the code.
+      await db.auth.otp.remove(id);
+      const why = err instanceof SmsError ? { reason: err.reason, status: err.status, providerCode: err.providerCode } : { reason: 'unknown' };
+      log.error(why, '[sms] sending a login code failed');
+      throw new AppError(503, 'sms_failed', 'We could not send the code. Please try again in a moment.');
+    }
+    // A warning once the app is at 80% of the daily limit, and an error at 100%, so someone is told before the money runs out.
+    const used = sentToday + 1;
+    if (used === Math.ceil(config.smsDailyLimit * 0.8)) log.warn({ used, limit: config.smsDailyLimit }, '[sms] 80% of the daily limit of login codes is used');
+    if (used === config.smsDailyLimit) log.error({ used, limit: config.smsDailyLimit }, '[sms] the daily limit of login codes is now reached');
 
     return {
       challengeId: id,

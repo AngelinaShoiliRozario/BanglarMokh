@@ -1,4 +1,4 @@
-import type { Applicant, ApplicationStatus, CreateCompanyBody, CreateJobBody, Job, JobQuestion, PutCvBody, UpdateCompanyBody } from '@banglarmokh/contracts';
+import type { Applicant, ApplicationStatus, CreateCompanyBody, CreateJobBody, Job, JobQuestion, UpdateCompanyBody } from '@banglarmokh/contracts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { companyApi, cvApi, jobsApi, type JobFilter, type Page } from '../endpoints';
 import { useSession } from '@/lib/session';
@@ -89,14 +89,6 @@ export function useRemoveQuestion(jobId: string) {
 export function useCv() {
   const status = useSession((s) => s.status);
   return useQuery({ queryKey: jobKeys.cv, queryFn: () => cvApi.get(), enabled: status === 'authenticated', staleTime: 60_000 });
-}
-
-export function usePutCv() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: PutCvBody) => cvApi.put(body),
-    onSuccess: (cv) => qc.setQueryData(jobKeys.cv, { cv }),
-  });
 }
 
 /* ---------- employer side ---------- */

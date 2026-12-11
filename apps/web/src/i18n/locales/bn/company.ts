@@ -31,6 +31,7 @@ export const company: Widen<typeof en> = {
     boost: 'জব বুস্ট',
     edit: 'কোম্পানি এডিট করুন',
     verifyHow: 'ভেরিফাইড টিক পেতে আপনার NIPC দিন। আমাদের টিম হাতে যাচাই করে। এই টিক কেনা যায় না।',
+    verifyChecks: 'ভেরিফাইড টিক পেতে নিচের কোম্পানি যাচাই শেষ করুন। আমাদের টিম প্রতিটি কাগজ হাতে দেখে। এই টিক কেনা যায় না।',
   },
   kpi: {
     activeJobs: 'চালু চাকরি',
@@ -82,7 +83,9 @@ export const company: Widen<typeof en> = {
     messageLabel: '{{name}}-কে মেসেজ করুন',
     showCv: 'সিভি দেখুন',
     hideCv: 'সিভি লুকান',
+    name: 'নাম',
     phone: 'ফোন',
+    phoneHidden: 'শেয়ার করা হয়নি। মেসেজ করুন।',
     legal: 'আইনি অবস্থা',
     city: 'শহর',
     skills: 'দক্ষতা',

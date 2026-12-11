@@ -1,0 +1,8 @@
+# Private addresses are never for search engines:
+#   /c/  a private CV link          /v/  the check page behind a QR code
+#   /r/  a reference request        /staff  the screen of the checking team
+User-agent: *
+Disallow: /c/
+Disallow: /v/
+Disallow: /r/
+Disallow: /staff

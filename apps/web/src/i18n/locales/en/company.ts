@@ -28,6 +28,7 @@ export const company = {
     boost: 'Boost Job',
     edit: 'Edit company',
     verifyHow: 'To get the verified tick, add your NIPC. Our team checks it by hand. The tick cannot be bought.',
+    verifyChecks: 'To get the verified tick, finish the company checks below. Our team looks at each paper by hand. The tick cannot be bought.',
   },
   kpi: {
     activeJobs: 'Active Jobs',
@@ -79,7 +80,9 @@ export const company = {
     messageLabel: 'Message {{name}}',
     showCv: 'Show CV',
     hideCv: 'Hide CV',
+    name: 'Name',
     phone: 'Phone',
+    phoneHidden: 'Not shared. Use Message.',
     legal: 'Legal status',
     city: 'City',
     skills: 'Skills',

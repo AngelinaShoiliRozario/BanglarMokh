@@ -13,11 +13,7 @@ describe('PaymentSheet (payments are switched off)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it.each<[PayItem, string]>([
-    ['verify', 'Verified badge'],
-    ['pro', 'Profile & Service Boost (30 Days)'],
-    ['boost', 'Featured Job Boost'],
-  ])('%s: shows the preview price and says payments are not open', async (item, title) => {
+  it.each<[PayItem, string]>([['boost', 'Featured Job Boost']])('%s: shows the preview price and says payments are not open', async (item, title) => {
     await renderApp(<PaymentSheet item={item} onClose={() => {}} />);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getAllByText(title).length).toBeGreaterThan(0);
@@ -29,15 +25,15 @@ describe('PaymentSheet (payments are switched off)', () => {
   it('the Pay button cannot be pressed, so nothing can be charged or granted', async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
-    await renderApp(<PaymentSheet item="verify" onClose={onClose} />);
-    const pay = screen.getByRole('button', { name: `Pay ${PRICE.verify}` });
+    await renderApp(<PaymentSheet item="boost" onClose={onClose} />);
+    const pay = screen.getByRole('button', { name: `Pay ${PRICE.boost}` });
     expect(pay).toBeDisabled();
     await user.click(pay);
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it('has no box at all for a card, MB WAY or Multibanco detail (security: never collect payment data here)', async () => {
-    await renderApp(<PaymentSheet item="pro" onClose={() => {}} />);
+    await renderApp(<PaymentSheet item="boost" onClose={() => {}} />);
     const dialog = screen.getByRole('dialog');
     expect(dialog.querySelectorAll('input, textarea, select')).toHaveLength(0);
     expect(within(dialog).getByText(/never ask for your card number, bank PIN or MB WAY code/i)).toBeInTheDocument();

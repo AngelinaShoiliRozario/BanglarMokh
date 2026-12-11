@@ -12,6 +12,7 @@ import { useApplicants, useContactApplicant, useSetApplicantStatus } from '@/lib
 import { errorText } from '@/lib/error-text';
 import { cityLabel } from '@/lib/format';
 import { paths } from '@/lib/paths';
+import { AskForPapers } from '@/screens/trust/AskForPapers';
 
 /** "Recent Applicants (Manage Status)": people who applied to my jobs. The company sees only what the person put in the CV. */
 export function Applicants() {
@@ -67,7 +68,7 @@ function ApplicantRow({ applicant: a }: { applicant: Applicant }) {
   };
 
   const facts: Array<[string, string]> = [
-    [t('cv.fields.fullName'), a.cv.fullName],
+    [t('company.applicants.name'), a.cv.fullName],
     [t('company.applicants.legal'), a.cv.legalStatus],
     [t('company.applicants.city'), a.cv.city ? cityLabel(t, a.cv.city) : ''],
     [t('company.applicants.skills'), a.cv.skills],
@@ -122,6 +123,7 @@ function ApplicantRow({ applicant: a }: { applicant: Applicant }) {
         >
           {open ? t('company.applicants.hideCv') : t('company.applicants.showCv')}
         </Button>
+        <AskForPapers applicant={a} />
       </div>
 
       {open && (
@@ -134,7 +136,7 @@ function ApplicantRow({ applicant: a }: { applicant: Applicant }) {
                   {a.cv.phone}
                 </a>
               ) : (
-                '–'
+                <span className="font-medium text-muted">{t('company.applicants.phoneHidden')}</span>
               )}
             </dd>
             {facts.map(([label, value]) => (

@@ -1,3 +1,4 @@
+import type { JobRequirements } from '@banglarmokh/contracts';
 import { accommodations, cities, jobCategories } from '@banglarmokh/contracts/constants';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,9 +8,11 @@ import { Fa } from '@/components/ui/Fa';
 import { Note } from '@/components/ui/Note';
 import { toast } from '@/components/ui/Toast';
 import { useCreateJob } from '@/lib/api/hooks/jobs';
+import { useSetJobRequirements, useTrustFeatures } from '@/lib/api/hooks/trust';
 import { errorText } from '@/lib/error-text';
 import { cityLabel } from '@/lib/format';
 import { parsePerks } from '@/lib/marketplace';
+import { hasRequirements, NO_REQUIREMENTS, RequirementsPicker } from '@/screens/trust/RequirementsPicker';
 
 type City = (typeof cities)[number];
 type Category = (typeof jobCategories)[number];
@@ -21,7 +24,10 @@ const EMPTY = { title: '', city: 'Lisbon' as City, category: 'agriculture' as Ca
 export function PostJobForm() {
   const { t } = useTranslation();
   const create = useCreateJob();
+  const features = useTrustFeatures();
+  const saveNeeds = useSetJobRequirements();
   const [v, setV] = useState(EMPTY);
+  const [needs, setNeeds] = useState<JobRequirements>(NO_REQUIREMENTS);
   const set = <K extends keyof typeof EMPTY>(key: K) => (value: (typeof EMPTY)[K]) => setV((old) => ({ ...old, [key]: value }));
   const ready = v.title.trim().length >= 3 && v.salary.trim().length >= 1;
 
@@ -40,9 +46,22 @@ export function PostJobForm() {
         language: v.language.trim(),
       },
       {
-        onSuccess: () => {
+        onSuccess: (created) => {
+          const asked = features.privateDocuments && hasRequirements(needs) ? needs : null;
           setV(EMPTY);
-          toast.show(t('company.post.done'));
+          setNeeds(NO_REQUIREMENTS);
+          if (!asked) {
+            toast.show(t('company.post.done'));
+            return;
+          }
+          // The job exists now. The list of papers is a second step, so a failure here must never lose the job: the company can try again from "Papers needed".
+          saveNeeds.mutate(
+            { jobId: created.id, body: asked },
+            {
+              onSuccess: () => toast.show(t('company.post.done')),
+              onError: () => toast.error(t('papers.require.notSaved')),
+            },
+          );
         },
         onError: (err) => toast.error(errorText(err)),
       },
@@ -108,6 +127,7 @@ export function PostJobForm() {
         <Field label={t('company.post.language')}>
           {(p) => <input {...p} value={v.language} maxLength={40} onChange={(e) => set('language')(e.target.value)} placeholder={t('company.post.languagePlaceholder')} className={FIELD} />}
         </Field>
+        {features.privateDocuments && <RequirementsPicker value={needs} onChange={setNeeds} disabled={create.isPending} />}
         <Note icon="triangle-exclamation">{t('company.post.rule')}</Note>
         <Button type="submit" size="lg" full disabled={!ready} loading={create.isPending}>
           {t('company.post.submit')}

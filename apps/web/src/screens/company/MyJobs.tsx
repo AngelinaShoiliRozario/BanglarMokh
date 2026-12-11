@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { cityLabel } from '@/lib/format';
 import { JobQuestions } from '@/screens/jobs/JobQuestions';
+import { JobPapersButton } from '@/screens/trust/JobPapersButton';
 
 /** The jobs of my company: open or close them, answer questions, delete them. */
 export function MyJobs({ jobs }: { jobs: Job[] }) {
@@ -75,6 +76,7 @@ function MyJobRow({ job }: { job: Job }) {
         >
           {open ? t('company.jobs.close') : t('company.jobs.reopen')}
         </Button>
+        <JobPapersButton job={job} />
         <Button variant="soft" size="sm" className="bg-white text-ptRed-600 hover:bg-ptRed-50" onClick={() => setConfirm(true)}>
           {t('company.jobs.remove')}
         </Button>

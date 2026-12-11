@@ -2,7 +2,9 @@ import type { Counters } from '@banglarmokh/contracts';
 import { screen } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { friendsApi, groupsApi, meApi } from '@/lib/api/endpoints';
+import { useSession } from '@/lib/session';
+import { friendsApi, groupsApi, meApi, profileApi, publicApi } from '@/lib/api/endpoints';
+import { ApiError } from '@/lib/api/http';
 import { loginAsMe, renderApp } from '@/test-utils';
 import { AppRoutes } from './routes';
 
@@ -13,6 +15,8 @@ vi.mock('@/lib/api/endpoints', async (importOriginal) => {
     meApi: { ...actual.meApi, counters: vi.fn() },
     friendsApi: { ...actual.friendsApi, requests: vi.fn(), suggestions: vi.fn(), list: vi.fn() },
     groupsApi: { ...actual.groupsApi, list: vi.fn(), get: vi.fn(), posts: vi.fn() },
+    profileApi: { ...actual.profileApi, cvDocument: vi.fn(), cvLinks: vi.fn() },
+    publicApi: { cv: vi.fn(), trust: vi.fn(), reference: vi.fn(), answerReference: vi.fn() },
   };
 });
 
@@ -43,6 +47,11 @@ beforeEach(() => {
   vi.mocked(groupsApi.list).mockReset().mockResolvedValue({ items: [] });
   vi.mocked(groupsApi.get).mockReset().mockReturnValue(new Promise(() => {}));
   vi.mocked(groupsApi.posts).mockReset().mockReturnValue(new Promise(() => {}));
+  vi.mocked(profileApi.cvDocument).mockReset().mockReturnValue(new Promise(() => {}));
+  vi.mocked(profileApi.cvLinks).mockReset().mockResolvedValue({ items: [] });
+  vi.mocked(publicApi.cv).mockReset().mockRejectedValue(new ApiError(404, 'not_found', 'nope'));
+  vi.mocked(publicApi.trust).mockReset().mockRejectedValue(new ApiError(404, 'not_found', 'nope'));
+  vi.mocked(publicApi.reference).mockReset().mockRejectedValue(new ApiError(404, 'not_found', 'nope'));
   loginAsMe();
 });
 
@@ -97,5 +106,61 @@ describe('routes: the old Friends and Groups addresses', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Community' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Community' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+const A_LONG_SECRET = 'q'.repeat(32);
+
+describe('routes: the CV page and the pages that open without login', () => {
+  it('/cv is the CV page, without a bottom bar (like the profile it comes from)', async () => {
+    await open('/cv');
+    expect(await screen.findByRole('heading', { level: 1, name: 'My CV' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
+  });
+
+  it('/cv needs a login: a person who is not logged in is sent away and sees no CV', async () => {
+    useSession.setState({ status: 'anonymous', me: null, otp: null });
+    await open('/cv');
+    await screen.findByTestId('where');
+    expect(where()).not.toBe('/cv');
+    expect(profileApi.cvDocument).not.toHaveBeenCalled();
+  });
+
+  it('/c/:token opens for a person who is NOT logged in (an employer), and stays on its own address', async () => {
+    useSession.setState({ status: 'anonymous', me: null, otp: null });
+    await open(`/c/${A_LONG_SECRET}`);
+    expect(await screen.findByRole('heading', { name: 'This link does not work any more' })).toBeInTheDocument();
+    expect(where()).toBe(`/c/${A_LONG_SECRET}`);
+    expect(publicApi.cv).toHaveBeenCalledWith(A_LONG_SECRET);
+  });
+
+  it('/v/:code opens for a person who is NOT logged in, and stays on its own address', async () => {
+    useSession.setState({ status: 'anonymous', me: null, otp: null });
+    await open(`/v/${A_LONG_SECRET}`);
+    expect(await screen.findByRole('heading', { name: 'This page does not exist' })).toBeInTheDocument();
+    expect(where()).toBe(`/v/${A_LONG_SECRET}`);
+    expect(publicApi.trust).toHaveBeenCalledWith(A_LONG_SECRET);
+  });
+
+  it('/r/:token opens for a person who is NOT logged in (a former boss asked for a reference), and stays on its own address', async () => {
+    useSession.setState({ status: 'anonymous', me: null, otp: null });
+    await open(`/r/${A_LONG_SECRET}`);
+    expect(await screen.findByRole('heading', { name: 'This link does not work any more' })).toBeInTheDocument();
+    expect(where()).toBe(`/r/${A_LONG_SECRET}`);
+    expect(publicApi.reference).toHaveBeenCalledWith(A_LONG_SECRET);
+  });
+
+  it('/staff opens for a person who is NOT logged in as a user (the team has its own login), and stays on its own address', async () => {
+    useSession.setState({ status: 'anonymous', me: null, otp: null });
+    await open('/staff');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team screen' })).toBeInTheDocument();
+    expect(where()).toBe('/staff');
+    expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
+  });
+
+  it('the public pages have no bottom bar and no way into the app\'s private screens', async () => {
+    await open(`/c/${A_LONG_SECRET}`);
+    await screen.findByRole('heading', { name: 'This link does not work any more' });
+    expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
   });
 });

@@ -53,14 +53,14 @@ export function PostAuthorRow({ post, trailing, className }: { post: Post; trail
 const TAG = 'flex h-7 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold leading-none';
 
 /**
- * The labels of a post, like the tags of a Facebook group post: "Solved" (green), "Ask for help" (blue) and the topic (grey).
- * Nothing is drawn for a normal post without a topic. A solved question shows "Solved" and no "Ask for help".
+ * The labels of a post, like the tags of a Facebook group post: "Solved" (green) and "Ask for help" (blue).
+ * Nothing is drawn for a normal post. A solved question shows "Solved" and no "Ask for help".
+ * (The subject of a post is shown by its hashtags, under the words: see PostText.)
  */
 export function PostBadges({ post, className }: { post: Post; className?: string }) {
   const { t } = useTranslation();
   const ask = post.kind === 'help' && !post.solved;
-  const topic = post.topic ? t(`common.topics.${post.topic}`) : null;
-  if (!ask && !post.solved && !topic) return null;
+  if (!ask && !post.solved) return null;
   return (
     <div className={cn('flex flex-wrap gap-1.5 px-3 pb-2', className)}>
       {post.solved && (
@@ -75,7 +75,6 @@ export function PostBadges({ post, className }: { post: Post; className?: string
           {t('post.askBadge')}
         </span>
       )}
-      {topic && <span className={cn(TAG, 'bg-slate-200 text-ink')}>{topic}</span>}
     </div>
   );
 }

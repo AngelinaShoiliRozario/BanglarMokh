@@ -24,6 +24,7 @@ function post(n: number, over: Partial<Post> = {}): Post {
     kind: 'post',
     text: `Post number ${n}`,
     topic: null,
+    tags: [],
     audience: 'public',
     group: null,
     city: 'Lisbon',
@@ -87,8 +88,8 @@ describe('Home feed', () => {
     await open();
     const postBox = screen.getByRole('region', { name: 'Create a post' });
     expect(within(postBox).getByRole('link', { name: 'Photo / Video' })).toHaveAttribute('href', paths.newPost());
-    expect(within(postBox).getByRole('link', { name: 'NIF / Help' })).toHaveAttribute('href', paths.newPost({ kind: 'help', topic: 'papers' }));
-    expect(within(postBox).getByRole('link', { name: 'Room Share' })).toHaveAttribute('href', paths.newPost({ topic: 'housing' }));
+    expect(within(postBox).getByRole('link', { name: 'NIF / Help' })).toHaveAttribute('href', paths.newPost({ kind: 'help', tag: 'nif' }));
+    expect(within(postBox).getByRole('link', { name: 'Room Share' })).toHaveAttribute('href', paths.newPost({ tag: 'room' }));
   });
 
   it('shows the scam warning as one short line, with a "Learn more" link to the safety page', async () => {

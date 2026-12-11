@@ -7,7 +7,9 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./constants": "./src/constants.ts"
+    "./constants": "./src/constants.ts",
+    "./mentions": "./src/mentions.ts",
+    "./tags": "./src/tags.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
