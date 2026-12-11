@@ -178,3 +178,152 @@ describe('tokens', () => {
     expect((await t.app.inject({ method: 'POST', url: '/v1/auth/refresh', cookies: { bm_rt: p.refreshCookie } })).statusCode).toBe(401);
   });
 });
+
+/** Logs in through the real code flow on the given app and returns the lasting login cookie the browser would keep. */
+async function loginCookie(app: TestApp) {
+  const number = nextPtNumber();
+  const req = await app.app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { country: 'PT', number } });
+  const { challengeId, devCode } = req.json();
+  const ver = await app.app.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { country: 'PT', number, challengeId, code: devCode } });
+  expect(ver.statusCode).toBe(200);
+  return ver.cookies.find((c) => c.name === 'bm_rt')!;
+}
+
+const DAY = 86_400;
+
+describe('a login lasts at most 10 days', () => {
+  it('the cookie is a lasting one (a reload or a restarted browser keeps it) and it is kept for 10 days', async () => {
+    const cookie = await loginCookie(t);
+    expect(cookie.maxAge).toBeGreaterThan(10 * DAY - 10);
+    expect(cookie.maxAge).toBeLessThanOrEqual(10 * DAY);
+  });
+
+  it('a refresh does NOT give a fresh 10 days: the login ends 10 days after the code was typed, even when the app is used every day', async () => {
+    const first = await loginCookie(t);
+    let cookie = first.value;
+    const refresh = () => t.app.inject({ method: 'POST', url: '/v1/auth/refresh', cookies: { bm_rt: cookie } });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const start = Date.now();
+      // After 4 days the browser is told to keep the cookie for the 6 days that are left, not for 10 more.
+      vi.setSystemTime(start + 4 * DAY * 1000);
+      const day4 = await refresh();
+      expect(day4.statusCode).toBe(200);
+      const left4 = day4.cookies.find((c) => c.name === 'bm_rt')!;
+      expect(left4.maxAge).toBeGreaterThan(6 * DAY - 10);
+      expect(left4.maxAge).toBeLessThanOrEqual(6 * DAY);
+      cookie = left4.value;
+
+      // Day 9 and a half: half a day is left.
+      vi.setSystemTime(start + 9.5 * DAY * 1000);
+      const day9 = await refresh();
+      expect(day9.statusCode).toBe(200);
+      const left9 = day9.cookies.find((c) => c.name === 'bm_rt')!;
+      expect(left9.maxAge).toBeGreaterThan(0.5 * DAY - 10);
+      expect(left9.maxAge).toBeLessThanOrEqual(0.5 * DAY);
+      cookie = left9.value;
+
+      // One second after day 10 the server refuses: a new login code is needed.
+      vi.setSystemTime(start + 10 * DAY * 1000 + 1000);
+      const over = await refresh();
+      expect(over.statusCode).toBe(401);
+      expect(over.cookies.find((c) => c.name === 'bm_rt')?.value).toBe(''); // and the cookie is cleared
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('development mode (the default mode)', () => {
+  it('lets a tester ask for codes, log in and reload again and again, with no "Too many requests"', async () => {
+    const dev = await createTestApp({ NODE_ENV: 'development', LOG_LEVEL: 'silent' });
+    try {
+      const number = nextPtNumber();
+      let cookie = '';
+      // 15 codes for the SAME number in a moment: the 60-second wait and "5 codes an hour" are relaxed here.
+      for (let i = 0; i < 15; i++) {
+        const req = await dev.app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { country: 'PT', number } });
+        expect(req.statusCode, `code ${i + 1}`).toBe(200);
+        expect(req.json().resendInSec).toBe(0); // the app can show the Resend button at once
+        const { challengeId, devCode } = req.json();
+        const ver = await dev.app.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { country: 'PT', number, challengeId, code: devCode } });
+        expect(ver.statusCode, `login ${i + 1}`).toBe(200);
+        cookie = ver.cookies.find((c) => c.name === 'bm_rt')!.value;
+      }
+      // 100 page reloads in a row (each one renews the login): the old limit was 60 an hour.
+      for (let i = 0; i < 100; i++) {
+        const r = await dev.app.inject({ method: 'POST', url: '/v1/auth/refresh', cookies: { bm_rt: cookie } });
+        expect(r.statusCode, `reload ${i + 1}`).toBe(200);
+        cookie = r.cookies.find((c) => c.name === 'bm_rt')!.value;
+      }
+    } finally {
+      await dev.close();
+    }
+  }, 60_000);
+
+  it('still stops wrong guesses: a code is locked after 5 wrong tries, in every mode', async () => {
+    const dev = await createTestApp({ NODE_ENV: 'development', LOG_LEVEL: 'silent' });
+    try {
+      const number = nextPtNumber();
+      const { challengeId, devCode } = (await dev.app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { country: 'PT', number } })).json();
+      const wrong = devCode === '000000' ? '111111' : '000000';
+      let last = 0;
+      for (let i = 0; i < 6; i++) {
+        last = (await dev.app.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { country: 'PT', number, challengeId, code: wrong } })).statusCode;
+      }
+      expect(last).toBe(429);
+    } finally {
+      await dev.close();
+    }
+  });
+
+  it('DEV_RATE_LIMIT=true switches the limiter ON in development mode, to try how it feels', async () => {
+    const dev = await createTestApp({ NODE_ENV: 'development', LOG_LEVEL: 'silent', DEV_RATE_LIMIT: 'true' });
+    try {
+      let last = 200;
+      for (let i = 0; i < 11; i++) {
+        const r = await dev.app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { country: 'PT', number: nextPtNumber() } });
+        last = r.statusCode;
+        if (i < 10) expect(r.statusCode, `request ${i + 1}`).toBe(200);
+      }
+      expect(last).toBe(429);
+    } finally {
+      await dev.close();
+    }
+  }, 60_000);
+
+  it('keeps the login on a phone that opens the app by the Wi-Fi address, but never for another website', async () => {
+    const dev = await createTestApp({ NODE_ENV: 'development', LOG_LEVEL: 'silent' });
+    try {
+      const lan = { origin: 'http://192.168.1.5:5173', host: '192.168.1.5:5173' };
+      const refreshWith = (cookie: string, headers: Record<string, string>) => dev.app.inject({ method: 'POST', url: '/v1/auth/refresh', cookies: { bm_rt: cookie }, headers });
+
+      const a = await loginCookie(dev);
+      const ok = await refreshWith(a.value, lan); // same website as the server sees: allowed
+      expect(ok.statusCode).toBe(200);
+      const b = ok.cookies.find((c) => c.name === 'bm_rt')!.value;
+      expect((await refreshWith(b, { origin: 'http://localhost:5173' })).statusCode).toBe(200); // the CORS_ORIGINS address
+
+      const c = await loginCookie(dev);
+      // another website shows its own address in Origin, so it never matches the address the server was asked on
+      const evil = await refreshWith(c.value, { origin: 'https://evil.example', host: '192.168.1.5:5173' });
+      expect(evil.statusCode).toBe(403);
+      expect(evil.json().error.code).toBe('bad_origin');
+      expect((await refreshWith(c.value, { origin: 'null', host: '192.168.1.5:5173' })).statusCode).toBe(403);
+      expect((await refreshWith(c.value, { origin: 'http://192.168.1.5:5173', host: 'something-else:80' })).statusCode).toBe(403);
+    } finally {
+      await dev.close();
+    }
+  });
+
+  it('the strict modes (production, tests) never accept the same-address rule: only CORS_ORIGINS count', async () => {
+    const p = await signUp(t);
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/v1/auth/refresh',
+      cookies: { bm_rt: p.refreshCookie },
+      headers: { origin: 'http://192.168.1.5:5173', host: '192.168.1.5:5173' },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+});

@@ -51,10 +51,31 @@ export const tokens = {
 export type RefreshOutcome = 'ok' | 'denied' | 'offline';
 let refreshInFlight: Promise<RefreshOutcome> | null = null;
 
+/**
+ * All tabs of one browser share ONE login cookie, and a refresh token works only once. If two tabs renewed at the same moment
+ * (for example when a browser opens its old tabs again), the second one would show a token that was just used and be refused,
+ * and the person would have to log in again. So one tab at a time renews the login (Web Locks API, in every current browser).
+ * Where it is missing, or cannot be asked for, the tab goes on alone, exactly as before.
+ */
+async function withRefreshLock<T>(job: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return job();
+  let started = false;
+  try {
+    return await locks.request('banglarmokh-refresh', () => {
+      started = true;
+      return job();
+    });
+  } catch (error) {
+    if (started) throw error; // the job itself failed: never run it twice
+    return job();
+  }
+}
+
 /** Asks the server for a new access token using the httpOnly cookie. Safe to call many times at once. */
 export function refreshAccessToken(): Promise<RefreshOutcome> {
   if (!refreshInFlight) {
-    refreshInFlight = (async (): Promise<RefreshOutcome> => {
+    refreshInFlight = withRefreshLock(async (): Promise<RefreshOutcome> => {
       try {
         const res = await fetch(`${BASE}/auth/refresh`, {
           method: 'POST',
@@ -76,7 +97,7 @@ export function refreshAccessToken(): Promise<RefreshOutcome> {
       } catch {
         return 'offline';
       }
-    })().finally(() => {
+    }).finally(() => {
       refreshInFlight = null;
     });
   }

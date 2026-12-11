@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { loadConfig } from '../src/config.js';
+import { describeMode, loadConfig } from '../src/config.js';
 import { ConsoleSms } from '../src/providers/sms.js';
 
 const twilio = {
@@ -73,8 +73,9 @@ describe('first start on a new computer', () => {
     const dev = loadConfig(example);
     warn.mockRestore();
     expect(dev.isProd).toBe(false);
+    expect(dev.isDev).toBe(true);
     expect(dev.devOtpEcho).toBe(true); // the 5-minute start shows the login code on the screen
-    expect(dev.rateLimit).toBe(true);
+    expect(dev.rateLimit).toBe(false); // development mode: testing is never stopped by "Too many requests"
     // Someone who only changes NODE_ENV and forgets the rest must be stopped.
     expect(() => loadConfig({ ...example, NODE_ENV: 'production' })).toThrow(/APP_SECRET is required/);
     expect(() => loadConfig({ ...example, NODE_ENV: 'production', APP_SECRET: prod.APP_SECRET })).toThrow(/DEV_OTP_ECHO/);
@@ -121,5 +122,91 @@ describe('SMS settings', () => {
     expect(loadConfig({ ...prod, SMS_DAILY_LIMIT: '50' }).smsDailyLimit).toBe(50);
     expect(() => loadConfig({ ...prod, SMS_DAILY_LIMIT: '0' })).toThrow(/SMS_DAILY_LIMIT/);
     expect(() => loadConfig({ ...prod, SMS_DAILY_LIMIT: 'many' })).toThrow(/SMS_DAILY_LIMIT/);
+  });
+});
+
+describe('the mode switch: development (the default) and production', () => {
+  const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  it('development is the default when nothing is set', () => {
+    const warn = quiet();
+    const c = loadConfig({});
+    warn.mockRestore();
+    expect(c.env).toBe('development');
+    expect(c.isDev).toBe(true);
+    expect(c.isProd).toBe(false);
+  });
+
+  it('development mode: the "Too many requests" limiter is OFF, even if an old .env file still says RATE_LIMIT=true', () => {
+    const warn = quiet();
+    expect(loadConfig({ NODE_ENV: 'development' }).rateLimit).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'development', RATE_LIMIT: 'true' }).rateLimit).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'development', RATE_LIMIT: 'false' }).rateLimit).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('development mode: DEV_RATE_LIMIT=true switches the limiter ON, to try how it feels', () => {
+    const warn = quiet();
+    expect(loadConfig({ NODE_ENV: 'development', DEV_RATE_LIMIT: 'true' }).rateLimit).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('production mode: the limiter is always ON and nothing can switch it off', () => {
+    expect(loadConfig(prod).rateLimit).toBe(true);
+    expect(() => loadConfig({ ...prod, RATE_LIMIT: 'false' })).toThrow(/RATE_LIMIT/);
+    expect(loadConfig({ ...prod, DEV_RATE_LIMIT: 'false' }).rateLimit).toBe(true); // the development knob has no power here
+  });
+
+  it('the automatic tests (NODE_ENV=test) choose with RATE_LIMIT, and it is ON when they say nothing', () => {
+    expect(loadConfig({ NODE_ENV: 'test' }).rateLimit).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'test', RATE_LIMIT: 'false' }).rateLimit).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'test' }).isDev).toBe(false);
+  });
+
+  it('waiting between login codes is relaxed only in development mode with the console sender (no SMS, no bill)', () => {
+    const warn = quiet();
+    const dev = loadConfig({ NODE_ENV: 'development' });
+    expect(dev.otpResendCooldownSec).toBe(0);
+    expect(dev.otpMaxPerHour).toBeGreaterThan(100);
+    // A real sender costs money, so the waiting stays ON there, even in development mode.
+    const devTwilio = loadConfig({ NODE_ENV: 'development', ...twilio });
+    expect(devTwilio.otpResendCooldownSec).toBe(60);
+    expect(devTwilio.otpMaxPerHour).toBe(5);
+    warn.mockRestore();
+    expect(loadConfig(prod).otpResendCooldownSec).toBe(60);
+    expect(loadConfig(prod).otpMaxPerHour).toBe(5);
+    expect(loadConfig({ NODE_ENV: 'test', APP_SECRET: prod.APP_SECRET }).otpResendCooldownSec).toBe(60);
+  });
+
+  it('a login lasts 10 days by default and can never be set to more than 10 days', () => {
+    expect(loadConfig(prod).refreshTtlSec).toBe(10 * 86400);
+    expect(loadConfig({ ...prod, REFRESH_TOKEN_TTL_DAYS: '3' }).refreshTtlSec).toBe(3 * 86400);
+    expect(() => loadConfig({ ...prod, REFRESH_TOKEN_TTL_DAYS: '11' })).toThrow(/10 days at most/);
+    expect(() => loadConfig({ ...prod, REFRESH_TOKEN_TTL_DAYS: '30' })).toThrow(/REFRESH_TOKEN_TTL_DAYS/); // the old default
+    expect(() => loadConfig({ ...prod, REFRESH_TOKEN_TTL_DAYS: '0' })).toThrow(/REFRESH_TOKEN_TTL_DAYS/);
+  });
+
+  it('the .env.example starts in development mode and no longer sets RATE_LIMIT (the mode decides)', () => {
+    const example = readEnvFile(new URL('../.env.example', import.meta.url));
+    expect(example.NODE_ENV).toBe('development');
+    expect(example.RATE_LIMIT).toBeUndefined();
+  });
+
+  it('the server says which mode it is in, and warns when development mode is open to the network', () => {
+    const warn = quiet();
+    const dev = describeMode(loadConfig({ NODE_ENV: 'development' }));
+    expect(dev).toHaveLength(1);
+    expect(dev[0]!.text).toMatch(/MODE: development/);
+    expect(dev[0]!.text).toMatch(/Rate limit OFF/);
+    expect(dev[0]!.text).toMatch(/at most 10 days/);
+    const open = describeMode(loadConfig({ NODE_ENV: 'development', HOST: '0.0.0.0' }));
+    expect(open.map((l) => l.level)).toEqual(['info', 'warn']);
+    expect(open[1]!.text).toContain('0.0.0.0');
+    expect(describeMode(loadConfig({ NODE_ENV: 'development', HOST: 'localhost' }))).toHaveLength(1);
+    expect(describeMode(loadConfig({ NODE_ENV: 'development', DEV_RATE_LIMIT: 'true' }))[0]!.text).toMatch(/Rate limit ON/);
+    warn.mockRestore();
+    const production = describeMode(loadConfig({ ...prod, HOST: '0.0.0.0' }));
+    expect(production).toHaveLength(1);
+    expect(production[0]!.text).toMatch(/MODE: production/);
   });
 });
