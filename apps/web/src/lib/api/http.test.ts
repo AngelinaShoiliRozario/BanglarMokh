@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiBase, http, mediaSrc, tokens } from './http';
+import { ApiError, apiBase, http, mediaSrc, refreshAccessToken, tokens } from './http';
 
 const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const errorBody = (code: string, message = 'No') => ({ error: { code, message } });
@@ -152,6 +152,74 @@ describe('http client', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(headersOf(0).Authorization).toBeUndefined();
+    });
+  });
+
+  describe('one tab at a time renews the login (Web Locks)', () => {
+    const setLocks = (value: unknown) => Object.defineProperty(navigator, 'locks', { value, configurable: true });
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'locks');
+    });
+
+    /** A stand-in for the browser's lock manager: whoever asks first goes first, the others wait their turn. */
+    function fakeLocks() {
+      let tail: Promise<unknown> = Promise.resolve();
+      const names: string[] = [];
+      return {
+        names,
+        request: (name: string, job: () => Promise<unknown>) => {
+          names.push(name);
+          const run = tail.then(() => job());
+          tail = run.catch(() => undefined);
+          return run;
+        },
+      };
+    }
+
+    it('two tabs that renew at the same moment go one after the other, so the second tab shows the NEW cookie, not the used one', async () => {
+      const locks = fakeLocks();
+      setLocks(locks);
+      let cookie = 'token-0'; // the cookie jar that all tabs of the browser share
+      const shown: string[] = [];
+      fetchMock.mockImplementation(async (url: string) => {
+        if (!isRefresh(url)) return json(200, {});
+        shown.push(cookie); // what the browser sends along with this request
+        await new Promise((r) => setTimeout(r, 15)); // the server takes a moment, then answers with a new cookie
+        cookie = `token-${shown.length}`;
+        return json(200, { accessToken: `access-${shown.length}` });
+      });
+
+      const tabA = await import('./http');
+      vi.resetModules();
+      const tabB = await import('./http'); // a second copy of the app, like a second tab
+
+      const [a, b] = await Promise.all([tabA.refreshAccessToken(), tabB.refreshAccessToken()]);
+
+      expect([a, b]).toEqual(['ok', 'ok']);
+      expect(shown).toEqual(['token-0', 'token-1']); // without the lock both would show token-0, and the second would be refused
+      expect(locks.names).toEqual(['banglarmokh-refresh', 'banglarmokh-refresh']);
+    });
+
+    it('goes on alone when the browser has no lock manager', async () => {
+      fetchMock.mockResolvedValue(json(200, { accessToken: 'fresh' }));
+      await expect(refreshAccessToken()).resolves.toBe('ok');
+      expect(tokens.get()).toBe('fresh');
+    });
+
+    it('goes on without the lock when the browser refuses to give one (for example a locked-down page)', async () => {
+      setLocks({ request: () => Promise.reject(new DOMException('not allowed', 'SecurityError')) });
+      fetchMock.mockResolvedValue(json(200, { accessToken: 'fresh-2' }));
+      await expect(refreshAccessToken()).resolves.toBe('ok');
+      expect(tokens.get()).toBe('fresh-2');
+      expect(fetchMock).toHaveBeenCalledTimes(1); // asked once, not twice
+    });
+
+    it('still says "denied" when the server refuses the cookie, and "offline" when it only has a hiccup', async () => {
+      setLocks(fakeLocks());
+      fetchMock.mockResolvedValueOnce(json(401, errorBody('unauthorized')));
+      await expect(refreshAccessToken()).resolves.toBe('denied');
+      fetchMock.mockResolvedValueOnce(json(429, errorBody('rate_limited')));
+      await expect(refreshAccessToken()).resolves.toBe('offline');
     });
   });
 });

@@ -31,6 +31,7 @@ export async function setupSecurity(app: FastifyInstance, deps: Deps): Promise<v
 
   await app.register(cookie);
 
+  // The limiter follows the MODE (see config.ts): OFF in development mode, always ON in production.
   if (config.rateLimit) {
     await app.register(rateLimit, {
       global: true,
@@ -46,7 +47,7 @@ export async function setupSecurity(app: FastifyInstance, deps: Deps): Promise<v
   }
 }
 
-/** Per-route limit. When rate limiting is switched off (tests) the plugin is not loaded and this is ignored. */
+/** Per-route limit. When rate limiting is OFF (development mode, or some tests) the plugin is not loaded and this is ignored. */
 export function limit(deps: Deps, max: number, timeWindow: string): { rateLimit: { max: number; timeWindow: string } | false } {
   return { rateLimit: deps.config.rateLimit ? { max, timeWindow } : false };
 }

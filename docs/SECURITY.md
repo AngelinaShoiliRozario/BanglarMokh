@@ -12,18 +12,20 @@ If you find a security problem, please do not post it in a public issue. Use Git
 |---|---|---|
 | Phone numbers are not stored | Only a **keyed hash** of the number (made with `APP_SECRET`) and the country are saved. A stolen database does not give phone numbers | `modules/auth/service.ts`, `lib/crypto.ts` |
 | Login codes are not stored | The 6-digit code is stored as a **keyed hash** tied to that one request. It lives **5 minutes** | `modules/auth/service.ts` |
-| Guessing is stopped | **5 tries** per code (the try is counted *before* the check, so many parallel guesses cannot win). **5 codes per hour** per number. **60 seconds** between codes. One identical error for every wrong case, so an attacker learns nothing | `modules/auth/service.ts` |
-| Route limits | `otp/request`: 10 per hour. `otp/verify`: 20 per hour. `refresh`: 60 per hour (per IP) | `plugins/security.ts` |
+| Guessing is stopped | **5 tries** per code (the try is counted *before* the check, so many parallel guesses cannot win). **5 codes per hour** per number. **60 seconds** between codes. One identical error for every wrong case, so an attacker learns nothing. (In **development mode with the console sender** the 60 seconds and the 5 per hour are relaxed, because nothing is sent and nothing costs money. The 5 tries per code are **never** relaxed, and with a real sender (Twilio) all of them stay ON in every mode) | `modules/auth/service.ts`, `config.ts` |
+| Route limits | **Production mode (always ON, cannot be switched off):** `otp/request`: 10 per hour. `otp/verify`: 20 per hour. `refresh`: 60 per hour (per IP). **Development mode (the default): OFF**, so testing is never stopped by "Too many requests"; `DEV_RATE_LIMIT=true` switches them ON to try. See [Development mode and production mode](#development-mode-and-production-mode). **Watch this after launch:** `refresh` counts per IP and every page load asks for one, so many people who share one address (a phone network, a shared Wi-Fi) share the same 60 an hour. If real people see "offline", look for `429` answers and raise this one limit in `modules/auth/routes.ts` | `plugins/security.ts`, `config.ts` |
 | The access token is short | 15 minutes. The web app keeps it **in memory only**, never in `localStorage`, `sessionStorage`, a cookie or the address | `lib/api/http.ts` |
 | The refresh token is safe | A random token in a cookie that is `httpOnly`, `SameSite=Lax`, `Path=/v1/auth` (and `Secure` in production). Stored only as a **SHA-256 hash**. It can be used **once**: every refresh gives a new one. If an old one is shown again, somebody copied it, and the **whole login family is cancelled** | `modules/auth/service.ts` |
-| Cross-site tricks | The cookie routes also check the `Origin` header against the allow-list | `modules/auth/routes.ts` |
+| A login lasts **10 days at most** | The 10 days are counted from the moment the person typed the code, **not** from the last visit: a new token ends when the token it replaces would have ended, and the cookie's `Max-Age` is the time that is left. After day 10 the server answers 401 and a new code is needed, even for a person who opens the app every day. The cookie is a **lasting** cookie, so a reload, a closed tab or a restarted browser keeps the login until then. `REFRESH_TOKEN_TTL_DAYS` can make it shorter and can never be more than 10 (the server refuses to start). Ended logins and old codes are deleted every hour | `modules/auth/service.ts`, `modules/auth/routes.ts`, `lib/purge-auth.ts` |
+| Two tabs do not break the login | The tabs of one browser share one cookie and each refresh token works once. One tab at a time renews the login (Web Locks API), so tabs that open together never show the same used token | `lib/api/http.ts` |
+| Cross-site tricks | The cookie routes also check the `Origin` header against the allow-list. In development mode only, an `Origin` that is the same address the server was asked on (a phone on your Wi-Fi at `http://192.168.1.5:5173`, or `127.0.0.1`) is accepted too, because a page of another website can never make the two match. Production never does this | `modules/auth/routes.ts` |
 | Logout | Cancels the session on the server and clears the cookie. If the server cannot be reached, the login on this device still ends | `lib/session.ts` |
 | Codes in logs | In production the code is **never printed**, and the phone number is always masked (`+351*****678`) | `providers/sms.ts` |
 | Real SMS is safe | The Twilio sender serves only **+351 (Portugal) and +880 (Bangladesh)** numbers, even if a caller forgot to check. It never follows a redirect (a redirect could carry the password to another site), cuts a slow answer after 10 seconds, and its errors and the log never hold the phone number or the code. If the SMS company fails, the code is deleted at once (it cannot be used and does not count against the person) and the app answers "try again in a moment" | `providers/sms.ts`, `modules/auth/service.ts` |
 | A bill that bots cannot run up | `SMS_DAILY_LIMIT` (default 500) is the most codes the whole app sends in 24 hours. The log warns at 80% and shows an error at 100%, and then the app answers "try again later" until the number drops. The trade-off: bots that reach the limit can also block real people for a while, so keep the per-IP limits on and watch the log. Set a spending limit and an alert in the SMS company's own account too | `modules/auth/service.ts`, `config.ts` |
 | No console SMS in production | The API refuses to start in production with `SMS_PROVIDER=console` (it sends nothing, so nobody could log in) | `config.ts` |
 
-**Check it:** `npm test -w @banglarmokh/api` runs `auth.test.ts`. It covers wrong, used and foreign codes, locking a code after too many tries, the wait between codes, fake tokens (wrong key, wrong audience, "alg none"), refresh-token rotation and replay, the cross-site guard, and a deleted account being cut off at once. In the browser, open the developer tools, then *Application*: you will see no token in storage, and the `bm_rt` cookie marked `HttpOnly`.
+**Check it:** `npm test -w @banglarmokh/api` runs `auth.test.ts`. It covers wrong, used and foreign codes, locking a code after too many tries, the wait between codes, fake tokens (wrong key, wrong audience, "alg none"), refresh-token rotation and replay, the 10-day limit of a login (the cookie time and the end on day 10), development mode (no "Too many requests", the same-address rule and that another website is still refused), the cross-site guard, and a deleted account being cut off at once. In the browser, open the developer tools, then *Application*: you will see no token in storage, and the `bm_rt` cookie marked `HttpOnly`.
 
 ## 2. The API
 
@@ -31,7 +33,7 @@ If you find a security problem, please do not post it in a public issue. Use Git
 |---|---|
 | Security headers | `@fastify/helmet`: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, no sniffing, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site` |
 | CORS allow-list | Only the exact addresses in `CORS_ORIGINS`. In production `*` is refused and every address must be `https://` |
-| Rate limits | 240 requests per minute for each logged-in person (or IP). Stricter limits on writing: posts 30 per hour, replies 60 per hour, stories 20 per hour, reports 20 per hour, the @ name list 90 per minute, messages 120 per minute, uploads 30 per 10 minutes (and 150 a day), search 60 per minute, tag suggestions 120 per minute, delete account 3 per hour. The jobs, services and bookings routes have their own limits (see section 4) |
+| Rate limits | **In production (always ON; OFF in development mode):** 240 requests per minute for each logged-in person (or IP). Stricter limits on writing: posts 30 per hour, replies 60 per hour, stories 20 per hour, reports 20 per hour, the @ name list 90 per minute, messages 120 per minute, uploads 30 per 10 minutes (and 150 a day), search 60 per minute, tag suggestions 120 per minute, delete account 3 per hour. The jobs, services and bookings routes have their own limits (see section 4) |
 | Small requests | JSON bodies are limited to 128 KB. Files go through `/v1/uploads` only |
 | Checked input | Every request body, query and parameter is checked with a zod schema before any code runs |
 | Whitelisted output | Every answer is shaped by a schema, so a new database column can never leak by accident (for example the phone hash) |
@@ -126,9 +128,32 @@ The API **will not start** in production if:
 - `DEV_OTP_ECHO` is `true` (it would show login codes to everyone);
 - `CORS_ORIGINS` contains `*`, or an address that does not start with `https://` (only `localhost` is allowed for trials);
 - `RATE_LIMIT` is `false` (it would allow guessing login codes);
-- `COOKIE_SECURE` is `false`.
+- `COOKIE_SECURE` is `false`;
+- `REFRESH_TOKEN_TTL_DAYS` is more than 10 (in every mode).
 
 **Check it:** `apps/api/test/config.test.ts`.
+
+### Development mode and production mode
+
+One setting, `NODE_ENV`, is the **mode switch**. **`development` is the default** (a missing line means development). Change the word in `apps/api/.env` and start the server again. The first line of the server log always says which mode it is in (`MODE: development ...` or `MODE: production ...`).
+
+| | Development mode (default) | Production mode |
+|---|---|---|
+| "Too many requests" limiter | **OFF** (`DEV_RATE_LIMIT=true` turns it ON to try) | **Always ON.** `RATE_LIMIT=false` is refused |
+| Wait between login codes, and "5 codes an hour" | Relaxed, **only with the console sender** (no SMS, no cost). With Twilio they stay ON | ON |
+| Login code shown on screen (`DEV_OTP_ECHO`) | Allowed | Refused: the server will not start |
+| Cookie `Secure` | Off (plain `http://localhost` works) | On |
+| Pages that may use the cookie routes | `CORS_ORIGINS`, and the same address the server was asked on | Only `CORS_ORIGINS` (`https://`) |
+| Secret, SMS sender, `https://` addresses | Not needed | **Needed**, or the server refuses to start |
+| How long a login lasts | 10 days at most | 10 days at most |
+
+**Example (a developer's computer):** `NODE_ENV=development` in `.env`, then `npm run dev`. Log in 20 times, reload 100 times: no "Too many requests".
+
+**Example (the real website):** the host sets `NODE_ENV=production` plus the secret and the Twilio settings. If one is missing, the server stops with a clear message instead of running half-open.
+
+**Because development is the default, a live server that forgets `NODE_ENV=production` runs with the safety limits OFF.** Three things reduce that risk: the server listens only on `127.0.0.1` unless `HOST` is changed, it prints a **warning** at start when development mode listens on another address, and with the default console SMS sender nobody could log in, so that mistake shows up at once. (With a real sender and `HOST` left on loopback behind a proxy, only the first log line tells you.) **So always check that the first log line of the live server says `MODE: production`.**
+
+**Check it:** `apps/api/test/config.test.ts` (the mode rules) and `apps/api/test/auth.test.ts` (development mode on a real server).
 
 ## 7. Packages
 
@@ -317,7 +342,7 @@ Copy this into an issue and tick it off.
 **Must have**
 - [ ] `SMS_PROVIDER=twilio` with its `TWILIO_*` settings, **tested with real phones in Portugal and Bangladesh**, a spending limit and an alert in the Twilio account, and `SMS_DAILY_LIMIT` set to what you can afford. Without it nobody can log in.
 - [ ] The site runs only on **HTTPS**, and the web app and the API share one domain (the nginx example above).
-- [ ] `NODE_ENV=production`, `APP_SECRET` set (32+ random characters, saved safely, **never changed later**), `DEV_OTP_ECHO=false`, `CORS_ORIGINS` is your exact `https://` address, `TRUST_PROXY=true` behind the proxy.
+- [ ] `NODE_ENV=production` (**development is the default**, so check that the first line of the server log says `MODE: production`), `APP_SECRET` set (32+ random characters, saved safely, **never changed later**), `DEV_OTP_ECHO=false`, `CORS_ORIGINS` is your exact `https://` address, `TRUST_PROXY=true` behind the proxy.
 - [ ] The API listens only on `127.0.0.1`. The database accepts connections only from the API server.
 - [ ] The database user is not a superuser. `.env` is not in Git.
 - [ ] **Backups** of the database and of `UPLOAD_DIR` run every night, and a restore was tested.

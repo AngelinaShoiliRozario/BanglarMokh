@@ -10,8 +10,7 @@ import { signAccessToken } from '../../plugins/auth.js';
 import type { Deps } from '../../types.js';
 
 const OTP_TTL_SEC = 300; // a code works for 5 minutes
-const RESEND_COOLDOWN_SEC = 60;
-const MAX_CODES_PER_HOUR = 5;
+// The wait between codes and the "codes per hour" come from the config: they follow the mode (see config.ts).
 const MAX_TRIES_PER_CODE = 5;
 const REFRESH_GRACE_SEC = 10; // two browser tabs may refresh at the same moment
 
@@ -36,12 +35,12 @@ export function createAuthService(deps: Deps, log: AuthLog = quiet) {
     const ph = phoneHash(phone.e164);
     const now = nowIso();
 
-    const last = await db.auth.otp.lastCreatedAt(ph);
+    const last = config.otpResendCooldownSec > 0 ? await db.auth.otp.lastCreatedAt(ph) : undefined;
     if (last) {
-      const wait = RESEND_COOLDOWN_SEC - secondsBetween(last, now);
+      const wait = config.otpResendCooldownSec - secondsBetween(last, now);
       if (wait > 0) throw tooMany('Please wait a little before asking for a new code', wait);
     }
-    if ((await db.auth.otp.countSince(ph, addSeconds(now, -3600))) >= MAX_CODES_PER_HOUR) {
+    if ((await db.auth.otp.countSince(ph, addSeconds(now, -3600))) >= config.otpMaxPerHour) {
       throw tooMany('Too many codes were sent to this number. Try again in an hour.', 3600);
     }
 
@@ -80,31 +79,38 @@ export function createAuthService(deps: Deps, log: AuthLog = quiet) {
     return {
       challengeId: id,
       expiresInSec: OTP_TTL_SEC,
-      resendInSec: RESEND_COOLDOWN_SEC,
+      resendInSec: config.otpResendCooldownSec,
       ...(config.devOtpEcho && !config.isProd ? { devCode: code } : {}),
     };
   }
 
-  async function issueSession(userId: string, familyId: string | null, userAgent: string | undefined) {
+  /**
+   * One login = one "family" of refresh tokens. The first token lasts the most that is allowed (10 days at most). Every token that
+   * replaces it (see refresh) is NOT given a fresh 10 days: it ends at the same moment as the token it replaces (`notAfter`).
+   * So the login ends 10 days after the person typed the code, however often the app is used. After that: a new code.
+   */
+  async function issueSession(userId: string, familyId: string | null, userAgent: string | undefined, notAfter?: string) {
     const refreshToken = randomToken(32);
     const now = nowIso();
+    const full = addSeconds(now, config.refreshTtlSec);
+    const expiresAt = notAfter && notAfter < full ? notAfter : full; // ISO times compare as text
     await db.auth.sessions.insert({
       id: newId(),
       userId,
       familyId: familyId ?? newId(),
       tokenHash: sha256Hex(refreshToken),
       userAgent: userAgent ? userAgent.slice(0, 200) : null,
-      expiresAt: addSeconds(now, config.refreshTtlSec),
+      expiresAt,
       revokedAt: null,
       createdAt: now,
     });
-    return refreshToken;
+    return { refreshToken, expiresAt };
   }
 
   async function verifyOtp(
     input: { country: 'PT' | 'BD'; number: string; challengeId: string; code: string },
     userAgent: string | undefined,
-  ): Promise<{ user: UserRow; isNewUser: boolean; accessToken: string; refreshToken: string }> {
+  ): Promise<{ user: UserRow; isNewUser: boolean; accessToken: string; refreshToken: string; refreshExpiresAt: string }> {
     const phone = normalizePhone(input.country, input.number);
     if (!phone) throw unprocessable('invalid_phone', 'Please enter a valid mobile number');
     const ph = phoneHash(phone.e164);
@@ -137,16 +143,20 @@ export function createAuthService(deps: Deps, log: AuthLog = quiet) {
     if (user.status === 'suspended') throw forbidden('This account is suspended', 'account_suspended');
     if (user.status !== 'active') throw unauthorized();
 
-    const refreshToken = await issueSession(user.id, null, userAgent);
+    const session = await issueSession(user.id, null, userAgent);
     const accessToken = await signAccessToken(deps, user.id);
-    return { user, isNewUser, accessToken, refreshToken };
+    return { user, isNewUser, accessToken, refreshToken: session.refreshToken, refreshExpiresAt: session.expiresAt };
   }
 
   /**
    * Refresh tokens are used ONCE and replaced by a new one (rotation).
    * If an old token is shown again, someone copied it: the whole login family is cancelled.
+   * The new token ends when the old one would have ended: a login never grows past its first 10 days.
    */
-  async function refresh(token: string, userAgent: string | undefined): Promise<{ accessToken: string; refreshToken: string }> {
+  async function refresh(
+    token: string,
+    userAgent: string | undefined,
+  ): Promise<{ accessToken: string; refreshToken: string; refreshExpiresAt: string }> {
     const row = await db.auth.sessions.byTokenHash(sha256Hex(token));
     if (!row) throw unauthorized();
     const now = nowIso();
@@ -161,8 +171,8 @@ export function createAuthService(deps: Deps, log: AuthLog = quiet) {
     }
     const user = await db.users.byId(row.userId);
     if (!user || user.status !== 'active') throw unauthorized();
-    const refreshToken = await issueSession(user.id, row.familyId, userAgent);
-    return { accessToken: await signAccessToken(deps, user.id), refreshToken };
+    const next = await issueSession(user.id, row.familyId, userAgent, row.expiresAt);
+    return { accessToken: await signAccessToken(deps, user.id), refreshToken: next.refreshToken, refreshExpiresAt: next.expiresAt };
   }
 
   async function logout(token: string): Promise<void> {

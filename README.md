@@ -85,12 +85,31 @@ packages/contracts   the shapes of every request and answer (shared by web and A
 docs/                DATABASE.md, SECURITY.md, DESIGN.md, brand/ (logo source and the script that makes the logo files)
 ```
 
+## Development mode and production mode
+
+One setting, `NODE_ENV` in `apps/api/.env`, is the **mode switch**. **`development` is the default**: if the line is missing, you are in development mode.
+
+| | `development` (default, for your computer) | `production` (for the real website) |
+|---|---|---|
+| "Too many requests" limiter | **OFF**, so reloading and logging in again and again never blocks you | **Always ON** |
+| Asking for a new login code | At once (with `SMS_PROVIDER=console`, which sends no real SMS) | 60 seconds apart, 5 an hour |
+| Login code on the screen | Yes (`DEV_OTP_ECHO=true`) | Never. The server will not start with it on |
+| A phone on your Wi-Fi (`http://192.168.x.x:5173`) keeps its login | Yes | Only the addresses in `CORS_ORIGINS` |
+| Secret, real SMS sender, `https://` | Not needed | **Needed**. The server refuses to start without them |
+
+The server prints the mode in its first line, for example `MODE: development (the default, made for testing on your computer). Rate limit OFF. ...`. To try the limiter on your computer, add `DEV_RATE_LIMIT=true`. An old `RATE_LIMIT=true` line in your own `.env` is not needed any more: in development mode it does nothing.
+
+**A login lasts 10 days at most.** The 10 days are counted from the moment the person typed the SMS code. While they last, a reload, a closed tab or a restarted browser keeps the person logged in (a cookie that JavaScript cannot read, and a token that is renewed at every start and used only once). After 10 days, even for a person who opens the app every day, a new code is needed. `REFRESH_TOKEN_TTL_DAYS` can make it shorter, never longer than 10.
+
 ## Settings (environment variables)
 
 The full list with comments is in `apps/api/.env.example`. The important ones:
 
 | Name | Meaning |
 |---|---|
+| `NODE_ENV` | **The mode switch.** `development` (default) or `production`. See [Development mode and production mode](#development-mode-and-production-mode) |
+| `DEV_RATE_LIMIT` | development mode only: `true` switches the "Too many requests" limiter ON, to try how it feels (default `false`) |
+| `REFRESH_TOKEN_TTL_DAYS` | how long a login lasts, from the SMS code: 1 to 10 days (default and highest: 10) |
 | `DATABASE_URL` | `sqlite:./data/banglarmokh.db` now. Later `postgres://user:password@host:5432/banglarmokh` |
 | `APP_SECRET` | one long random secret (32+ characters). **Required in production. Never change it later** (see [docs/DATABASE.md](docs/DATABASE.md)) |
 | `CORS_ORIGINS` | the exact web address(es) allowed to call the API |
@@ -126,7 +145,7 @@ This was tested: the complete API test suite passes on SQLite and on PostgreSQL 
 
 ## Security
 
-The login, the API, the uploads and the web app each have their own protections, and every item is listed with how to check it in **[docs/SECURITY.md](docs/SECURITY.md)**. The short version: phone numbers are stored only as a keyed hash, login codes are stored as a hash and allow 5 tries, the login token lives in memory only, the refresh cookie is `httpOnly`, the production web page has a strict Content-Security-Policy, uploads are checked by their real file type and photos are re-encoded, and the API refuses to start in production with unsafe settings. `npm audit` reports 0 known vulnerabilities.
+The login, the API, the uploads and the web app each have their own protections, and every item is listed with how to check it in **[docs/SECURITY.md](docs/SECURITY.md)**. The short version: phone numbers are stored only as a keyed hash, login codes are stored as a hash and allow 5 tries, the login token lives in memory only, the refresh cookie is `httpOnly` and a login lasts 10 days at most, the production web page has a strict Content-Security-Policy, uploads are checked by their real file type and photos are re-encoded, and the API refuses to start in production with unsafe settings. `npm audit` reports 0 known vulnerabilities.
 
 ## Before you go live
 
@@ -134,7 +153,7 @@ These are real gaps, not details. Please do them before you invite people.
 
 1. **SMS sender (blocker until tested).** A Twilio sender is in (`apps/api/src/providers/sms.ts`): set `SMS_PROVIDER=twilio` and the `TWILIO_*` settings. In production the API refuses to start with the development sender, because it sends nothing. **Test it with real phones in Portugal and Bangladesh** before you invite people (Bangladesh often needs a registered sender name). In your Twilio account also set a **spending limit and an alert**; the app adds its own daily limit (`SMS_DAILY_LIMIT`) and writes a warning to the log at 80%. To use another company (Vonage, AWS SNS ...), add one class next to `TwilioSms` and choose it in `buildSms()`.
 2. **HTTPS and one domain.** Put the web app and the API behind the same domain (a proxy that sends `/v1` and `/uploads` to the API). Set `TRUST_PROXY=true`. An example server config with all security headers is in [docs/SECURITY.md](docs/SECURITY.md).
-3. **Secrets.** Set `APP_SECRET` once and keep it safe. Use a database user that is not a superuser.
+3. **Secrets and the mode.** Set `NODE_ENV=production` on the live server (development is the default, and it switches the safety limits off), and check that its first log line says `MODE: production`. Set `APP_SECRET` once and keep it safe. Use a database user that is not a superuser.
 4. **Moderation.** There is no admin screen. A post, a job or a service is hidden automatically after 3 reports from trusted accounts, but a person must still look at every report. Jobs, services and the chats that start from them are the places where scammers will try first, so plan who reads reports, and how fast.
 5. **Terms and Privacy Policy.** The welcome screen mentions them, but the pages do not exist yet. Write them before launch (the app handles personal data of people in the EU, so GDPR applies).
 6. **Delete account** works at once for the person: the name and phone link are removed, all logins end, uploaded files are deleted, and the work history, training, CV links, QR code, companies, jobs, services, applications, questions and bookings are erased. Posts, replies, stories and messages are only marked as deleted for now. A job that erases them for good after a waiting time is still to be written.

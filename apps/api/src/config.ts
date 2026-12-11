@@ -55,9 +55,18 @@ const envSchema = z.object({
   /** Where the locked papers are saved. Never inside UPLOAD_DIR (that folder is served to everybody). */
   PRIVATE_DIR: z.string().default('./data/private'),
   DEV_OTP_ECHO: bool('false'),
-  RATE_LIMIT: bool('true'),
+  /**
+   * The "Too many requests" limiter follows the MODE (NODE_ENV):
+   *   production  = always ON (RATE_LIMIT=false is refused),
+   *   development = OFF, so testing is never blocked. Set DEV_RATE_LIMIT=true to switch it ON and try how it feels,
+   *   test        = the automatic tests choose with RATE_LIMIT (default ON), because they must check both.
+   * In development mode an old "RATE_LIMIT=true" line in a .env file does nothing.
+   */
+  RATE_LIMIT: z.enum(['true', 'false']).optional(),
+  DEV_RATE_LIMIT: bool('false'),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** How long one login lasts, counted from the moment of login. Using the app does not make it longer. 10 days is the most that is allowed. */
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(10, 'A login can last 10 days at most').default(10),
   /** Reports from accounts younger than this do not count toward auto-hide (stops fake accounts from hiding real posts). */
   REPORT_MIN_ACCOUNT_AGE_HOURS: z.coerce.number().int().min(0).max(720).default(24),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -72,8 +81,11 @@ export interface FeatureFlags {
 }
 
 export interface Config {
+  /** The MODE switch (NODE_ENV). "development" is the default. "test" is only for the automatic tests. */
   env: 'development' | 'test' | 'production';
   isProd: boolean;
+  /** true in development mode: made for testing on your own computer, with the safety limits relaxed. */
+  isDev: boolean;
   host: string;
   port: number;
   databaseUrl: string;
@@ -97,8 +109,14 @@ export interface Config {
   ffprobePath: string;
   twilio: { accountSid: string; authToken: string; from?: string; messagingServiceSid?: string } | null;
   devOtpEcho: boolean;
+  /** The "Too many requests" limiter. OFF in development mode, always ON in production. */
   rateLimit: boolean;
+  /** Seconds a person must wait before asking for another login code (0 = no wait: development mode with the console sender). */
+  otpResendCooldownSec: number;
+  /** The most login codes one phone number may ask for in one hour. */
+  otpMaxPerHour: number;
   accessTtlSec: number;
+  /** The most a login can last, in seconds (at most 10 days). It is counted from the login, not from the last visit. */
   refreshTtlSec: number;
   reportMinAccountAgeSec: number;
   logLevel: string;
@@ -122,6 +140,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const e = parsed.data;
   const isProd = e.NODE_ENV === 'production';
+  const isDev = e.NODE_ENV === 'development';
   const corsOrigins = e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
 
   if (isProd) {
@@ -132,7 +151,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const plainHttp = corsOrigins.filter((o) => !o.startsWith('https://') && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
     if (plainHttp.length > 0) throw new Error(`CORS_ORIGINS must use https:// in production (found ${plainHttp.join(', ')})`);
     // Switching these off would remove the protection against guessing login codes and against stolen cookies.
-    if (!e.RATE_LIMIT) throw new Error('RATE_LIMIT must be true in production');
+    if (e.RATE_LIMIT === 'false') throw new Error('RATE_LIMIT must be true in production');
     if (e.COOKIE_SECURE === 'false') throw new Error('COOKIE_SECURE must not be false in production');
   }
 
@@ -188,9 +207,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     console.warn('[config] APP_SECRET is not set. Using an insecure development secret.');
   }
 
+  // THE MODE DECIDES (see the settings above): production is always strict, development is relaxed for testing.
+  const rateLimit = isProd ? true : isDev ? e.DEV_RATE_LIMIT : e.RATE_LIMIT !== 'false';
+  // Waiting between login codes and "5 codes an hour" protect the SMS bill. With the console sender (it prints the code, no
+  // SMS, no cost) they only block a person who tests the login again and again, so development mode lets them go.
+  // With a real sender (Twilio) they stay ON in every mode.
+  const relaxedCodes = isDev && e.SMS_PROVIDER === 'console';
+
   return {
     env: e.NODE_ENV,
     isProd,
+    isDev,
     host: e.HOST,
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
@@ -215,11 +242,49 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ffprobePath: e.FFPROBE_PATH,
     twilio,
     devOtpEcho: e.DEV_OTP_ECHO,
-    rateLimit: e.RATE_LIMIT,
+    rateLimit,
+    otpResendCooldownSec: relaxedCodes ? 0 : 60,
+    otpMaxPerHour: relaxedCodes ? 1000 : 5,
     accessTtlSec: e.ACCESS_TOKEN_TTL_SEC,
     refreshTtlSec: e.REFRESH_TOKEN_TTL_DAYS * 86400,
     reportMinAccountAgeSec: e.REPORT_MIN_ACCOUNT_AGE_HOURS * 3600,
     logLevel: e.LOG_LEVEL,
     keys: { jwt: derive(secret, 'jwt'), otp: derive(secret, 'otp'), phone: derive(secret, 'phone'), docNumber: derive(secret, 'docnum') },
   };
+}
+
+export interface ModeLine {
+  level: 'info' | 'warn';
+  text: string;
+}
+
+const LOOPBACK = /^(localhost|::1|127(\.\d{1,3}){3})$/;
+
+/**
+ * What the person who starts the server should read: which mode it runs in, and what that mode changes.
+ * server.ts prints these lines first, so nobody has to guess why a limit is (not) there.
+ */
+export function describeMode(c: Config): ModeLine[] {
+  if (c.isProd) {
+    return [{ level: 'info', text: 'MODE: production. Rate limit ON. Secure cookies. Real SMS. Every safety check is ON.' }];
+  }
+  if (!c.isDev) return [{ level: 'info', text: `MODE: ${c.env}.` }];
+  const days = Math.round(c.refreshTtlSec / 86400);
+  const lines: ModeLine[] = [
+    {
+      level: 'info',
+      text:
+        `MODE: development (the default, made for testing on your computer). ` +
+        `Rate limit ${c.rateLimit ? 'ON (DEV_RATE_LIMIT=true)' : 'OFF'}. ` +
+        `Login codes: ${c.otpResendCooldownSec === 0 ? 'no waiting between codes' : 'waiting between codes is ON'}. ` +
+        `A login lasts at most ${days} days. For the real website set NODE_ENV=production.`,
+    },
+  ];
+  if (!LOOPBACK.test(c.host)) {
+    lines.push({
+      level: 'warn',
+      text: `The server listens on ${c.host}, so other computers can reach it while the safety limits are relaxed. Use HOST=127.0.0.1 on your own computer. For a real website set NODE_ENV=production.`,
+    });
+  }
+  return lines;
 }
